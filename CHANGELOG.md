@@ -3,7 +3,7 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.8] - 2026-11-29
 
 ### Added
 
@@ -294,6 +294,7 @@ First public release of WaveMascot.
 - `WaveMascot-Setup.exe` installer (PyInstaller, no Python or administrator rights needed) and a GitHub Actions
   workflow that publishes it on every `v*` tag.
 
+[1.4.8]: ../../releases/tag/v1.4.8
 [1.4.7]: ../../releases/tag/v1.4.7
 [1.4.4]: ../../releases/tag/v1.4.4
 [1.4.3]: ../../releases/tag/v1.4.3
