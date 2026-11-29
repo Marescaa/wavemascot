@@ -39,7 +39,7 @@ import sprites
 import ventanas
 from idiomas import t
 
-__version__ = "1.4.7"
+__version__ = "1.4.8"
 CONGELADO = getattr(sys, "frozen", False)  # corriendo como WaveMascot.exe o WaveMascot.app (PyInstaller)
 MAC = ventanas.ES_MAC
 DIR = Path(__file__).resolve().parent
@@ -144,7 +144,12 @@ CONFIG_DEFECTO = {
               "esconder_sin_chats": True,  # irse si ningún chat se movió en un rato (vuelve con el próximo)
               "minutos_sin_chats": 10,     # ese rato, en minutos (1 a 120)
               "abrir": "mouse",            # se estira al pasarle el mouse ("mouse") o recién al tocarla ("clic")
-              "posicion": "centro",        # arriba al centro, a la izquierda o a la derecha
+              "posicion": "centro",        # de antes de poder arrastrarla: arriba al centro, izquierda o derecha
+              # Dónde la dejaste al arrastrarla, por monitor: {nombre: {"borde": arriba/abajo/izquierda/derecha,
+              # "k": 0 a 1 a lo largo de ese borde}} (una fracción: sobrevive a un cambio de resolución).
+              "lugares": {},
+              "pantalla": "",              # el monitor donde la dejaste la última vez ("" = el principal)
+              "pestana": False,            # sin nada que mirar se achica a una rayita contra el borde
               "ojos": True,                # los ojos de la mascota (si no, un punto de color)
               "seguir_mouse": True,        # los ojos miran al mouse cuando anda cerca
               "tiempo": True,              # el tiempo que falta, en la pastilla
@@ -228,6 +233,7 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
             isla[clave] = isla_defecto[clave]
     isla["opacidad"] = max(40, min(95, isla["opacidad"]))
     isla["minutos_sin_chats"] = max(1, min(120, isla["minutos_sin_chats"]))
+    isla["lugares"] = lugares_validos(isla["lugares"])
     if config["uso"]["lapso"] not in ("5h", "hoy", "7d", "30d", "180d"):  # "1d" ya no existe: pasa a "hoy"
         config["uso"]["lapso"] = CONFIG_DEFECTO["uso"]["lapso"]
     for clave in ("desde", "hasta"):
@@ -266,6 +272,20 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
                 if isinstance(celular["estados"].get(estado), bool):
                     cel["estados"][estado] = celular["estados"][estado]
     return config
+
+
+BORDES = ("arriba", "abajo", "izquierda", "derecha")
+
+
+def lugares_validos(lugares) -> dict:
+    """Los lugares de la isla que tienen sentido (un borde conocido y una fracción entre 0 y 1)."""
+    validos = {}
+    for nombre, lugar in (lugares.items() if isinstance(lugares, dict) else ()):
+        if (isinstance(nombre, str) and isinstance(lugar, dict) and lugar.get("borde") in BORDES
+                and isinstance(lugar.get("k"), (int, float)) and not isinstance(lugar.get("k"), bool)
+                and math.isfinite(lugar["k"])):
+            validos[nombre] = {"borde": lugar["borde"], "k": min(1.0, max(0.0, float(lugar["k"])))}
+    return validos
 
 
 def guardar_config(config: dict, ruta: Path = CONFIG) -> None:

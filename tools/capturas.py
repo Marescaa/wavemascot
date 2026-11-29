@@ -444,7 +444,10 @@ def sin_red():
 class SinVentanaDeVidrio:
     """Hace de ventana de desenfoque de la isla: la isla pinta su vidrio como si Windows desenfocara detrás, y
     el desenfoque lo pone después la captura (sobre el escritorio de mentira)."""
+    activo = True
     def seguir(self, *a, **k): pass
+    def isVisible(self): return True
+    def show(self): pass
     def hide(self): pass
     def deleteLater(self): pass
     def prender(self, *a): return True

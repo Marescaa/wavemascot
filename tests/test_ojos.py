@@ -171,6 +171,278 @@ class OpcionesDeLaIsla(unittest.TestCase):
         b.r_ancho.fijar(140.0)
         self.assertLess(b.x() + b.rect_cuerpo().left() - area.left(), 20)  # la pastilla queda en la esquina
 
+    def test_en_cualquier_borde_no_se_sale_de_la_pantalla(self):
+        """Arrastrada a cualquier borde y a cualquier altura: chica, abierta o rayita, queda entera en la
+        pantalla y pegada a ese borde."""
+        from PyQt6.QtGui import QGuiApplication
+        b, isla = self.barra, self.barra.config["barra"]
+        pantalla = QGuiApplication.primaryScreen()
+        area = pantalla.availableGeometry()
+        import barra
+        for borde in barra.m.BORDES:
+            for k in (0.0, 0.3, 0.5, 1.0):
+                isla["lugares"] = {pantalla.name(): {"borde": borde, "k": k}}
+                b.ubicar()
+                for ancho, alto in ((140.0, 30.0), (470.0, b.alto_abierta()), (5.0, 44.0)):
+                    b.r_ancho.fijar(ancho)
+                    b.r_alto.fijar(alto)
+                    cuerpo = b.rect_cuerpo().translated(b.x(), b.y())
+                    caso = f"{borde} {k} {ancho}x{alto}"
+                    self.assertGreaterEqual(cuerpo.left(), area.left(), caso)
+                    self.assertGreaterEqual(cuerpo.top(), area.top(), caso)
+                    self.assertLessEqual(cuerpo.right(), area.right() + 1, caso)
+                    self.assertLessEqual(cuerpo.bottom(), area.bottom() + 1, caso)
+                    adentro = b.rect_cuerpo()  # y entra en la ventana (con lugar para la sombra a los lados)
+                    self.assertTrue(b.rect().toRectF().contains(adentro), caso)
+                    hueco = {"arriba": cuerpo.top() - area.top(), "abajo": area.bottom() + 1 - cuerpo.bottom(),
+                             "izquierda": cuerpo.left() - area.left(), "derecha": area.right() + 1 - cuerpo.right()}
+                    self.assertLessEqual(hueco[borde], barra.ARRIBA + 1, caso)  # pegada a su borde
+        isla["lugares"] = {}
+
+    def test_al_soltarla_se_pega_al_borde_mas_cercano(self):
+        import barra
+        from PyQt6.QtCore import QRect, QRectF
+        area = QRect(0, 0, 1920, 1040)
+        def soltar(x, y, w=140, h=30):
+            return barra.elegir_lugar(area, QRectF(x, y, w, h))
+        self.assertEqual(soltar(890, 20), ("arriba", 0.5))      # cerca del medio: el imán la centra
+        self.assertEqual(soltar(40, 20), ("arriba", 0.0))       # cerca de la esquina: va a la esquina
+        self.assertEqual(soltar(1760, 1000), ("abajo", 1.0))
+        self.assertEqual(soltar(5, 300)[0], "izquierda")
+        self.assertEqual(soltar(1900 - 140, 500), ("derecha", 0.5))
+        borde, k = soltar(500, 1000)                             # lejos de los imanes: queda donde la soltaste
+        self.assertEqual(borde, "abajo")
+        self.assertAlmostEqual(k, (500 - barra.CORRIDO) / (1920 - 2 * barra.CORRIDO - 140), places=3)
+
+    def test_lugares_guardados_se_validan(self):
+        import barra
+        lugares = barra.m.lugares_validos({"\\\\.\\DISPLAY1": {"borde": "abajo", "k": 2},
+                                           "b": {"borde": "afuera", "k": 0.5}, "c": {"borde": "arriba", "k": "x"},
+                                           "d": {"borde": "arriba", "k": float("nan")}, "e": "roto",
+                                           "f": {"borde": "izquierda", "k": True}})
+        self.assertEqual(lugares, {"\\\\.\\DISPLAY1": {"borde": "abajo", "k": 1.0}})
+        self.assertEqual(barra.m.lugares_validos("roto"), {})
+
+    def test_pestanita(self):
+        """Con la opción, sin nada que mirar es una rayita; con un permiso o el mouse encima, no."""
+        import time
+        b, isla = self.barra, self.barra.config["barra"]
+        b.desplegada_hasta = 0.0
+        self.assertFalse(b.quiere_raya())          # apagada por defecto
+        isla["pestana"] = True
+        self.assertTrue(b.quiere_raya())
+        b.revisar_raya()
+        self.assertTrue(b.raya)
+        self.assertLess(b.r_alto.objetivo, 10)     # acostada contra el borde de arriba
+        b.pedido = {"clave": "x", "etiqueta": "Bash"}
+        self.assertFalse(b.quiere_raya())
+        b.pedido = None
+        b.encima = True
+        self.assertFalse(b.quiere_raya())
+        b.encima = False
+        b.desplegada_hasta = time.monotonic() + 5  # terminó una sesión: un rato desplegada
+        self.assertFalse(b.quiere_raya())
+        isla["pestana"] = False
+
+    def mouse(self, tipo: str, punto) -> None:
+        from PyQt6.QtCore import QEvent, QPointF, Qt
+        from PyQt6.QtGui import QMouseEvent
+        izq, nada = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        clase, boton, botones = {"apretar": (QEvent.Type.MouseButtonPress, izq, izq),
+                                 "mover": (QEvent.Type.MouseMove, nada, izq),
+                                 "soltar": (QEvent.Type.MouseButtonRelease, izq, nada)}[tipo]
+        evento = QMouseEvent(clase, QPointF(punto), QPointF(self.barra.mapToGlobal(QPointF(punto))), boton, botones,
+                             Qt.KeyboardModifier.NoModifier)
+        {"apretar": self.barra.mousePressEvent, "mover": self.barra.mouseMoveEvent,
+         "soltar": self.barra.mouseReleaseEvent}[tipo](evento)
+
+    def pedir(self, clave: str, hace: float = 5.0, en_cola: int = 0) -> dict:
+        """Un pedido a la vista desde hace tantos segundos, ya pintado. Devuelve sus botones."""
+        import time
+        b = self.barra
+        pedido = {"clave": clave, "etiqueta": "Bash", "ventana": 0}
+        b.mostrar_pedido(pedido)
+        b.en_cola = en_cola
+        b.pedido_desde = time.monotonic() - hace
+        b.r_pedido.fijar(1.0)
+        b.medir()
+        b.r_ancho.fijar(b.r_ancho.objetivo)
+        b.r_alto.fijar(b.r_alto.objetivo)
+        b.grab()
+        return dict(b.zonas_pedido)
+
+    def test_el_permiso_recibe_lo_que_se_apreto(self):
+        """Lo que vale es lo que había al apretar: ese botón de ese pedido, ya a la vista."""
+        from PyQt6.QtCore import QPointF
+        b, decididos = self.barra, []
+        b.decidir = lambda que: decididos.append((que, b.pedido["clave"]))
+
+        boton = self.pedir("x")["allow"].center()
+        self.mouse("apretar", boton)            # apretado para x, que se contesta en otro lado y llega y
+        self.pedir("y")
+        self.mouse("soltar", boton)
+        self.assertEqual(decididos, [])
+
+        boton = self.pedir("x", hace=0.1)["allow"].center()
+        self.mouse("apretar", boton)            # recién aparecido: el clic iba para otra cosa, aunque se
+        self.assertFalse(b.agarrable)           # suelte mucho después (y de ahí tampoco se arrastra)
+        b.pedido_desde -= 5
+        self.mouse("soltar", boton)
+        self.assertEqual(decididos, [])
+
+        boton = self.pedir("x")["allow"].center()
+        self.mouse("apretar", boton)            # desde el botón no se arrastra ni se contesta
+        self.mouse("mover", boton + QPointF(60, 60))
+        self.assertFalse(b.arrastrando)
+        self.mouse("soltar", boton + QPointF(60, 60))
+        self.assertEqual(decididos, [])
+
+        for que in ("allow", "deny"):
+            self.mouse("apretar", boton := b.zonas_pedido[que].center())
+            self.mouse("soltar", boton)
+        self.assertEqual(decididos, [("allow", "x"), ("deny", "x")])
+
+    def test_apretar_denegar_nunca_permite(self):
+        """Con otro pedido en cola la pastilla es más ancha: si se contesta en otro lado con el botón apretado,
+        se angosta y debajo del mouse puede quedar Permitir."""
+        from PyQt6.QtCore import QPointF
+        b, decididos = self.barra, []
+        b.decidir = decididos.append
+        cruzados = 0
+        for borde in ("arriba", "abajo", "izquierda", "derecha"):
+            for k in (0.0, 0.5, 1.0):
+                b.borde, b.k = borde, k
+                for antes, despues in ((1, 0), (0, 1)):
+                    ancho = int(self.pedir("x", en_cola=antes)["deny"].width())
+                    for x in range(1, ancho, 2):
+                        zona = self.pedir("x", en_cola=antes)["deny"]
+                        punto = QPointF(zona.left() + x, zona.center().y())
+                        self.mouse("apretar", punto)
+                        b.en_cola = despues
+                        b.medir()
+                        b.r_ancho.fijar(b.r_ancho.objetivo)
+                        b.grab()
+                        cruzados += b.zonas_pedido["allow"].contains(punto)
+                        self.mouse("soltar", punto)
+        self.assertGreater(cruzados, 0)  # (si no, este test no prueba nada)
+        self.assertEqual(set(decididos), {"deny"})
+
+    def test_un_pedido_nuevo_no_hereda_los_botones_del_anterior(self):
+        b = self.barra
+        for olvidar in (b.soltar_pedidos, lambda: b.mostrar_pedido({"clave": "y", "etiqueta": "Bash"})):
+            self.assertTrue(self.pedir("x"))
+            olvidar()
+            self.assertEqual(b.zonas_pedido, {})
+
+    def test_las_filas_reciben_lo_que_se_apreto(self):
+        """La × saca la sesión que se apretó aunque las filas se reordenen con el botón apretado, y un clic en la
+        pastilla cerrada no toca lo de adentro si se abre."""
+        from PyQt6.QtCore import QPointF, QRectF
+        b = self.barra
+        b.sesiones = [dict(s, trabajando=False, ventana=7) for s in b.sesiones[:3]]
+        quitadas, saltos = [], []
+        b.quitar = lambda s, punto: quitadas.append(s["id"])
+        b.abierta = True
+        b.r_contenido.fijar(1.0)
+        punto = QPointF(200, 100)
+        b.cruces = [(QRectF(190, 90, 20, 20), b.sesiones[1])]
+        self.mouse("apretar", punto)
+        b.cruces = [(QRectF(190, 90, 20, 20), b.sesiones[2])]
+        self.mouse("soltar", punto)
+        self.assertEqual(quitadas, ["1"])
+        b.cruces, b.abierta = [], False
+        b.r_contenido.fijar(0.0)
+        import barra
+        original, barra.ventanas.enfocar = barra.ventanas.enfocar, lambda v: saltos.append(v)
+        try:
+            centro = b.rect_cuerpo().center()
+            b.timer_abrir.start(0)
+            self.mouse("apretar", centro)
+            self.assertFalse(b.timer_abrir.isActive())   # no se abre sola con el botón apretado
+            b.filas = [(QRectF(0, 0, 600, 600), b.sesiones[0])]
+            self.mouse("soltar", centro)
+        finally:
+            barra.ventanas.enfocar = original
+            b.timer_abrir.stop()
+        self.assertEqual(saltos, [])
+        self.assertTrue(b.abierta)
+
+    def test_la_rayita_se_toca_y_al_esconderse_vuelve_desplegada(self):
+        from PyQt6.QtCore import QPointF
+        b, isla = self.barra, self.barra.config["barra"]
+        isla["pestana"] = True
+        for borde, punto in (("arriba", QPointF(0, 1)), ("abajo", QPointF(0, -1)),
+                             ("izquierda", QPointF(1, 0)), ("derecha", QPointF(-1, 0))):
+            b.borde, b.abierta, b.desplegada_hasta, b.raya = borde, False, 0.0, False
+            b.revisar_raya()
+            for resorte in (b.r_raya, b.r_ancho, b.r_alto):
+                resorte.fijar(resorte.objetivo)
+            c = b.rect_cuerpo().center()
+            orilla = {"arriba": QPointF(c.x(), 0), "abajo": QPointF(c.x(), b.height()),
+                      "izquierda": QPointF(0, c.y()), "derecha": QPointF(b.width(), c.y())}[borde]
+            self.mouse("apretar", orilla + punto)   # contra el borde de la pantalla
+            b.revisar_raya()                        # (al apretar se despliega)
+            self.mouse("soltar", orilla + punto)
+            self.assertTrue(b.abierta, borde)
+            b.abierta, b.encima = False, True       # ya desplegada por el mouse, en el mismo lugar
+            b.revisar_raya()
+            for resorte in (b.r_raya, b.r_ancho, b.r_alto):
+                resorte.fijar(resorte.objetivo)
+            self.assertEqual(b.que_hay_en(orilla + punto), ("abrir", ""), borde)
+            b.encima = False
+            b.revisar_raya()
+            self.assertTrue(b.raya)
+            b.r_raya.fijar(1.0)
+            b.esconder()
+            self.assertEqual((b.raya, b.r_raya.x), (False, 0.0))
+            self.assertGreater(b.rect_cuerpo().height(), 20)
+
+    def test_si_no_llega_el_soltar_se_suelta_sola(self):
+        b = self.barra
+        fisico = [True]
+        b.boton_apretado = lambda: fisico[0]
+        centro = b.rect_cuerpo().center()
+        self.mouse("apretar", centro)
+        self.assertTrue(b.con_mouse)
+        fisico[0] = False
+        b.vigilar_boton()
+        self.assertIsNotNone(b.apretado)      # el soltar puede estar por llegar: es un clic
+        b.suelto_desde -= 1
+        b.vigilar_boton()
+        self.assertIsNone(b.apretado)
+        self.mouse("apretar", centro)         # con el dedo o un administrador al frente no se ve apretado:
+        b.vigilar_boton()                     # no se sabe, así que no se lo da por suelto
+        self.assertIsNone(b.suelto_desde)
+        self.mouse("soltar", centro)
+        self.assertTrue(b.abierta)
+
+    def test_abrirla_con_el_mouse_encima_espera_a_que_se_suelte_el_boton(self):
+        from PyQt6.QtCore import QPointF
+        b, isla = self.barra, self.barra.config["barra"]
+        b.encima = True
+        afuera = QPointF(b.rect_cuerpo().center().x(), 1)   # encima, pero arriba del cuerpo: no hay qué tocar
+        b.esperar_para_abrir()
+        self.mouse("apretar", afuera)
+        self.assertFalse(b.timer_abrir.isActive())
+        self.mouse("soltar", afuera)
+        self.assertTrue(b.timer_abrir.isActive())
+        b.timer_abrir.stop()
+        isla["abrir"] = "clic"
+        self.mouse("apretar", afuera)
+        self.mouse("soltar", afuera)
+        self.assertFalse(b.timer_abrir.isActive())
+
+    @unittest.skipUnless(os.name == "nt", "GetAsyncKeyState es de Windows")
+    def test_boton_apretado_con_el_mouse_para_zurdos(self):
+        import barra
+        from unittest import mock
+        for invertido, principal in ((0, 0x01), (1, 0x02)):
+            falso = mock.Mock()
+            falso.GetSystemMetrics.return_value = invertido
+            falso.GetAsyncKeyState.side_effect = lambda tecla, p=principal: -0x8000 if tecla == p else 0
+            with mock.patch.object(barra.ctypes, "windll", mock.Mock(user32=falso)):
+                self.assertTrue(barra.Barra.boton_apretado(), invertido)
+
     def test_se_pinta_con_cualquier_combinacion(self):
         b, isla = self.barra, self.barra.config["barra"]
         for abierta in (False, True):

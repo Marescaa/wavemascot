@@ -3,7 +3,18 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.8] - 2026-11-29
+
+### Added
+
+- **Drag the Dynamic Island anywhere**: grab it with the mouse and drop it near any edge of any monitor. It snaps like
+  a magnet to the corners and the middle of that edge, slides into place and remembers where you left it on each
+  monitor (also after a resolution change). A short click still does what it always did. At the bottom it opens
+  upwards. This replaces the Left / Center / Right setting.
+- **Thin-line mode** (Settings → Dynamic Island, off by default): when there's nothing to see, the island shrinks to
+  a thin line against its edge, so it no longer covers your browser tabs. It unfolds when you rest the mouse on it
+  (not when you just pass by), when Claude asks for permission or when a session finishes, and shrinks back on its
+  own. While Claude works, the line pulses in your mascot's color.
 
 ### Changed
 
@@ -283,6 +294,7 @@ First public release of WaveMascot.
 - `WaveMascot-Setup.exe` installer (PyInstaller, no Python or administrator rights needed) and a GitHub Actions
   workflow that publishes it on every `v*` tag.
 
+[1.4.8]: ../../releases/tag/v1.4.8
 [1.4.7]: ../../releases/tag/v1.4.7
 [1.4.4]: ../../releases/tag/v1.4.4
 [1.4.3]: ../../releases/tag/v1.4.3

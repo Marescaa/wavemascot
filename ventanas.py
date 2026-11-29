@@ -218,6 +218,17 @@ def poner_debajo(hwnd: int, encima: int, x: int, y: int, ancho: int, alto: int) 
         u32.SetWindowPos(hwnd, encima, x, y, ancho, alto, 0x0010)  # SWP_NOACTIVATE
 
 
+def esquina_de_ventana(hwnd: int) -> tuple[int, int] | None:
+    """Dónde está la esquina de arriba a la izquierda de la ventana, en píxeles de pantalla (None si no se
+    sabe). Con monitores de distinta escala, la posición de Qt multiplicada por la escala no da esto."""
+    if not ES_WINDOWS or not hwnd:
+        return None
+    caja = wintypes.RECT()
+    if u32.GetWindowRect(hwnd, ctypes.byref(caja)):
+        return caja.left, caja.top
+    return None
+
+
 class LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
