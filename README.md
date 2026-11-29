@@ -64,7 +64,8 @@ own. If you're away from the computer, it messages your phone instead.
 
 A small glass pill sits at the top center of your screen with **your mascot's eyes**: awake while Claude works, calm
 while it waits, asleep when there's nothing running. Next to them, the estimated time left and how many sessions are
-open. Hover it and it stretches open, like a liquid, to show each session.
+open. Hover it and it stretches open, like a liquid, to show each session. Drag it to any edge of any monitor (it
+snaps to the corners and the middle) and, if you like, let it shrink to a thin line when there's nothing to see.
 
 <table>
   <tr>
@@ -153,7 +154,7 @@ look.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/en/ajustes-4-isla.png" alt="Dynamic Island section with its options"><br>
-      <b>Dynamic Island</b><br><sub>Position, eyes, what the pill shows, blur, bounce.</sub>
+      <b>Dynamic Island</b><br><sub>Thin-line mode, eyes, what the pill shows, blur, bounce.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/capturas/en/ajustes-2-mascota.png" alt="Mascot section with the five styles"><br>

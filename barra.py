@@ -12,8 +12,10 @@ grueso de un vidrio. Encima van los brillos, el reflejo que sigue al mouse y el 
 hay desenfoque (macOS), el vidrio es casi opaco para que el texto de atrás no se mezcle con el de adentro.
 
 Está siempre a la vista, menos cuando hay algo en pantalla completa; se puede apagar desde el menú del
-ícono junto al reloj (bandeja.py). Los datos los lee seguimiento.py en un hilo aparte, así la animación
-nunca se traba leyendo transcripts.
+ícono junto al reloj (bandeja.py). Se puede arrastrar a cualquier borde de cualquier monitor (se pega como un
+imán a las esquinas y al medio, y recuerda dónde la dejaste en cada monitor) y, con la "pestañita", cuando no
+hay nada que mirar se achica a una rayita contra ese borde. Los datos los lee seguimiento.py en un hilo
+aparte, así la animación nunca se traba leyendo transcripts.
 """
 
 from __future__ import annotations
@@ -40,10 +42,10 @@ from idiomas import t
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat, QTextLayout,
                          QTextOption, QGuiApplication, QLinearGradient, QPainter,
-                         QPainterPath, QPen, QPixmap, QRadialGradient)
+                         QInputDevice, QPainterPath, QPen, QPixmap, QRadialGradient)
 from PyQt6.QtWidgets import QWidget
 
-ARRIBA = 6            # separación del borde de arriba de la pantalla
+ARRIBA = 6            # separación del borde de la pantalla donde está pegada
 ALTO_CHICA = 30
 ALTO_PEDIDO = 34      # pidiendo permiso crece un poco, para que los botones respiren
 BOTON = 24            # el alto de Permitir y Denegar
@@ -64,6 +66,17 @@ SEG_BORDE = 1.0                   # lo que tarda el borde en pasar a ese color
 ANCHO_DETALLE = 470               # con el pedido desplegado (la flechita), para leerlo entero
 MAX_DETALLE = 240                 # lo más alto que se despliega el texto del pedido
 RELLENO = 12                      # el aire alrededor del comando, adentro de su recuadro
+# Arrastrarla: se pega al borde más cercano y, cerca de una esquina o del medio de ese borde, se va ahí.
+CORRIDO = 10          # lo que queda libre en las puntas del borde donde está pegada
+ALTO_LIBRE = 24       # pegada a un costado: el lugar arriba y abajo del cuerpo, adentro de la ventana
+IMAN = 56             # a cuántos píxeles de una esquina (o del medio) se va sola ahí
+# La pestañita: sin nada que mirar se achica a una rayita contra el borde.
+RAYA = (56.0, 5.0)    # (largo, grosor)
+PEGADA = 2            # la rayita, a 2 px del borde
+SEG_ARRANQUE = 4.0    # recién aparecida se queda desplegada un momento, para que se vea dónde está
+SEG_AVISO = 7.0       # terminó una sesión: se despliega este rato
+SEG_SOLTAR = 1.4      # se fue el mouse: espera esto antes de volver a ser rayita
+ESPERA_DESPLEGAR = 0.3  # el mouse tiene que quedarse un momento sobre la rayita (no al pasar de largo)
 
 
 def corto(segundos: float) -> str:
@@ -101,6 +114,58 @@ def ventana_de(sesion: str) -> int:
     if ventana and ventanas.ES_WINDOWS and proceso and ventanas.pid_de_ventana(ventana) != proceso:
         return 0
     return ventana
+
+
+def horizontal(borde: str) -> bool:
+    """Pegada arriba o abajo (se corre a lo ancho); si no, a un costado (se corre a lo alto)."""
+    return borde in ("arriba", "abajo")
+
+
+def lugar_ventana(borde: str, k: float, area: QRect, ancho: int, alto: int) -> QPoint:
+    """Dónde va la ventana (que no cambia de tamaño) para que su cuerpo quede en ese borde del área, a la
+    fracción k de su recorrido. El lado de la ventana coincide con ese borde de la pantalla."""
+    if horizontal(borde):
+        x = area.left() + CORRIDO - MARGEN + k * (area.width() - 2 * CORRIDO - (ancho - 2 * MARGEN))
+        y = area.top() if borde == "arriba" else area.bottom() + 1 - alto
+    else:
+        x = area.left() if borde == "izquierda" else area.right() + 1 - ancho
+        y = area.top() + CORRIDO - ALTO_LIBRE + k * (area.height() - 2 * CORRIDO - (alto - 2 * ALTO_LIBRE))
+    return QPoint(round(x), round(y))
+
+
+def lugar_cuerpo(borde: str, k: float, ancho: int, alto: int, w: float, h: float, separacion: float) -> QPointF:
+    """Dónde va el cuerpo (w × h) adentro de la ventana. Junto con lugar_ventana, en la pantalla queda a
+    CORRIDO + k * (lo que sobra) del principio del borde: crezca lo que crezca, nunca se sale."""
+    if horizontal(borde):
+        x = MARGEN + k * (ancho - 2 * MARGEN - w)
+        y = separacion if borde == "arriba" else alto - separacion - h
+    else:
+        x = separacion if borde == "izquierda" else ancho - separacion - w
+        y = ALTO_LIBRE + k * (alto - 2 * ALTO_LIBRE - h)
+    return QPointF(x, y)
+
+
+def elegir_lugar(area: QRect, cuerpo: QRectF) -> tuple[str, float]:
+    """Al soltarla: el borde más cercano a su centro (donde la lleva el mouse; medido desde sus bordes, una
+    pastilla ancha soltada en una esquina de arriba se iría al costado) y dónde queda a lo largo de él (de 0 a
+    1). Cerca de una esquina o del medio, se va justo ahí (el imán)."""
+    centro = cuerpo.center()
+    distancias = {"arriba": centro.y() - area.top(), "abajo": area.bottom() + 1 - centro.y(),
+                  "izquierda": centro.x() - area.left(), "derecha": area.right() + 1 - centro.x()}
+    borde = min(distancias, key=distancias.get)
+    if horizontal(borde):
+        recorrido = area.width() - 2 * CORRIDO - cuerpo.width()
+        desde = cuerpo.left() - area.left() - CORRIDO
+    else:
+        recorrido = area.height() - 2 * CORRIDO - cuerpo.height()
+        desde = cuerpo.top() - area.top() - CORRIDO
+    if recorrido <= 0:
+        return borde, 0.5
+    k = min(1.0, max(0.0, desde / recorrido))
+    for punto in (0.0, 0.5, 1.0):
+        if abs(k - punto) * recorrido < IMAN:
+            return borde, punto
+    return borde, round(k, 4)
 
 
 class Lector(threading.Thread):
@@ -177,8 +242,13 @@ class Desenfoque(QWidget):
         if not self.activo:
             return
         k = encima.devicePixelRatioF()  # Windows mueve ventanas en píxeles de pantalla
-        origen = encima.mapToGlobal(QPoint(0, 0))
-        caja = (round((origen.x() + r.left()) * k), round((origen.y() + r.top()) * k),
+        # (de dónde está la barra le pregunta a Windows: en un segundo monitor con otra escala, la posición de
+        # Qt por la escala da cualquier cosa)
+        fisica = ventanas.esquina_de_ventana(int(encima.winId()))
+        if fisica is None:
+            origen = encima.mapToGlobal(QPoint(0, 0))
+            fisica = (origen.x() * k, origen.y() * k)
+        caja = (round(fisica[0] + r.left() * k), round(fisica[1] + r.top() * k),
                 max(1, round(r.width() * k)), max(1, round(r.height() * k)))
         if caja != self.caja or forzar:
             self.caja = caja
@@ -245,6 +315,21 @@ class Barra(QWidget):
         self.mano = False
         self.detalle_maquetado: tuple[tuple, list, float] = ((), [], 0.0)  # (clave, renglones armados, alto)
         self.sonidos = m.Sonidos(self)
+        # Dónde está pegada (ver ubicar) y el arrastre: dónde se apretó y, mientras se arrastra, dónde va.
+        self.borde, self.k = "arriba", 0.5
+        self.base = QPoint()                   # dónde va la ventana sin contar el deslizamiento (r_dx, r_dy)
+        self.apretado: tuple[QPointF, QPointF] | None = None  # (adentro de la ventana, en la pantalla)
+        self.blanco: tuple[str, str] | None = None  # a qué se le apretó (ver que_hay_en): solo eso recibe el clic
+        self.agarrable = False                 # se apretó sobre el cuerpo: desde ahí se puede arrastrar
+        self.con_mouse = True                  # (con el dedo o un lápiz no se puede mirar el botón)
+        self.suelto_desde: float | None = None  # desde cuándo el botón está suelto sin que llegara el soltar
+        self.movido = False                    # el mouse se fue lejos de donde apretó: no es un clic
+        self.arrastrando = False
+        # La pestañita: True mientras es una rayita; se despliega hasta esa hora (avisos, recién aparecida).
+        self.raya = False
+        self.desplegada_hasta = 0.0
+        self.encima_desde: float | None = None  # cuándo entró el mouse a la rayita (se despliega si se queda)
+        self.trabajaban: set[str] | None = None  # las sesiones que trabajaban en el repaso anterior
 
         # El cuerpo líquido: ancho y alto rebotan distinto, así no se estira como una caja.
         repintar = self.repintar
@@ -255,6 +340,12 @@ class Barra(QWidget):
         self.r_pedido = animacion.Resorte(self, 0.0, 0.28, 1.0, al_paso=repintar)
         # Cuánto se tapa el vidrio mientras cambia de tamaño (ver alfa_vidrio): sube rápido, baja suave.
         self.r_tapar = animacion.Resorte(self, 0.0, 0.10, 1.0, al_paso=repintar)
+        # 0 desplegada, 1 rayita: el contenido se va antes de que se achique y vuelve cuando ya creció.
+        self.r_raya = animacion.Resorte(self, 0.0, 0.30, 1.0, al_paso=repintar)
+        # Lo que le falta a la ventana para llegar a donde va: al soltarla se desliza (y rebota apenas) hasta
+        # el borde, y al levantarla se acomoda debajo del mouse.
+        self.r_dx = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
+        self.r_dy = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
 
         self.timer_abrir = QTimer(self, singleShot=True, interval=110, timeout=lambda: self.abrir(True))
         self.timer_cerrar = QTimer(self, singleShot=True, interval=420, timeout=lambda: self.abrir(False))
@@ -267,9 +358,14 @@ class Barra(QWidget):
         self.timer_pedidos = QTimer(self, interval=300, timeout=self.revisar_pedidos)
         self.oculta = False                    # escondida sola: pantalla completa o ningún chat activo
         self.ultima_chat = 0.0                 # cuándo se movió algún chat (al abrir: nunca, arranca escondida)
-        pantalla = QGuiApplication.primaryScreen()
-        if pantalla:  # cambió la resolución o se movió la barra de tareas: vuelve al centro de arriba
-            pantalla.availableGeometryChanged.connect(lambda _: (self.ubicar(), self.repintar()))
+        # Cambió la resolución, se movió la barra de tareas o se enchufó (o se sacó) un monitor: vuelve a su
+        # lugar en ese monitor (o al principal, si el suyo ya no está).
+        app = QGuiApplication.instance()
+        if app:
+            app.screenAdded.connect(self.pantalla_nueva)
+            app.screenRemoved.connect(self.al_cambiar_pantalla)
+        for pantalla in QGuiApplication.screens():
+            pantalla.availableGeometryChanged.connect(self.al_cambiar_pantalla)
 
     # --- vida -------------------------------------------------------------------
 
@@ -284,6 +380,7 @@ class Barra(QWidget):
         self.tic()
 
     def aparecer(self) -> None:
+        self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_ARRANQUE)
         self.show()
         if m.MAC:
             ventanas.ventana_flotante(int(self.winId()))
@@ -296,12 +393,27 @@ class Barra(QWidget):
 
     def esconder(self) -> None:
         self.hide()
+        # Escondida con el botón apretado no le llega el soltar: se olvida el clic (y el arrastre, si había;
+        # vuelve a donde estaba).
+        self.soltar_boton()
+        if self.arrastrando:
+            self.arrastrando = False
+            self.r_dx.fijar(0.0)
+            self.r_dy.fijar(0.0)
+            self.ubicar()
         # Vuelve chiquita y sin el mouse encima: al reaparecer no tiene que estar abierta.
         self.timer_abrir.stop()
         self.timer_cerrar.stop()
         self.encima = self.abierta = False
         self.r_contenido.fijar(0.0)
         self.r_brillo.fijar(0.0)
+        # Y desplegada: si vuelve por un permiso, los botones no esperan a que la rayita crezca.
+        if self.raya or self.r_raya.x > 0:
+            self.raya = False
+            self.r_raya.fijar(0.0)
+            self.medir()
+            self.r_ancho.fijar(self.r_ancho.objetivo)
+            self.r_alto.fijar(self.r_alto.objetivo)
         if self.vidrio:
             self.vidrio.hide()
 
@@ -324,16 +436,128 @@ class Barra(QWidget):
         """Las opciones de la isla (sección Dynamic Island de los ajustes)."""
         return self.config["barra"]
 
+    def pantalla_actual(self):
+        """El monitor donde la dejaste (si sigue enchufado) o el principal."""
+        nombre = self.isla["pantalla"]
+        return next((s for s in QGuiApplication.screens() if nombre and s.name() == nombre),
+                    QGuiApplication.primaryScreen())
+
+    def lugar(self, pantalla) -> tuple[str, float]:
+        """(borde, k) donde va en ese monitor: donde la dejaste o, si nunca la moviste ahí, lo que se había
+        elegido antes de poder arrastrarla (arriba, a la izquierda, al centro o a la derecha)."""
+        guardado = self.isla["lugares"].get(pantalla.name()) if pantalla else None
+        if guardado:
+            return guardado["borde"], guardado["k"]
+        return "arriba", {"izquierda": 0.0, "derecha": 1.0}.get(self.isla["posicion"], 0.5)
+
     def ubicar(self) -> None:
-        pantalla = QGuiApplication.primaryScreen()
+        if self.arrastrando:
+            return  # la lleva el mouse
+        pantalla = self.pantalla_actual()
         if not pantalla:
             return
         area = pantalla.availableGeometry()  # si la barra de tareas está arriba, queda debajo de ella
-        # A los costados el cuerpo va pegado a ese lado de la ventana (ver rect_cuerpo) y queda a 10 px del
-        # borde de la pantalla, chica o abierta: nunca se sale.
-        x = {"izquierda": area.left() + 10 - MARGEN, "derecha": area.right() + 1 - self.width() + MARGEN - 10}.get(
-            self.isla["posicion"], area.center().x() - self.width() // 2)
-        self.move(x, area.top())
+        borde, k = self.lugar(pantalla)
+        if (borde, k) != (self.borde, self.k):
+            self.borde, self.k = borde, k
+            self.zona = self.rect()
+            self.zonas_pedido = {}  # los botones se corrieron: hasta repintarlos no hay qué tocar
+        self.medir()  # (la rayita es acostada o parada según el borde)
+        self.base = lugar_ventana(borde, k, area, self.width(), self.height())
+        self.colocar()
+
+    def colocar(self, _valor: float | None = None) -> None:
+        """Mueve la ventana a donde va (más lo que le falte deslizarse) y el desenfoque con ella."""
+        destino = QPoint(round(self.base.x() + self.r_dx.x), round(self.base.y() + self.r_dy.x))
+        if destino != self.pos():
+            self.move(destino)
+            if self.vidrio and self.isVisible():
+                self.seguir_vidrio(forzar=True)
+        self.repintar()
+
+    def pantalla_nueva(self, pantalla) -> None:
+        pantalla.availableGeometryChanged.connect(self.al_cambiar_pantalla)
+        self.al_cambiar_pantalla()
+
+    def al_cambiar_pantalla(self, *_) -> None:
+        # (un momento después: al sacar un monitor, Windows todavía está acomodando las ventanas)
+        QTimer.singleShot(300, self.reubicar)
+
+    def reubicar(self) -> None:
+        if self.timer_tic.isActive():  # (apagada no hace falta: se ubica al volver a mostrarla)
+            self.ubicar()
+            self.zona = self.rect()
+            self.repintar()
+
+    def guardar_lugar(self, pantalla: str, borde: str, k: float) -> None:
+        """Anota dónde la dejaste en ese monitor, sobre lo que haya en disco (los ajustes pueden estar
+        guardando otras cosas). La memoria queda igual que el disco: así al releerlo no se vuelve a ubicar."""
+        lugar = {"borde": borde, "k": k}
+        try:
+            disco = m.cargar_config()
+            disco["barra"]["lugares"][pantalla] = lugar
+            disco["barra"]["pantalla"] = pantalla
+            m.guardar_config(disco)
+            self.isla["lugares"] = disco["barra"]["lugares"]
+        except OSError as e:
+            m.log(f"[barra] no se pudo guardar dónde quedó: {e}")
+            self.isla["lugares"][pantalla] = lugar
+        self.isla["pantalla"] = pantalla
+
+    # --- arrastrarla ------------------------------------------------------------------
+
+    def empezar_arrastre(self, cursor: QPointF) -> None:
+        """La levanta: vuelve a pastilla y se acomoda (deslizándose) con el centro debajo del mouse."""
+        centro = QPointF(self.pos()) + self.rect_cuerpo().center()
+        self.arrastrando = True
+        self.timer_abrir.stop()
+        self.timer_cerrar.stop()
+        self.detalle_abierto = False
+        self.abrir(False)
+        self.revisar_raya()  # (si era una rayita, deja de serlo)
+        self.medir()
+        self.zona = self.rect()
+        self.base = (cursor - QPointF(self.width() / 2, self.height() / 2)).toPoint()
+        # (rect_cuerpo, arrastrando, va centrado en la ventana: el desfase lo trae desde donde estaba)
+        desfase = centro - cursor
+        self.r_dx.configurar(0.16, 1.0)
+        self.r_dy.configurar(0.16, 1.0)
+        self.r_dx.ir_a(0.0, desde=desfase.x())
+        self.r_dy.ir_a(0.0, desde=desfase.y())
+        self.colocar()
+        self.repaint()
+        m.log("[barra] arrastrándola")
+
+    def arrastrar(self, cursor: QPointF) -> None:
+        self.base = (cursor - QPointF(self.width() / 2, self.height() / 2)).toPoint()
+        self.colocar()
+
+    def soltar(self, cursor: QPointF) -> None:
+        """La suelta: se pega al borde más cercano del monitor donde está el mouse y se desliza hasta ahí."""
+        pantalla = QGuiApplication.screenAt(cursor.toPoint()) or self.pantalla_actual()
+        cuerpo = self.rect_cuerpo().translated(QPointF(self.pos()))  # donde se ve ahora, en la pantalla
+        self.arrastrando = False
+        if not pantalla:
+            self.ubicar()
+            return
+        area = pantalla.availableGeometry()
+        borde, k = elegir_lugar(area, cuerpo)
+        self.guardar_lugar(pantalla.name(), borde, k)
+        # Todo se calcula antes de mover la ventana, que se mueve una sola vez: ya en su lugar nuevo, con el
+        # desfase que la deja justo donde se veía (y que se desliza hasta cero).
+        self.borde, self.k = borde, k
+        self.zona = self.rect()
+        self.medir()
+        self.base = lugar_ventana(borde, k, area, self.width(), self.height())
+        nuevo = self.rect_cuerpo().translated(QPointF(self.base))
+        self.r_dx.configurar(0.34, 0.74)
+        self.r_dy.configurar(0.34, 0.74)
+        self.r_dx.ir_a(0.0, desde=cuerpo.left() - nuevo.left())
+        self.r_dy.ir_a(0.0, desde=cuerpo.top() - nuevo.top())
+        self.colocar()
+        self.repaint()  # lo de adentro ya en su lugar nuevo, en el mismo cuadro en que se movió
+        self.desplegada_hasta = time.monotonic() + SEG_SOLTAR
+        m.log(f"[barra] soltada: {borde} {k:.2f} en {pantalla.name()}")
 
     def aplicar_opciones(self) -> None:
         """Lo que cambia al tocar las opciones en los ajustes: dónde va, el desenfoque y el rebote."""
@@ -362,8 +586,8 @@ class Barra(QWidget):
         """Ningún chat se movió en los minutos elegidos (o Claude está cerrado): se va hasta que vuelva uno."""
         if not self.isla["esconder_sin_chats"]:
             return False
-        if self.encima or self.abierta:
-            return False  # no se le va de abajo del mouse
+        if self.encima or self.abierta or self.arrastrando or self.apretado:
+            return False  # no se le va de abajo del mouse (ni de la mano)
         if not self.lector.listo.is_set():
             return True  # hasta la primera lectura no se sabe nada: escondida, así no aparece y se va
         return seguimiento.sin_chats(self.ultima_chat, time.time(), self.isla["minutos_sin_chats"])
@@ -371,6 +595,24 @@ class Barra(QWidget):
     def debe_esconderse(self) -> bool:
         # Un chat esperando permiso puede no moverse en un rato: con un pedido a la vista no se va.
         return self.hay_pantalla_completa() or (self.sin_chats() and not (self.pedido or self.hecho))
+
+    def quiere_raya(self) -> bool:
+        """La pestañita: ¿hay algo que mirar? Un permiso, el mouse encima, un aviso reciente (terminó una
+        sesión) o recién aparecida, no; Claude trabajando sí puede ser rayita (late con tu color)."""
+        if not self.isla["pestana"] or self.arrastrando or self.apretado:
+            return False
+        if self.encima or self.abierta or self.pedido or self.hecho:
+            return False
+        return time.monotonic() >= self.desplegada_hasta
+
+    def revisar_raya(self) -> None:
+        quiere = self.quiere_raya()
+        if quiere != self.raya:
+            self.raya = quiere
+            self.encima_desde = None
+            self.r_raya.ir_a(1.0 if quiere else 0.0)
+            self.zona = self.rect()
+            self.medir()
 
     def revisar_pantalla(self) -> None:
         """Está siempre, menos sobre un video, un juego o una presentación en pantalla completa y (si se
@@ -385,7 +627,7 @@ class Barra(QWidget):
             self.aparecer()
             self.repintar()
         elif not esconder and self.vidrio:
-            self.vidrio.seguir(self, self.rect_desenfoque(), forzar=True)  # que siga justo debajo
+            self.seguir_vidrio(forzar=True)  # que siga justo debajo
 
     def puede_pedir(self) -> bool:
         """¿La isla puede mostrar pedidos de permiso? (prendida, con la opción y no en pantalla completa)"""
@@ -426,12 +668,14 @@ class Barra(QWidget):
         self.en_cola = max(0, len(lista) - (1 if self.pedido else 0))
         if antes and not self.pedido and not self.hecho:
             m.log("[barra] pedido de permiso cerrado")
+            self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
         self.r_pedido.ir_a(1.0 if self.pedido or self.hecho else 0.0)
         self.medir()
 
     def mostrar_pedido(self, pedido: dict) -> None:
         self.pedido, self.mostrado = pedido, ("pedido", pedido)
         self.detalle_abierto = False
+        self.zonas_pedido = {}  # hasta que se pinten los botones de este, no hay nada que tocar
         self.pedido_desde = time.monotonic()  # un clic que iba para el anterior no cae en este
         self.sonidos.tocar(pedido.get("sonido") or "", self.config["volumen"])
         self.timer_abrir.stop()
@@ -455,6 +699,7 @@ class Barra(QWidget):
                 pass
         m.log(f"[barra] suelta {len(self.tomados)} pedido(s) de permiso")
         self.tomados, self.pedido, self.en_cola = {}, None, 0
+        self.zonas_pedido = {}
         self.detalle_abierto = False
         self.r_pedido.ir_a(1.0 if self.hecho else 0.0)
         self.medir()
@@ -476,6 +721,7 @@ class Barra(QWidget):
         texto = t("Permitido") if decision == "allow" else t("Denegado")
         self.hecho_desde = time.monotonic()
         self.hecho, self.mostrado = (texto, self.hecho_desde + SEG_BORDE + 1.0, decision), ("hecho", (texto, decision))
+        self.desplegada_hasta = max(self.desplegada_hasta, self.hecho_desde + SEG_BORDE + 1.0 + SEG_SOLTAR)
         self.detalle_abierto = False
         self.medir()
         self.repintar()
@@ -499,6 +745,13 @@ class Barra(QWidget):
             if self.config["barra"] != antes:
                 self.aplicar_opciones()
         self.trabajando = any(s["trabajando"] for s in self.sesiones)
+        # Una sesión que trabajaba y ya no (y sigue en la lista): terminó, se despliega un rato. (Recién en la
+        # segunda lectura: al arrancar, las que esperan no "terminaron".)
+        trabajan = {s["id"] for s in self.sesiones if s["trabajando"]}
+        if self.lector.listo.is_set():
+            if self.trabajaban is not None and (self.trabajaban - trabajan) & {s["id"] for s in self.sesiones}:
+                self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_AVISO)
+            self.trabajaban = trabajan
         ahora_reloj, minutos = time.time(), self.isla["minutos_sin_chats"]
         antes = self.ultima_chat
         self.ultima_chat = seguimiento.ultima_actividad(self.sesiones, antes, ahora_reloj)
@@ -517,7 +770,9 @@ class Barra(QWidget):
             if self.timer_cuadro.interval() != 500:
                 self.timer_cuadro.setInterval(500)
             return
+        self.vigilar_boton()
         self.revisar_encima()
+        self.revisar_raya()
         cerca = self.encima or self.abierta
         pidiendo = bool(self.pedido or self.hecho)
         self.mirada.animo = ("despierta" if self.trabajando or pidiendo else "tranquila" if self.sesiones
@@ -536,14 +791,38 @@ class Barra(QWidget):
         if self.timer_cuadro.interval() != intervalo:
             self.timer_cuadro.setInterval(intervalo)
 
+    def vigilar_boton(self) -> None:
+        """Windows le sacó el mouse con el botón apretado (la tecla Windows, un aviso de UAC) y no llegó el
+        soltar: se suelta acá. Se espera un momento, que el soltar puede estar por llegar (y es un clic)."""
+        if not self.apretado or not self.con_mouse or self.boton_apretado():
+            self.suelto_desde = None
+        elif self.suelto_desde is None:
+            self.suelto_desde = time.monotonic()
+        elif time.monotonic() - self.suelto_desde > 0.2:
+            self.soltar_boton()
+            if self.arrastrando:
+                self.soltar(QPointF(QCursor.pos()))
+
+    @staticmethod
+    def boton_apretado() -> bool:
+        """¿El botón izquierdo sigue apretado de verdad? (Qt solo lo sabe por los eventos que le llegan.)"""
+        if ventanas.ES_WINDOWS:
+            # GetAsyncKeyState mira los botones físicos: con el mouse para zurdos, el principal es el otro.
+            u32 = ctypes.windll.user32
+            principal = 0x02 if u32.GetSystemMetrics(23) else 0x01  # SM_SWAPBUTTON
+            return bool(u32.GetAsyncKeyState(principal) & 0x8000)
+        return bool(QGuiApplication.mouseButtons() & Qt.MouseButton.LeftButton)
+
     def repintar(self, _valor: float | None = None) -> None:
         """Repinta solo el cuerpo (y lo que ocupaba antes), no la ventana entera, y corre el desenfoque."""
         if not self.isVisible():
             return
-        zona = self.rect_cuerpo().adjusted(-MARGEN, -ARRIBA, MARGEN, MARGEN).toAlignedRect()
+        zona = self.rect_cuerpo().adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN).toAlignedRect()
         self.update(zona.united(self.zona))
         self.zona = zona
-        cambiando = self.r_ancho.moviendose or self.r_alto.moviendose
+        # (moviéndose de lugar también: Windows corre el desenfoque con un cuadro de atraso)
+        cambiando = (self.r_ancho.moviendose or self.r_alto.moviendose or self.arrastrando
+                     or self.r_dx.moviendose or self.r_dy.moviendose)
         if cambiando and self.r_tapar.objetivo != 1.0:
             self.r_tapar.configurar(0.10, 1.0)
             self.r_tapar.ir_a(1.0)
@@ -598,6 +877,14 @@ class Barra(QWidget):
         return t("Pensando {tiempo}", tiempo=corto(self.transcurrido(trabajando[0]))), " · ".join(resto)
 
     def medir(self) -> None:
+        if self.raya:  # una rayita acostada contra el borde de arriba o abajo, parada contra un costado
+            largo, grosor = RAYA
+            ancho, alto = (largo, grosor) if horizontal(self.borde) else (grosor, largo * 0.8)
+            if abs(self.r_ancho.objetivo - ancho) > 0.5:
+                self.r_ancho.ir_a(ancho)
+            if abs(self.r_alto.objetivo - alto) > 0.5:
+                self.r_alto.ir_a(alto)
+            return
         if self.pedido or self.hecho:  # se alarga para el permiso (y no se estira con el mouse)
             ancho = math.ceil(self.ancho_pedido() / 2) * 2
             alto = ALTO_PEDIDO + (self.alto_detalle(ancho) if self.pedido and self.detalle_abierto else 0)
@@ -752,9 +1039,21 @@ class Barra(QWidget):
 
     def rect_cuerpo(self) -> QRectF:
         w, h = self.r_ancho.x, self.r_alto.x
-        x = {"izquierda": float(MARGEN), "derecha": self.width() - MARGEN - w}.get(
-            self.isla["posicion"], (self.width() - w) / 2)
-        return QRectF(x, ARRIBA, w, h)
+        if self.arrastrando:  # la lleva el mouse, por el medio
+            return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+        separacion = ARRIBA + (PEGADA - ARRIBA) * min(1.0, max(0.0, self.r_raya.x))  # la rayita, contra el borde
+        punto = lugar_cuerpo(self.borde, self.k, self.width(), self.height(), w, h, separacion)
+        return QRectF(punto.x(), punto.y(), w, h)
+
+    def hacia_el_borde(self, r: QRectF, cuanto: float) -> QRectF:
+        """El rectángulo estirado hasta el borde de la pantalla donde está pegada (más `cuanto` a los otros
+        lados): el mouse contra el borde también cuenta como encima."""
+        if self.arrastrando:
+            return r.adjusted(-cuanto, -cuanto, cuanto, cuanto)
+        return QRectF(QPointF(0 if self.borde == "izquierda" else r.left() - cuanto,
+                              0 if self.borde == "arriba" else r.top() - cuanto),
+                      QPointF(self.width() if self.borde == "derecha" else r.right() + cuanto,
+                              self.height() if self.borde == "abajo" else r.bottom() + cuanto))
 
     def canto(self) -> float:
         """Cuánto se mete el desenfoque (un rectángulo) adentro de la forma redondeada: lo justo para que
@@ -770,16 +1069,29 @@ class Barra(QWidget):
         if not self.isVisible():
             return
         self.cursor = QPointF(self.mapFromGlobal(QCursor.pos()))
-        holgura = 10 if self.abierta else 4
-        adentro = self.rect_cuerpo().adjusted(-holgura, -ARRIBA, holgura, holgura).contains(self.cursor)
+        if self.raya and not self.encima and not self.arrastrando:
+            # La rayita se despliega si el mouse se queda un momento encima (o contra el borde), no al pasar de
+            # largo camino a las pestañas del navegador.
+            adentro = self.hacia_el_borde(self.rect_cuerpo(), 3).contains(self.cursor)
+            if not adentro:
+                self.encima_desde = None
+            elif self.encima_desde is None:
+                self.encima_desde = time.monotonic()
+            adentro = adentro and time.monotonic() - self.encima_desde >= ESPERA_DESPLEGAR
+        else:
+            holgura = 10 if self.abierta else 4
+            adentro = self.arrastrando or self.hacia_el_borde(self.rect_cuerpo(), holgura).contains(self.cursor)
         if adentro != self.encima:
             self.encima = adentro
+            self.encima_desde = None
+            if not adentro:  # se fue: queda desplegada un momento antes de volver a ser rayita
+                self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
             self.r_brillo.ir_a(1.0 if adentro else 0.0)
             if adentro:
                 self.timer_cerrar.stop()
                 # (pidiendo permiso no se estira: los botones no se le pueden ir de abajo del mouse)
-                if self.isla["abrir"] == "mouse" and not (self.pedido or self.hecho):  # si no, recién al tocarla
-                    self.timer_abrir.start()
+                if not self.apretado:  # (con el botón apretado no se abre sola: al soltarlo se ve)
+                    self.esperar_para_abrir()
             else:
                 self.timer_abrir.stop()
                 self.timer_cerrar.start()
@@ -799,44 +1111,124 @@ class Barra(QWidget):
         self.medir()
 
     def mousePressEvent(self, evento) -> None:
-        punto = evento.position()
+        """Al apretar se decide a qué se le apretó (blanco), pero no se hace nada: si el mouse se va lejos es un
+        arrastre; si se suelta cerca, el clic. (Un doble clic también pasa por acá: Qt llama a esto con el
+        segundo.)"""
+        if evento.button() != Qt.MouseButton.LeftButton:
+            return
+        punto = QPointF(evento.position())
+        self.apretado = (punto, QPointF(evento.globalPosition()))
+        self.movido, self.suelto_desde = False, None
+        # Solo se vigila (en cuadro) si ahora mismo se ve apretado: con el dedo, un lápiz o una ventana de
+        # administrador al frente Windows puede no informarlo, y se creería suelto.
+        self.con_mouse = evento.deviceType() == QInputDevice.DeviceType.Mouse and self.boton_apretado()
+        # Desde los botones del permiso no se arrastra (ni se contesta): es un clic que se arrepintió.
+        en_boton = any(zona.contains(punto) for que, zona in self.zonas_pedido.items() if que != "etiqueta")
+        self.agarrable = (self.hacia_el_borde(self.rect_cuerpo(), 4).contains(punto)
+                          and not (self.pedido and en_boton))
+        self.blanco = self.que_hay_en(punto)
+        self.timer_abrir.stop()  # que no se abra sola con el botón apretado
+
+    def mouseMoveEvent(self, evento) -> None:
+        if not self.apretado or not evento.buttons() & Qt.MouseButton.LeftButton:
+            return
+        cursor = QPointF(evento.globalPosition())
+        if not self.arrastrando:
+            if (cursor - self.apretado[1]).manhattanLength() < QGuiApplication.styleHints().startDragDistance():
+                return
+            self.movido = True  # ya no es un clic
+            if not self.agarrable:
+                return
+            self.empezar_arrastre(cursor)
+        self.arrastrar(cursor)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        if evento.button() != Qt.MouseButton.LeftButton:
+            return
+        apretado, blanco, movido = self.apretado, self.blanco, self.movido
+        self.soltar_boton()
+        if self.arrastrando:
+            self.soltar(QPointF(evento.globalPosition()))
+        elif apretado and blanco and not movido:
+            self.clic(blanco, apretado[0])
+
+    def soltar_boton(self) -> None:
+        """Se olvida lo que se había apretado. Si el mouse sigue encima, vuelve a correr la espera para abrirla
+        (se paró al apretar); después de arrastrarla no, que se acaba de acomodar."""
+        if self.apretado and not self.arrastrando:
+            self.esperar_para_abrir()
+        self.apretado, self.blanco, self.movido, self.suelto_desde = None, None, False, None
+
+    def esperar_para_abrir(self) -> None:
+        if (self.encima and not self.abierta and self.isla["abrir"] == "mouse"  # si no, recién al tocarla
+                and not (self.pedido or self.hecho)):
+            # (desde la rayita, primero se despliega y recién después, si seguís ahí, se estira)
+            self.timer_abrir.start(450 if self.raya or self.r_raya.x > 0.05 else 110)
+
+    def que_hay_en(self, punto: QPointF) -> tuple[str, str] | None:
+        """(qué, de cuál) hay en ese punto, como se ve en este momento: un botón de un pedido (con la clave del
+        pedido), una fila o una × (con el id de la sesión)... None si ahí no hay nada que tocar o todavía no se
+        puede. Se pregunta al apretar: la pastilla puede cambiar de ancho, de pedido o de filas antes de soltar,
+        y lo que quedó debajo del mouse no es lo que se eligió."""
         if self.pedido or self.hecho:
-            if not self.pedido or self.r_pedido.x < 0.8 or time.monotonic() - self.pedido_desde < 0.45:
-                return  # todavía se está alargando, recién cambió de pedido o ya se contestó
-            for clave, zona in self.zonas_pedido.items():
-                if zona.contains(punto):
-                    if clave in ("allow", "deny"):
-                        self.decidir(clave)
-                    elif clave == "flecha":  # despliega (o pliega) el pedido completo
-                        self.detalle_abierto = not self.detalle_abierto
-                        self.medir()
-                        self.repintar()
-                    elif clave == "etiqueta" and self.pedido.get("ventana"):  # trae la ventana de esa sesión
-                        ventanas.enfocar(int(self.pedido["ventana"]))
-                    return
+            if (not self.pedido or self.r_pedido.x < 0.8 or self.r_raya.x > 0.05
+                    or time.monotonic() - self.pedido_desde < 0.45):
+                return None  # todavía se está alargando, recién cambió de pedido o ya se contestó
+            que = next((c for c, zona in self.zonas_pedido.items() if zona.contains(punto)), None)
+            return (que, self.pedido["clave"]) if que else None
+        if not self.abierta:
+            cuerpo = self.rect_cuerpo()
+            if self.isla["pestana"]:  # la rayita es finita y se despliega bajo el mouse: vale contra el borde
+                cuerpo = self.hacia_el_borde(cuerpo, 3)
+            return ("abrir", "") if cuerpo.contains(punto) else None
+        if time.monotonic() - self.quitada_en < self.intervalo_doble_clic():
+            return None  # el segundo clic de un doble clic sobre la ×
+        if self.r_contenido.x < 0.9:
+            return None  # todavía se está abriendo: lo de adentro no está pintado (ni donde va a quedar)
+        if self.boton_ajustes.contains(punto):
+            return "ajustes", ""
+        if cruz := next((s for caja, s in self.cruces if caja.contains(punto)), None):
+            return "quitar", cruz["id"]
+        if self.zona_uso.contains(punto):
+            return "uso", ""
+        if (punto - self.punto_quitar).manhattanLength() < 8:
+            return None  # otro clic donde estaba la × que usaste: la fila que subió no es la que querías abrir
+        fila = next((s for caja, s in self.filas if caja.contains(punto)), None)
+        return ("sesion", fila["id"]) if fila else None
+
+    def clic(self, blanco: tuple[str, str], punto: QPointF) -> None:
+        """Un clic corto (sin arrastrar) sobre lo que había al apretar, si sigue estando."""
+        que, cual = blanco
+        if que in ("allow", "deny", "flecha", "etiqueta"):
+            if not self.pedido or self.pedido["clave"] != cual:
+                return  # se contestó en otro lado con el botón apretado: lo que se ve ahora es otro pedido
+            if que in ("allow", "deny"):
+                self.decidir(que)
+            elif que == "flecha":  # despliega (o pliega) el pedido completo
+                self.detalle_abierto = not self.detalle_abierto
+                self.medir()
+                self.repintar()
+            elif self.pedido.get("ventana"):  # la etiqueta trae la ventana de esa sesión
+                ventanas.enfocar(int(self.pedido["ventana"]))
+            return
+        if self.pedido or self.hecho:
+            return  # llegó un permiso con el botón apretado: ya no está lo que se quiso tocar
+        if que == "abrir":
+            self.abrir(True)
             return
         if not self.abierta:
-            if self.rect_cuerpo().contains(punto):
-                self.timer_abrir.stop()
-                self.abrir(True)
-        elif time.monotonic() - self.quitada_en < self.intervalo_doble_clic():
-            return  # el segundo clic de un doble clic sobre la ×
-        elif self.r_contenido.x < 0.9:
-            return  # todavía se está abriendo: lo de adentro no está pintado (ni donde va a quedar)
-        elif self.boton_ajustes.contains(punto):
+            return
+        if que == "ajustes":
             self.abrir_ajustes()
-        elif cruz := next((s for caja, s in self.cruces if caja.contains(punto)), None):
-            self.quitar(cruz, punto)
-        elif self.zona_uso.contains(punto):
+        elif que == "uso":
             self.abrir_ajustes("uso")
-        elif (punto - self.punto_quitar).manhattanLength() < 8:
-            return  # otro clic donde estaba la × que usaste: la fila que subió no es la que querías abrir
-        else:  # una sesión: saltar a la ventana donde corre
-            for caja, s in self.filas:
-                if caja.contains(punto) and s.get("ventana") and self.isla["saltar"]:
-                    if ventanas.enfocar(s["ventana"]):
-                        self.abrir(False)
-                    break
+        else:
+            s = next((s for s in self.sesiones if s["id"] == cual), None)
+            if s and que == "quitar" and not s["trabajando"] and not s["agentes"]:
+                self.quitar(s, punto)
+            elif s and que == "sesion" and s.get("ventana") and self.isla["saltar"]:  # salta a donde corre
+                if ventanas.enfocar(s["ventana"]):
+                    self.abrir(False)
 
     @staticmethod
     def intervalo_doble_clic() -> float:
@@ -869,7 +1261,8 @@ class Barra(QWidget):
         if not self.isla["rebote"]:
             abajo = 0.0
         # Los costados solo se abomban si tienen un tramo recto: en la pastilla chica harían un pico.
-        lados = max(-5.0, min(5.0, self.r_ancho.v * 0.006)) * min(1.0, max(0.0, (h - 2 * rad) / 40))
+        lados = (max(-5.0, min(5.0, self.r_ancho.v * 0.006)) * min(1.0, max(0.0, (h - 2 * rad) / 40))
+                 * min(1.0, w / 60))  # (la rayita parada es finita: no se abomba)
         tercio_h, tercio_w = (h - 2 * rad) / 3, (w - 2 * rad) / 3
         c = rad * K
         p = QPainterPath(QPointF(x + rad, y))
@@ -925,6 +1318,8 @@ class Barra(QWidget):
         else:  # quieto, el vidrio es siempre el mismo: se pinta una vez y se guarda
             p.drawPixmap(*self.vidrio_quieto(forma, cuerpo, col))
         self.pintar_luces(p, forma, cuerpo, col, self.trabajando or bool(self.pedido))
+        if self.r_raya.x > 0.01:
+            self.pintar_raya(p, forma, col)
         p.save()
         p.setClipPath(forma)
         # Lo de la pastilla chica se va rápido; lo de adentro aparece recién cuando el cuerpo ya casi creció,
@@ -937,6 +1332,8 @@ class Barra(QWidget):
         # Lo del permiso entra cuando la pastilla ya casi se alargó; lo de siempre se va antes.
         pedido = max(0.0, (self.r_pedido.x - 0.4) / 0.6)
         chica *= max(0.0, 1 - self.r_pedido.x * 2.5)
+        chica *= max(0.0, 1 - self.r_raya.x * 2.5)  # haciéndose rayita, lo de adentro se va primero
+        pedido *= max(0.0, 1 - self.r_raya.x * 2.5)
         if chica > 0.01:
             p.setOpacity(chica)
             self.pintar_chica(p, cuerpo, col)
@@ -957,14 +1354,33 @@ class Barra(QWidget):
         p.end()
         self.seguir_vidrio()
 
-    def seguir_vidrio(self) -> None:
+    def pintar_raya(self, p: QPainter, forma: QPainterPath, col: dict) -> None:
+        """La pestañita: un tinte parejo, para que se vea sobre cualquier fondo. Si Claude trabaja, late con el
+        color de la mascota; pidiendo permiso (si llegara a verse así), en amarillo."""
+        k = min(1.0, max(0.0, self.r_raya.x))
+        if self.trabajando and self.isla["latido"]:
+            latido = 0.5 + 0.5 * math.sin(self.fase * 2.4)
+            color, alfa = col["acento"], 0.55 + 0.35 * latido
+        else:
+            color, alfa = col["texto"], 0.42
+        p.fillPath(forma, con_alfa(color, alfa * k * k))
+
+    def seguir_vidrio(self, forzar: bool = False) -> None:
         """El desenfoque va debajo de lo que se acaba de dibujar. Mientras cambia de tamaño, nunca más grande que
         el cuadro anterior, este ni el que viene (se calcula siguiendo la misma velocidad): Windows puede mostrar
         la ventana del desenfoque un cuadro antes o después que la pastilla, y así nunca asoma por fuera (adentro,
         el borde sin desenfocar lo tapa el canto del vidrio)."""
-        if not self.vidrio:
+        if not self.vidrio or not self.vidrio.activo:
             return
         actual = self.rect_desenfoque()
+        if min(actual.width(), actual.height()) < 8:  # la rayita: tan fina que no hay nada que desenfocar
+            if self.vidrio.isVisible():
+                self.vidrio.hide()
+            self.desenfoque_previo = QRectF()
+            return
+        if not self.vidrio.isVisible():
+            self.vidrio.show()
+            forzar = True  # (que se vuelva a poner debajo de la barra)
         moviendose = self.r_ancho.moviendose or self.r_alto.moviendose
         previo = self.desenfoque_previo
         self.desenfoque_previo = actual
@@ -978,13 +1394,13 @@ class Barra(QWidget):
                 destino = actual
         else:
             destino = actual
-        self.vidrio.seguir(self, destino)
+        self.vidrio.seguir(self, destino, forzar)
 
     def vidrio_quieto(self, forma: QPainterPath, r: QRectF, col: dict) -> tuple[QPoint, QPixmap]:
         escala = self.devicePixelRatioF()
         clave = (r.x(), r.y(), r.width(), r.height(), col["claro"], bool(self.vidrio), escala, self.alfa_vidrio())
         if clave != self.clave_quieto:
-            zona = r.adjusted(-MARGEN, -ARRIBA, MARGEN, MARGEN).toAlignedRect()
+            zona = r.adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN).toAlignedRect()
             foto = QPixmap(round(zona.width() * escala), round(zona.height() * escala))
             foto.setDevicePixelRatio(escala)
             foto.fill(Qt.GlobalColor.transparent)

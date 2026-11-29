@@ -65,7 +65,9 @@ computador, ele manda mensagem no seu celular.
 
 No topo da tela, no centro, fica uma pequena pílula de vidro com **os olhos do seu mascote**: acordados enquanto o
 Claude trabalha, tranquilos enquanto ele espera e dormindo quando não há nada rodando. Ao lado, quanto falta e
-quantas sessões estão abertas. Passe o mouse e ela se estica, como um líquido, para mostrar cada sessão.
+quantas sessões estão abertas. Passe o mouse e ela se estica, como um líquido, para mostrar cada sessão. Dá para
+arrastá-la para qualquer borda de qualquer monitor (ela gruda nos cantos e no meio) e, se quiser, deixar que vire um
+risquinho quando não há nada para ver.
 
 <table>
   <tr>
@@ -157,7 +159,7 @@ como vai aparecer.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/pt/ajustes-4-isla.png" alt="Seção Dynamic Island com as suas opções"><br>
-      <b>Dynamic Island</b><br><sub>Onde fica, os olhos, o que a pílula mostra, desfoque, rebote.</sub>
+      <b>Dynamic Island</b><br><sub>O risquinho, os olhos, o que a pílula mostra, desfoque, rebote.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/capturas/pt/ajustes-2-mascota.png" alt="Seção Mascote com os cinco estilos"><br>

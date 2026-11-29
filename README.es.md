@@ -65,7 +65,9 @@ escribe al celular.
 
 Arriba al centro de la pantalla vive una pastillita de vidrio con **los ojos de tu mascota**: despiertos mientras
 Claude trabaja, tranquilos mientras espera y dormidos cuando no hay nada andando. Al lado, cuánto falta y cuántas
-sesiones hay abiertas. Le pasás el mouse y se estira, como un líquido, para mostrarte cada sesión.
+sesiones hay abiertas. Le pasás el mouse y se estira, como un líquido, para mostrarte cada sesión. La podés arrastrar
+a cualquier borde de cualquier monitor (se pega a las esquinas y al medio) y, si querés, que se achique a una rayita
+cuando no hay nada que mirar.
 
 <table>
   <tr>
@@ -157,7 +159,7 @@ tal cual va a aparecer.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/es/ajustes-4-isla.png" alt="Sección Dynamic Island con sus opciones"><br>
-      <b>Dynamic Island</b><br><sub>Dónde va, los ojos, qué muestra la pastilla, desenfoque, rebote.</sub>
+      <b>Dynamic Island</b><br><sub>La rayita, los ojos, qué muestra la pastilla, desenfoque, rebote.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/capturas/es/ajustes-2-mascota.png" alt="Sección Mascota con los cinco estilos"><br>

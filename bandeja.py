@@ -196,7 +196,7 @@ class Bandeja(QSystemTrayIcon):
                               (self.accion_no_molestar, "No molestar"),
                               (self.accion_hora, "Silenciar por 1 hora"),
                               (self.accion_compania, "Modo compañera (fija en pantalla)"),
-                              (self.accion_barra, "Barra de sesiones (arriba al centro)"),
+                              (self.accion_barra, "Dynamic Island (barra de sesiones)"),
                               (self.accion_inicio, "Abrir al iniciar Windows"), (self.accion_salir, "Salir")):
             accion.setText(t(texto))
         if m.MAC:

@@ -598,15 +598,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Cantidad de sesiones': {
         "en": 'Number of sessions',
         "pt": 'Quantidade de sessões'},
-    'Centro': {
-        "en": 'Center',
-        "pt": 'Centro'},
     'Cuánto tapa el vidrio': {
         "en": 'How much the glass covers',
         "pt": 'Quanto o vidro cobre'},
-    'Derecha': {
-        "en": 'Right',
-        "pt": 'Direita'},
     'Desenfocar lo de atrás': {
         "en": 'Blur what is behind',
         "pt": 'Desfocar o que está atrás'},
@@ -616,9 +610,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Dynamic Island': {
         "en": 'Dynamic Island',
         "pt": 'Dynamic Island'},
-    'Dónde va': {
-        "en": 'Position',
-        "pt": 'Onde fica'},
     'En Windows. Apagado, el vidrio es casi opaco para que el texto de atrás no se mezcle.': {
         "en": 'On Windows. Off, the glass is almost opaque so the text behind does not blend in.',
         "pt": 'No Windows. Desligado, o vidro fica quase opaco para o texto de trás não se misturar.'},
@@ -640,15 +631,18 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Estirarse rebotando, como un líquido': {
         "en": 'Expand with a bounce, like a liquid',
         "pt": 'Esticar quicando, como um líquido'},
-    'Izquierda': {
-        "en": 'Left',
-        "pt": 'Esquerda'},
     'Juegos, videos y presentaciones. Una ventana maximizada no cuenta.': {
         "en": 'Games, videos and presentations. A maximized window does not count.',
         "pt": 'Jogos, vídeos e apresentações. Uma janela maximizada não conta.'},
-    'La pastilla de vidrio de arriba de la pantalla: muestra tus sesiones de Claude Code y se estira para ver el detalle. Los cambios se ven al instante.': {
-        "en": 'The glass pill at the top of the screen: it shows your Claude Code sessions and expands to show the details. Changes apply instantly.',
-        "pt": 'A pílula de vidro no topo da tela: mostra suas sessões do Claude Code e se estica para ver os detalhes. As mudanças aparecem na hora.'},
+    'La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.': {
+        "en": 'The glass pill with your Claude Code sessions: it expands to show the details and you can drag it to any edge of the screen. Changes apply instantly.',
+        "pt": 'A pílula de vidro com suas sessões do Claude Code: se estica para ver os detalhes e dá para arrastá-la para qualquer borda da tela. As mudanças aparecem na hora.'},
+    'Achicarla a una rayita si no hay nada que mirar': {
+        "en": 'Shrink it to a thin line when there is nothing to see',
+        "pt": 'Encolhê-la a um risquinho quando não há nada para ver'},
+    'Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser rayita sola.': {
+        "en": 'It unfolds when you hover over it or when Claude asks for permission or finishes, and shrinks back on its own.',
+        "pt": 'Abre ao passar o mouse ou quando o Claude pede permissão ou termina, e volta a ser risquinho sozinha.'},
     'Latido de color mientras Claude trabaja': {
         "en": 'Color pulse while Claude works',
         "pt": 'Pulso de cor enquanto o Claude trabalha'},
@@ -692,9 +686,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     '1 sesión': {
         "en": '1 session',
         "pt": '1 sessão'},
-    'Barra de sesiones (arriba al centro)': {
-        "en": 'Sessions bar (top center)',
-        "pt": 'Barra de sessões (no topo, ao centro)'},
+    'Dynamic Island (barra de sesiones)': {
+        "en": 'Dynamic Island (sessions bar)',
+        "pt": 'Dynamic Island (barra de sessões)'},
     'En espera': {
         "en": 'Waiting',
         "pt": 'Em espera'},

@@ -2169,8 +2169,8 @@ class Ajustes(QWidget):
             self.isla[clave].elegido.connect(lambda v, clave=clave: self.cambiar_isla(clave, v))
             grupo.agregar(Fila(texto, self.isla[clave]))
 
-        caja.addWidget(ayuda("La pastilla de vidrio de arriba de la pantalla: muestra tus sesiones de Claude Code y "
-                             "se estira para ver el detalle. Los cambios se ven al instante."))
+        caja.addWidget(ayuda("La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y "
+                             "se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante."))
         caja.addSpacing(6)
         caja.addWidget(seccion("General"))
         grupo = Grupo()
@@ -2186,7 +2186,10 @@ class Ajustes(QWidget):
         self.isla["minutos_sin_chats"].valueChanged.connect(lambda v: self.cambiar_isla("minutos_sin_chats", v))
         self.fila_sin_chats = Fila("Sin chats activos por", self.isla["minutos_sin_chats"], self.valor_sin_chats)
         grupo.agregar(self.fila_sin_chats)
-        segmentos(grupo, "posicion", t("Dónde va"), {"izquierda": t("Izquierda"), "centro": t("Centro"), "derecha": t("Derecha")})
+        # (dónde va ya no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
+        interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
+                    t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
+                      "rayita sola."))
         segmentos(grupo, "abrir", t("Se estira"), {"mouse": t("Al pasar el mouse"), "clic": t("Al hacer clic")})
 
         caja.addSpacing(16)
@@ -3189,7 +3192,9 @@ class Ajustes(QWidget):
         for clave in ("llave", "conectado", "nombre"):  # y Telegram sigue conectado
             self.config["celular"][clave] = cel[clave]
         self.config["actualizaciones"]["ignorada"] = ""
-        self.config["barra"]["activa"] = m.cargar_config()["barra"]["activa"]  # prendida o apagada, como estaba
+        disco = m.cargar_config()["barra"]
+        for clave in ("activa", "lugares", "pantalla"):  # prendida o apagada y donde la dejaste, como estaba
+            self.config["barra"][clave] = disco[clave]
         aplicar_tema(self.config["tema"], self.config["aspecto"]["estilo"])
         self.cargar_en_controles()
         self.cambio()
@@ -3215,7 +3220,9 @@ class Ajustes(QWidget):
             disco = m.cargar_config()
             for clave in ("silenciado_hasta", "posicion"):
                 self.config[clave] = disco[clave]
-            self.config["barra"]["activa"] = disco["barra"]["activa"]  # también la prende y apaga el ícono
+            # (también la prende y apaga el ícono, y dónde está lo anota la isla al arrastrarla)
+            for clave in ("activa", "lugares", "pantalla"):
+                self.config["barra"][clave] = disco["barra"][clave]
             m.guardar_config(self.config)
         except OSError as e:
             self.estado_guardado.setText(t("No se pudo guardar: {error}", error=e))
