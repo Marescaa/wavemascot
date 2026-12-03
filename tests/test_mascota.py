@@ -64,6 +64,16 @@ class ResumenDelPermiso(unittest.TestCase):
         largo = self.resumen("x" * 300)
         self.assertEqual((len(largo), largo[-1]), (120, "…"))
 
+    def test_invisibles_se_ven_en_todos_lados(self):
+        """El ancho cero y la marca árabe también: en el cartel, la isla y Telegram (todos usan detalle_permiso)."""
+        for codigo in (0x200B, 0x061C, 0x2060, 0xFEFF, 0x00AD, 0x2065, 0xE0041):
+            evento = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
+                      "tool_input": {"command": "rm -rf /tmp/x" + chr(codigo) + "9"}}
+            self.assertEqual(m.detalle_permiso(evento), "rm -rf /tmp/x�9")
+            self.assertEqual(m.resumen_para(evento), "rm -rf /tmp/x�9")
+        # las uniones de emojis (U+200D) no son trampa: quedan como están
+        self.assertEqual(m.marcar_invisibles("👩" + chr(0x200D) + "💻"), "👩" + chr(0x200D) + "💻")
+
 
 class TextoDelCartel(unittest.TestCase):
     """Lo que muestra el cartel es lo que se aprueba: ningún texto raro puede dejarlo a medio armar."""
@@ -84,7 +94,7 @@ class TextoDelCartel(unittest.TestCase):
         self.assertEqual("".join(cartel.lineas_resumen), "rm -rf proyecto �")
 
     def test_marcas_invisibles_no_esconden_parte_del_comando(self):
-        for marca in (chr(0xFEFF), chr(0xFFFE)):
+        for marca in (chr(0xFEFF), chr(0xFFFE), chr(0x200B), chr(0x061C)):
             cartel = m.Cartel()
             cartel.medir("¿Permitir Bash?", marca + "rm -rf /tmp/x9", "", ("permitir", "denegar"))
             self.assertEqual("".join(cartel.lineas_resumen), "�rm -rf /tmp/x9")

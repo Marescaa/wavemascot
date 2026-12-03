@@ -3,6 +3,20 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Turning the Dynamic Island on with no active chat now tells you why it doesn't show up**: if "Hide it when no
+  chat is active" is on, a notification explains that the island comes back on its own as soon as a chat moves.
+
+### Fixed
+
+- **More invisible characters are shown as � in permission requests** (zero-width space, Arabic letter mark, word
+  joiner, soft hyphen, Unicode tag characters and similar): on the mascot's card, in the Dynamic Island and on
+  Telegram, so hidden text can't sneak into what you're approving.
+- The README's Usage screenshot shows a full day again.
+
 ## [1.4.8] - 2026-11-29
 
 ### Added

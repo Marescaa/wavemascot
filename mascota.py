@@ -466,10 +466,22 @@ def hora_de_reinicio(texto: str, ahora: datetime | None = None) -> float | None:
     return reinicio.timestamp()
 
 
+# Lo que no se ve pero cambia lo que se aprueba: marcas que dan vuelta o reordenan el texto (U+061C, U+200E/F,
+# U+202A-E, U+2066-9), caracteres de ancho cero (U+00AD, U+034F, U+115F/60, U+17B4/5, U+180E, U+200B, U+2060-5,
+# U+3164, U+FEFF, U+FFA0, U+FFFE) y las "etiquetas" U+E0000-7F (con ellas se esconde texto ASCII entero). Se
+# muestran como �. (U+200C/D no: unen emojis y letras, y aparecen en texto común.)
+INVISIBLES = re.compile("[­͏؜ᅟᅠ឴឵᠎​‎‏‪-‮"
+                        "⁠-⁩ㅤ﻿ﾠ￾\U000e0000-\U000e007f]")
+
+
+def marcar_invisibles(texto: str) -> str:
+    return INVISIBLES.sub("�", texto)
+
+
 def comando_corto(texto: str, largo: int = 120) -> str:
     """Lo que se va a aprobar, tal cual: sin limpiar markdown (borraría *, | o >) ni cortar en la primera oración.
-    Cada salto de línea se ve como ⏎, las marcas que dan vuelta el texto como �, y si no entra termina en "…"."""
-    texto = re.sub("[‎‏‪-‮⁦-⁩]", "�", texto or "")
+    Cada salto de línea se ve como ⏎, lo invisible (marcar_invisibles) como �, y si no entra termina en "…"."""
+    texto = marcar_invisibles(texto or "")
     texto = " ⏎ ".join(" ".join(linea.split()) for linea in texto.splitlines() if linea.strip())
     return texto if len(texto) <= largo else texto[:largo - 1].rstrip() + "…"
 
@@ -491,10 +503,12 @@ def resumen_para(evento: dict) -> str:
 
 
 def detalle_permiso(evento: dict) -> str:
-    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (para Telegram)."""
+    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (Telegram, la isla y el cartel),
+    con lo invisible a la vista."""
     entrada = evento.get("tool_input") or {}
-    return next((entrada[c].strip() for c in ("command", "file_path", "url", "pattern", "description", "prompt")
-                 if isinstance(entrada.get(c), str) and entrada[c].strip()), "")
+    return marcar_invisibles(next((entrada[c].strip() for c in ("command", "file_path", "url", "pattern",
+                                                               "description", "prompt")
+                                   if isinstance(entrada.get(c), str) and entrada[c].strip()), ""))
 
 
 # --- duración de la tarea ----------------------------------------------------------
@@ -982,9 +996,10 @@ class Cartel:
         from PyQt6.QtGui import QFontMetricsF
 
         self.zonas = {}  # hasta que se dibuje lo nuevo, ningún botón responde (Permitir no aprueba algo no mostrado)
-        # Medio emoji ("\ud83d") no se puede codificar, y las marcas ﻿ y ￾ corren o dan vuelta el texto al
-        # pasar por Qt (se vería otro comando que el que se aprueba): todo eso se muestra como �.
-        mensaje, resumen, meta = (re.sub("[\ud800-\udfff﻿￾]", "�", x) for x in (mensaje, resumen, meta))
+        # Medio emoji ("\ud83d") no se puede codificar, y las marcas invisibles (marcar_invisibles) corren, dan
+        # vuelta o esconden el texto (se vería otro comando que el que se aprueba): todo eso se muestra como �.
+        mensaje, resumen, meta = (marcar_invisibles(re.sub("[\ud800-\udfff]", "�", x))
+                                  for x in (mensaje, resumen, meta))
         self.mensaje, self.resumen, self.meta = mensaje, resumen, meta
         self.botones = [b for b in botones if b in self.BOTONES]
         self.respondido, self.avance_borde = "", 0.0
@@ -2288,9 +2303,12 @@ def main() -> int:
                 and evento.get("tool_name") not in NO_SE_APRUEBAN and pedidos.isla_viva(PEDIDOS)
                 and not motivo_para_no_avisar({**config, "permisos_desde_mascota": True}, evento, estado, None,
                                               anfitriona)):
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
-            isla = {"sesion": evento.get("session_id") or "", "herramienta": evento.get("tool_name") or "",
-                    "etiqueta": pedidos.etiqueta(evento.get("tool_name") or "", evento.get("tool_input")),
+            chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
+                                                         or "", proyecto(evento)))
+            isla = {"sesion": evento.get("session_id") or "",
+                    "herramienta": marcar_invisibles(evento.get("tool_name") or ""),
+                    "etiqueta": marcar_invisibles(pedidos.etiqueta(evento.get("tool_name") or "",
+                                                                   evento.get("tool_input"))),
                     # el detalle va tal cual (sin limpiarlo como markdown): es lo que se aprueba
                     "detalle": detalle_permiso(evento)[:1500], "proyecto": proy, "chat": chat,
                     "ventana": anfitriona,
@@ -2305,7 +2323,8 @@ def main() -> int:
         telegram = None
         if (not motivo_celular and nombre == "PermissionRequest" and config["celular"]["permisos"]
                 and evento.get("tool_name") not in NO_SE_APRUEBAN):
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
+            chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
+                                                         or "", proyecto(evento)))
             import celular
             telegram = {"llave": config["celular"]["llave"], "idioma": config["idioma"],
                         "espera": config["celular"]["espera_permisos"],
