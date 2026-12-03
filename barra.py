@@ -35,9 +35,10 @@ import mascota as m
 import ojos
 import pedidos
 import seguimiento
-import sprites
 import ventanas
 from idiomas import t
+from aviso_isla import (ALTO_AVISO, ALTO_CHICA, RADIO, ancho_aviso, colores_isla, con_alfa,
+                        pintar_aviso, pintar_luna, pintar_vidrio)
 
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat, QTextLayout,
@@ -46,7 +47,6 @@ from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat,
 from PyQt6.QtWidgets import QWidget
 
 ARRIBA = 6            # separación del borde de la pantalla donde está pegada
-ALTO_CHICA = 30
 ALTO_PEDIDO = 34      # pidiendo permiso crece un poco, para que los botones respiren
 BOTON = 24            # el alto de Permitir y Denegar
 ANCHO_ABIERTA = 470
@@ -56,7 +56,6 @@ PIE = 12
 USO = 38              # el renglón de uso (5 horas y 7 días) al pie de la barra abierta
 MAX_FILAS = 8         # las que entran en la ventana; cuántas se listan lo dice la config (3, 5 u 8)
 MARGEN = 18           # lugar alrededor para la sombra y los bordes que se abomban
-RADIO = 20
 K = 0.5523            # curva de Bézier que imita un cuarto de círculo
 HISTORIAL = m.CONFIG_DIR / "duraciones.json"
 AMARILLO = QColor(255, 209, 102)  # el color de "permiso" de la mascota
@@ -77,8 +76,6 @@ SEG_ARRANQUE = 4.0    # recién aparecida se queda desplegada un momento, para q
 SEG_AVISO = 7.0       # terminó una sesión: se despliega este rato
 SEG_SOLTAR = 1.4      # se fue el mouse: espera esto antes de volver a ser rayita
 ESPERA_DESPLEGAR = 0.3  # el mouse tiene que quedarse un momento sobre la rayita (no al pasar de largo)
-ALTO_AVISO = 50                   # con un aviso (terminó, necesita algo...) crece a dos renglones
-ICONO = 30                        # el circulito de color del aviso, a la izquierda
 
 
 def corto(segundos: float) -> str:
@@ -95,12 +92,6 @@ def mezcla(a: QColor, b: QColor, k: float) -> QColor:
     k = min(1.0, max(0.0, k))
     return QColor(round(a.red() + (b.red() - a.red()) * k), round(a.green() + (b.green() - a.green()) * k),
                   round(a.blue() + (b.blue() - a.blue()) * k), round(a.alpha() + (b.alpha() - a.alpha()) * k))
-
-
-def con_alfa(color: QColor, alfa: float) -> QColor:
-    c = QColor(color)
-    c.setAlphaF(min(1.0, max(0.0, alfa)))
-    return c
 
 
 def ventana_de(sesion: str) -> int:
@@ -168,153 +159,6 @@ def elegir_lugar(area: QRect, cuerpo: QRectF) -> tuple[str, float]:
         if abs(k - punto) * recorrido < IMAN:
             return borde, punto
     return borde, round(k, 4)
-
-
-# --- el aviso (terminó, necesita algo...): lo pinta la isla y también la vista previa de los ajustes ----------
-
-def textos_aviso(d: dict) -> tuple[str, str]:
-    """(el nombre de la sesión, el texto corto: el mensaje y, si hay, cuánto duró y el proyecto)."""
-    return d.get("titulo") or "Claude Code", " · ".join(x for x in (d.get("mensaje"), d.get("detalle")) if x)
-
-
-def ancho_aviso(d: dict) -> float:
-    titulo, texto = textos_aviso(d)
-    ancho = max(QFontMetricsF(m.fuente(9, QFont.Weight.DemiBold)).horizontalAdvance(titulo),
-                QFontMetricsF(m.fuente(9)).horizontalAdvance(texto))
-    flecha = 16 if d.get("ventana") else 0
-    return max(230.0, min(400.0, 10 + ICONO + 11 + ancho + 16 + flecha))
-
-
-def pintar_aviso(p: QPainter, r: QRectF, col: dict, d: dict, entra: float, queda: float | None,
-                 encima: bool = False) -> None:
-    """El circulito de color con su ícono, el nombre de la sesión y el texto corto; si se puede ir a la
-    terminal, una flechita. Abajo, una línea finita que se acorta con el tiempo que le queda (queda, de 1 a 0;
-    None: sin línea, el aviso ya se está yendo)."""
-    color = QColor(m.ESTADOS.get(d.get("estado"), m.ESTADOS["idle"])["acento"])
-    cy = r.top() + ALTO_AVISO / 2
-    sube = (1 - entra) * 4  # lo de adentro sube apenas mientras aparece
-    centro = QPointF(r.left() + 10 + ICONO / 2, cy + sube)
-    halo = QRadialGradient(centro, ICONO * 1.6)
-    halo.setColorAt(0.0, con_alfa(color, 0.22))
-    halo.setColorAt(1.0, con_alfa(color, 0.0))
-    p.fillRect(QRectF(r.left(), r.top(), ICONO * 3, r.height()), halo)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(con_alfa(color, 0.24))
-    p.drawEllipse(centro, ICONO / 2, ICONO / 2)
-    pintar_icono_aviso(p, centro, d.get("estado") or "", color)
-    titulo, texto = textos_aviso(d)
-    x = r.left() + 10 + ICONO + 11
-    flecha = bool(d.get("ventana"))
-    # (con su ancho completo: que el texto no se corte mientras la isla crece o se achica)
-    derecha = r.left() + max(r.width(), d.get("_ancho") or 0.0)
-    lugar = max(0.0, derecha - 14 - (16 if flecha else 0) - x)
-    fuerte, suave = m.fuente(9, QFont.Weight.DemiBold), m.fuente(9)
-    p.setFont(fuerte)
-    p.setPen(col["texto"])
-    p.drawText(QRectF(x, cy - 18 + sube, lugar + 2, 18), Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft,
-               QFontMetricsF(fuerte).elidedText(titulo, Qt.TextElideMode.ElideRight, lugar))
-    p.setFont(suave)
-    p.setPen(col["tenue"])
-    p.drawText(QRectF(x, cy + 1 + sube, lugar + 2, 18), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
-               QFontMetricsF(suave).elidedText(texto, Qt.TextElideMode.ElideRight, lugar))
-    if flecha:  # "›": un clic lleva a la ventana de esa sesión
-        fx, pluma = r.right() - 19, QPen(con_alfa(col["texto"], 0.75 if encima else 0.4), 1.6)
-        pluma.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pluma.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        p.setPen(pluma)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPolyline([QPointF(fx - 2.5, cy - 5 + sube), QPointF(fx + 2.5, cy + sube),
-                        QPointF(fx - 2.5, cy + 5 + sube)])
-    if queda and queda > 0:
-        largo = (r.width() - 2 * RADIO) * queda
-        pluma = QPen(con_alfa(color, 0.7), 1.6)
-        pluma.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(pluma)
-        p.drawLine(QPointF(r.center().x() - largo / 2, r.bottom() - 1.6),
-                   QPointF(r.center().x() + largo / 2, r.bottom() - 1.6))
-
-
-def pintar_icono_aviso(p: QPainter, c: QPointF, estado: str, color: QColor) -> None:
-    """El dibujito de cada aviso: tilde (terminó), signo de admiración (necesita algo), cruz (error) y
-    luna (límite de uso: duerme hasta que se renueve)."""
-    pluma = QPen(color, 2.0)
-    pluma.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pluma.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pluma)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    if estado in ("listo", "subagente"):
-        p.drawPolyline([c + QPointF(-5, 0.5), c + QPointF(-1.5, 4), c + QPointF(5.5, -3.5)])
-    elif estado == "permiso":
-        p.drawLine(c + QPointF(0, -6), c + QPointF(0, 1.5))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(color)
-        p.drawEllipse(c + QPointF(0, 5.5), 1.4, 1.4)
-    elif estado == "error":
-        p.drawLine(c + QPointF(-4.5, -4.5), c + QPointF(4.5, 4.5))
-        p.drawLine(c + QPointF(4.5, -4.5), c + QPointF(-4.5, 4.5))
-    elif estado == "limite":
-        pintar_luna(p, c + QPointF(-1, 0.5), color, 6.0)
-    else:  # (pensando u otro): tres puntitos
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(color)
-        for dx in (-5, 0, 5):
-            p.drawEllipse(c + QPointF(dx, 0), 1.6, 1.6)
-
-
-def pintar_luna(p: QPainter, centro: QPointF, color: QColor, tam: float = 6.0) -> None:
-    luna = QPainterPath()
-    luna.addEllipse(centro, tam, tam)
-    hueco = QPainterPath()
-    hueco.addEllipse(centro + QPointF(tam * 0.55, -tam * 0.45), tam * 0.85, tam * 0.85)
-    p.fillPath(luna.subtracted(hueco), color)
-
-
-def colores_isla(config: dict, alfa_fondo: int | None = None) -> dict:
-    """Los colores de la isla según el tema y la mascota. alfa_fondo: cuánto tapa el vidrio (None: casi todo,
-    como sin desenfoque)."""
-    claro = config["tema"] == "claro"
-    cuerpo = QColor(*sprites.COLORES.get(config["aspecto"]["color"], sprites.COLORES["terracota"])[1])
-    return {
-        "claro": claro,
-        "acento": cuerpo,
-        "fondo": (QColor(246, 246, 250, 242 if alfa_fondo is None else alfa_fondo) if claro
-                  else QColor(20, 21, 28, 240 if alfa_fondo is None else alfa_fondo)),
-        "texto": QColor(22, 22, 30) if claro else QColor(246, 246, 250),
-        "tenue": QColor(22, 22, 30, 150) if claro else QColor(236, 236, 245, 150),
-        "linea": QColor(0, 0, 0, 22) if claro else QColor(255, 255, 255, 20),
-    }
-
-
-def pintar_vidrio(p: QPainter, forma: QPainterPath, r: QRectF, col: dict, canto: float = 0.0) -> None:
-    """El vidrio en sí (lo que no cambia de un cuadro a otro): sombra, tinte, canto, brillo y borde. canto: con
-    desenfoque atrás, cuánto se cierra el vidrio hacia el borde (ver Barra.canto)."""
-    # Sombra suave, sin cajas: el mismo contorno, cada vez más ancho y más transparente.
-    sombra = forma.translated(0, 3)
-    for i in range(6, 0, -1):
-        p.strokePath(sombra, QPen(QColor(0, 0, 0, 7 if not col["claro"] else 5), i * 2.4))
-    p.fillPath(forma, col["fondo"])
-    p.save()
-    p.setClipPath(forma)
-    if canto:
-        # El canto: ahí atrás no hay desenfoque, así que el vidrio se cierra hacia el borde (en tres
-        # pasadas, para que no se note el escalón), como el espesor de un vidrio de verdad.
-        for ancho, alfa in ((canto * 2.6, 0.42), (canto * 1.5, 0.42), (canto * 0.7, 0.36)):
-            p.strokePath(forma, QPen(con_alfa(col["fondo"], alfa), ancho))
-    # El brillo de arriba, como la luz sobre una gota.
-    brillo = QLinearGradient(0, r.top(), 0, r.bottom())
-    brillo.setColorAt(0.0, QColor(255, 255, 255, 46 if not col["claro"] else 90))
-    brillo.setColorAt(0.42, QColor(255, 255, 255, 6))
-    brillo.setColorAt(1.0, QColor(0, 0, 0, 26 if not col["claro"] else 6))
-    p.fillRect(r.adjusted(-10, -10, 10, 10), brillo)
-    p.restore()
-    # Borde: claro arriba y apagado abajo, como el canto de un vidrio.
-    borde = QLinearGradient(0, r.top(), 0, r.bottom())
-    borde.setColorAt(0.0, QColor(255, 255, 255, 120 if not col["claro"] else 230))
-    borde.setColorAt(0.55, QColor(255, 255, 255, 26 if not col["claro"] else 120))
-    borde.setColorAt(1.0, QColor(255, 255, 255, 60 if not col["claro"] else 200))
-    p.strokePath(forma, QPen(borde, 1.1))
-    if col["claro"]:
-        p.strokePath(forma, QPen(QColor(0, 0, 0, 28), 0.6))
 
 
 class Lector(threading.Thread):
@@ -887,7 +731,7 @@ class Barra(QWidget):
         self.repintar()
 
     # --- avisos (terminó, necesita algo, error...) ------------------------------------
-    # Llegan si en los ajustes "Dónde llegan los avisos" es Isla o Ambas (el hook los deja en m.AVISOS). La
+    # Llegan si en los ajustes están prendidos los "Avisos en la Dynamic Island" (el hook los deja en m.AVISOS). La
     # isla se estira a dos renglones, los muestra unos segundos (más si el mouse está encima) y vuelve. Un
     # pedido de permiso tiene prioridad: el aviso espera a que se conteste.
 
@@ -964,7 +808,7 @@ class Barra(QWidget):
 
     def soltar_avisos(self, a_la_mascota: bool = False) -> None:
         """La isla no puede mostrar avisos (se apagó o hay pantalla completa): los próximos van a la mascota.
-        Con a_la_mascota (y "Isla"), los que esperaban su turno también (con Ambas ya los mostró ella): al apagarla
+        Con a_la_mascota (y "Solo la isla"), los que esperaban su turno también (con la mascota ya avisó ella): al apagarla
         siempre; en pantalla completa, solo si la mascota no se calla ahí (ver revisar_avisos)."""
         if self.latido_avisos:
             pedidos.callar(m.AVISOS)

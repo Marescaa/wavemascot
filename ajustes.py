@@ -37,7 +37,7 @@ if __name__ == "__main__" and "--ventana" not in sys.argv[1:]:
     os._exit(0)
 
 import html  # noqa: E402
-import barra as isla_dibujo  # noqa: E402  (la vista previa: el aviso tal cual lo pinta la isla; carga Qt)
+import aviso_isla as isla_dibujo  # noqa: E402  (la vista previa: el aviso tal cual lo pinta la isla)
 
 from PyQt6.QtCore import (QEasingCurve, QElapsedTimer, QEvent, QLibraryInfo, QObject, QPoint, QPointF, QRectF, QSize,  # noqa: E402
                           Qt, QTimer, QTranslator, QUrl, pyqtSignal)
@@ -1846,7 +1846,7 @@ def cuadro_en(cuadros: list, ms: float, repetir: bool = True):
 class VistaPrevia(QWidget):
     """Dibuja el aviso completo tal como se ve en la pantalla: la mascota entra desde el costado (con la
     animación de su estilo, si tiene), avisa con el cartel durante la duración elegida, se va y vuelve. Si los
-    avisos llegan a la Dynamic Island, la isla de arriba se estira con el aviso al mismo ritmo (y con "Isla"
+    avisos llegan a la Dynamic Island, la isla de arriba se estira con el aviso al mismo ritmo (y con "Solo la isla"
     sola, la mascota no sale)."""
 
     RETRASO = 0.18   # como en mascota.py: el cartel llega un poco después que la mascota
@@ -3134,7 +3134,8 @@ class Ajustes(QWidget):
         self.cambiar("tema", tema)
 
     def al_cambiar_avisos_isla(self, activo: bool) -> None:
-        """Prendido: lo que diga "Quién avisa" (que se acuerda de lo último elegido); apagado, la mascota."""
+        """Prendido: lo que diga "Quién avisa" (mientras la ventana está abierta se acuerda de lo último elegido;
+        al volver a abrirla arranca en "Solo la isla"); apagado, la mascota."""
         self.cambiar("avisos_en", self.seg_avisos_en.actual if activo else "mascota")
         self.plegable_isla.abrir(activo, animar=self.isVisible())
 
