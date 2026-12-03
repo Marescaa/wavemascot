@@ -135,6 +135,18 @@ class Pendientes(unittest.TestCase):
         pedidos.callar(self.carpeta)
         self.assertFalse(pedidos.isla_viva(self.carpeta))
 
+    def test_avisos_de_ida(self):
+        """Los avisos comunes: el hook los deja, la isla los lee una sola vez y descarta los viejos."""
+        ahora = time.time()
+        pedidos.anotar_aviso(self.carpeta, {"estado": "listo", "titulo": "uno"}, ahora - 1)
+        pedidos.anotar_aviso(self.carpeta, {"estado": "error", "titulo": "dos"}, ahora)
+        pedidos.anotar_aviso(self.carpeta, {"estado": "listo", "titulo": "viejo"}, ahora - pedidos.VIEJO_AVISO - 1)
+        pedidos.latir(self.carpeta)  # su "isla-viva" no es un aviso
+        self.assertEqual([d["titulo"] for d in pedidos.avisos_nuevos(self.carpeta, ahora)], ["uno", "dos"])
+        self.assertEqual(pedidos.avisos_nuevos(self.carpeta, ahora), [])
+        self.assertTrue(pedidos.isla_viva(self.carpeta))
+        self.assertEqual(pedidos.avisos_nuevos(self.carpeta / "no", ahora), [])
+
     def test_carpeta_que_no_existe(self):
         self.assertEqual(pedidos.pendientes(self.carpeta / "no", 0), [])
 

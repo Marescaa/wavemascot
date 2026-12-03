@@ -37,6 +37,7 @@ if __name__ == "__main__" and "--ventana" not in sys.argv[1:]:
     os._exit(0)
 
 import html  # noqa: E402
+import barra as isla_dibujo  # noqa: E402  (la vista previa: el aviso tal cual lo pinta la isla; carga Qt)
 
 from PyQt6.QtCore import (QEasingCurve, QElapsedTimer, QEvent, QLibraryInfo, QObject, QPoint, QPointF, QRectF, QSize,  # noqa: E402
                           Qt, QTimer, QTranslator, QUrl, pyqtSignal)
@@ -1844,7 +1845,9 @@ def cuadro_en(cuadros: list, ms: float, repetir: bool = True):
 
 class VistaPrevia(QWidget):
     """Dibuja el aviso completo tal como se ve en la pantalla: la mascota entra desde el costado (con la
-    animación de su estilo, si tiene), avisa con el cartel durante la duración elegida, se va y vuelve."""
+    animación de su estilo, si tiene), avisa con el cartel durante la duración elegida, se va y vuelve. Si los
+    avisos llegan a la Dynamic Island, la isla de arriba se estira con el aviso al mismo ritmo (y con "Isla"
+    sola, la mascota no sale)."""
 
     RETRASO = 0.18   # como en mascota.py: el cartel llega un poco después que la mascota
     ENTRADA, SALIDA, PAUSA = 650, 480, 900  # ms del Clásico (solo se desliza) y de la pausa entre avisos
@@ -1857,6 +1860,7 @@ class VistaPrevia(QWidget):
         self.cuadros: list = []
         self.entrada = self.salida = self.bucle = None
         self.clave, self.estado, self.duracion, self.fase = None, "listo", 5.0, "entrada"
+        self.donde, self.aviso_isla, self.config = "mascota", {}, None
         self.curva = QEasingCurve(QEasingCurve.Type.OutBack)
         self.curva.setOvershoot(1.2)
         self.reloj = QElapsedTimer()
@@ -1864,7 +1868,11 @@ class VistaPrevia(QWidget):
         self.tic = QTimer(self, interval=30, timeout=self.update)
         self.tic.start()
 
-    def mostrar(self, config: dict, estado: str, mensaje: str, resumen: str, meta: str, botones=()) -> None:
+    def mostrar(self, config: dict, estado: str, mensaje: str, resumen: str, meta: str, botones=(),
+                aviso_isla: dict | None = None) -> None:
+        """aviso_isla: lo que mostraría la isla (ver barra.pintar_aviso); va si los avisos llegan ahí."""
+        self.config, self.aviso_isla = config, aviso_isla or {}
+        self.donde = config["avisos_en"] if aviso_isla else "mascota"
         dpr = self.devicePixelRatioF()
         clave = (json.dumps(config["aspecto"], sort_keys=True), config["imagen"], estado, config["tamano"], dpr)
         if clave != self.clave:  # otra mascota u otro estado: el aviso vuelve a empezar
@@ -1948,14 +1956,20 @@ class VistaPrevia(QWidget):
         if not self.cuadros:
             return
         pm, t, k, barra = self.momento()
+        p.setClipPath(forma)
+        techo = r.top()
+        if self.donde != "mascota":
+            techo = self.pintar_isla(p, r, t * k, barra)
+            if self.donde == "isla":
+                return
         if t <= 0 or pm is None:
             return
         sw, sh = pm.width() / pm.devicePixelRatio(), pm.height() / pm.devicePixelRatio()
         hueco = m.Cartel.hueco(sh, self.con_imagen)  # la mascota parada sobre el vidrio, como en la pantalla
-        arriba = r.top() + (r.height() - sh - hueco - self.cartel.alto) / 2
+        # (debajo de la isla, si está: si no entra todo, que no la tape; lo que sobre se corta abajo)
+        arriba = techo + max(0.0, (r.bottom() - techo - sh - hueco - self.cartel.alto) / 2)
         cx = r.center().x()
         recorrido = r.width()  # entra y sale por el costado derecho, como en la esquina por defecto
-        p.setClipPath(forma)
         p.save()
         p.translate((1 - self.avance(t, 0.0)) * recorrido, 0)
         m.pintar_sombra(p, cx, arriba + sh, sw)
@@ -1963,6 +1977,39 @@ class VistaPrevia(QWidget):
         p.restore()
         p.translate((1 - self.avance(t, self.RETRASO) * k) * recorrido, 0)
         self.cartel.pintar(p, cx, arriba + sh + hueco, QColor(m.ESTADOS[self.estado]["acento"]), barra)
+
+    def pintar_isla(self, p: QPainter, r: QRectF, t: float, barra: float) -> float:
+        """La Dynamic Island arriba al centro: chiquita mientras no hay aviso; con el aviso se estira a dos
+        renglones, con la línea del tiempo que le queda. Devuelve dónde termina (lo de abajo va debajo)."""
+        e = max(0.0, min(1.0, t))
+        e = e * e * (3 - 2 * e)
+        chica, grande = 96.0, min(isla_dibujo.ancho_aviso(self.aviso_isla), r.width() - 24)
+        w = chica + (grande - chica) * e
+        h = isla_dibujo.ALTO_CHICA + (isla_dibujo.ALTO_AVISO - isla_dibujo.ALTO_CHICA) * e
+        cuerpo = QRectF(r.center().x() - w / 2, r.top() + 8, w, h)
+        forma = QPainterPath()
+        radio = min(h / 2, isla_dibujo.RADIO)
+        forma.addRoundedRect(cuerpo, radio, radio)
+        col = isla_dibujo.colores_isla(self.config)
+        p.save()
+        isla_dibujo.pintar_vidrio(p, forma, cuerpo, col)
+        p.setClipPath(forma, Qt.ClipOperation.IntersectClip)
+        aviso = max(0.0, (e - 0.55) / 0.45)  # lo de adentro entra cuando ya casi creció
+        if aviso > 0.01:
+            p.setOpacity(aviso)
+            isla_dibujo.pintar_aviso(p, cuerpo, col, self.aviso_isla, aviso, barra if self.fase == "estado" else None)
+        if e < 0.4:  # chiquita: el puntito de "esperando" y el nombre, como cuando no pasa nada
+            p.setOpacity(1 - e / 0.4)
+            cy = cuerpo.top() + isla_dibujo.ALTO_CHICA / 2
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(96, 200, 140))
+            p.drawEllipse(QPointF(cuerpo.left() + 16, cy), 3.5, 3.5)
+            p.setFont(m.fuente(9, QFont.Weight.DemiBold))
+            p.setPen(col["texto"])
+            p.drawText(QRectF(cuerpo.left() + 26, cy - 9, cuerpo.width() - 34, 18),
+                       Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "Claude")
+        p.restore()
+        return r.top() + 8 + isla_dibujo.ALTO_AVISO + 2
 
 
 # --- ventana principal -------------------------------------------------------------
@@ -2433,6 +2480,17 @@ class Ajustes(QWidget):
         caja.addWidget(seccion("Cómo aparece"))
         grupo = Grupo()
         caja.addWidget(grupo)
+        # Avisos en la Dynamic Island: apagado (avisos_en "mascota") todo como siempre; prendido, se elige si
+        # avisa solo la isla o la isla y la mascota.
+        self.avisos_isla, fila_isla = opcion("Avisos en la Dynamic Island", self.al_cambiar_avisos_isla, info=t(
+            "La Dynamic Island se estira y muestra el aviso (terminó, necesita algo, error...). Si la isla está "
+            "apagada, avisa la mascota. Los permisos siguen su opción de siempre."))
+        grupo.agregar(fila_isla)
+        self.plegable_isla = Plegable(False)
+        self.seg_avisos_en = segmentado({"isla": "Solo la isla", "ambas": "Isla y mascota"},
+                                        lambda v: self.cambiar("avisos_en", v))
+        self.plegable_isla.agregar(Fila("Quién avisa", self.seg_avisos_en))
+        grupo.agregar(self.plegable_isla)
         self.seg_modo = segmentado({"aviso": "Aviso", "compania": "Compañera"}, self.cambiar_modo)
         grupo.agregar(Fila("Modo", self.seg_modo, info=t(
             "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre el Dock (arrastrala a donde "
@@ -2915,6 +2973,11 @@ class Ajustes(QWidget):
         for estado, interruptor in self.pantalla_estado.items():
             interruptor.setChecked(c["eventos"][m.EVENTO_POR_ESTADO[estado]])
         self.seg_modo.elegir(c["modo"], animar=False)
+        self.seg_avisos_en.elegir("ambas" if c["avisos_en"] == "ambas" else "isla", animar=False)
+        self.avisos_isla.blockSignals(True)
+        self.avisos_isla.setChecked(c["avisos_en"] != "mascota")
+        self.avisos_isla.blockSignals(False)
+        self.plegable_isla.abrir(c["avisos_en"] != "mascota", animar=False)
         self.seg_tema.elegir(c["tema"], animar=False)
         self.plegable_vida.abrir(c["modo"] == "compania", animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
@@ -3032,9 +3095,16 @@ class Ajustes(QWidget):
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
         if c["boton_enfocar"]:
             botones.append("enfocar")
+        aviso_isla = None
+        if c["avisos_en"] != "mascota":  # como lo arma el hook (mascota.main): el chat o el proyecto, y abajo
+            chat, proyecto = t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])  # el mensaje, cuánto duró y el proyecto
+            aviso_isla = {"estado": estado, "mensaje": self.mensaje_de_ejemplo()[:120], "ventana": 1,
+                          "titulo": chat if c["contenido"]["chat"] else proyecto,
+                          "detalle": " · ".join(d for d in (datos[0], proyecto if c["contenido"]["chat"]
+                                                            and c["contenido"]["proyecto"] else "") if d)}
         self.vista.mostrar(c, estado, self.mensaje_de_ejemplo()[:120],
                            t(RESUMEN_EJEMPLO[estado]) if c["contenido"]["resumen"] else "",
-                           " · ".join(d for d in datos if d), botones)
+                           " · ".join(d for d in datos if d), botones, aviso_isla)
 
     # cambios
 
@@ -3062,6 +3132,11 @@ class Ajustes(QWidget):
     def cambiar_tema(self, tema: str) -> None:
         aplicar_tema(tema, self.config["aspecto"]["estilo"])
         self.cambiar("tema", tema)
+
+    def al_cambiar_avisos_isla(self, activo: bool) -> None:
+        """Prendido: lo que diga "Quién avisa" (que se acuerda de lo último elegido); apagado, la mascota."""
+        self.cambiar("avisos_en", self.seg_avisos_en.actual if activo else "mascota")
+        self.plegable_isla.abrir(activo, animar=self.isVisible())
 
     def cambiar_modo(self, modo: str) -> None:
         self.cambiar("modo", modo)

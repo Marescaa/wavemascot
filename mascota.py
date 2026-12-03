@@ -52,6 +52,7 @@ CONFIG = CONFIG_DIR / "config.json"
 LOG = CONFIG_DIR / "mascota.log"  # junto a la config: la carpeta del programa puede no ser escribible
 IMAGENES = CONFIG_DIR / "imagenes"  # PNG/GIF propios subidos desde ajustes
 PEDIDOS = CONFIG_DIR / "permisos"    # los pedidos de permiso que muestra la Dynamic Island (pedidos.py)
+AVISOS = CONFIG_DIR / "avisos"       # los avisos comunes que van a la Dynamic Island (pedidos.py)
 SESIONES = CONFIG_DIR / "sesiones"  # cuándo empezó la tarea de cada sesión (para la duración)
 INDEFINIDO = 4_102_444_800  # 1/1/2100: "silenciada hasta que la reactive" (el botón No molestar)
 
@@ -86,6 +87,7 @@ ALIAS = {
 }
 TEMAS = ("oscuro", "claro", "acento")
 MODOS = ("aviso", "compania")
+AVISOS_EN = ("mascota", "isla", "ambas")
 EVENTOS = ("Stop", "Notification", "UserPromptSubmit", "SubagentStop", "StopFailure")
 NO_SE_APRUEBAN = ("AskUserQuestion", "ExitPlanMode")  # no son permisos de verdad: los responde la terminal
 # Lo más que el hook PermissionRequest espera tu respuesta en Telegram: Claude Code lo corta a los 600 s
@@ -119,6 +121,9 @@ CONFIG_DEFECTO = {
     "espera_permiso": 30,         # segundos que la mascota espera tu respuesta antes de dejarlo a la terminal
     "boton_enfocar": True,
     "modo": "aviso",              # "aviso": aparece y se va; "compania": queda fija en pantalla
+    # Dónde llegan los avisos: la mascota, la Dynamic Island (barra.py) o las dos. Es el puente entre las dos:
+    # con "isla" la mascota no sale y el aviso igual llega (si la isla no está, va a la mascota).
+    "avisos_en": "mascota",
     "posicion": None,             # [x, y] si arrastraste a la compañera; None = la esquina elegida
     # Compañera: animaciones de reposo, ojos que siguen al cursor, esperar chiquita parada sobre la
     # barra de tareas y dar una caminatita de vez en cuando.
@@ -252,6 +257,8 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
             pass
     if datos.get("modo") in MODOS:
         config["modo"] = datos["modo"]
+    if datos.get("avisos_en") in AVISOS_EN:
+        config["avisos_en"] = datos["avisos_en"]
     if datos.get("tema") in TEMAS:
         config["tema"] = datos["tema"]
     if datos.get("idioma") in idiomas.IDIOMAS:
@@ -604,6 +611,14 @@ def motivo_para_no_avisar(config: dict, evento: dict, estado: str, duracion: flo
     if estado == "listo" and duracion is not None and duracion < config["umbral_segundos"]:
         return f"la tarea duró {duracion:.0f} s (umbral {config['umbral_segundos']} s)"
     return ""
+
+
+def destinos_aviso(config: dict, isla_lista: bool) -> tuple[bool, bool]:
+    """(va a la mascota, va a la Dynamic Island), según "Dónde llegan los avisos". Si la isla no está (el ícono
+    cerrado, la isla apagada o tapada por algo en pantalla completa), va a la mascota: el aviso nunca se pierde."""
+    donde = config["avisos_en"]
+    a_isla = donde != "mascota" and isla_lista
+    return donde != "isla" or not a_isla, a_isla
 
 
 def motivo_para_no_mandar_al_celular(config: dict, evento: dict, estado: str,
@@ -2361,8 +2376,32 @@ def main() -> int:
             + (f" (silencioso: {motivo})" if silencioso else ""))
         if nombre == "PermissionRequest":
             responder_permiso(aviso, config["espera_permiso"], telegram, isla)
-        else:
+        elif silencioso:
             lanzar_ventana(aviso)
+        else:
+            import pedidos
+            lista = config["avisos_en"] != "mascota" and config["barra"]["activa"] and pedidos.isla_viva(AVISOS)
+            a_mascota, a_isla = destinos_aviso(config, lista)
+            # "Pensando" la isla ya lo muestra sola ("Trabajando"); solo va la prueba de los ajustes.
+            if a_isla and (estado != "pensando" or args.forzar):
+                try:
+                    pedidos.anotar_aviso(AVISOS, {
+                        "estado": estado, "mensaje": aviso["mensaje"], "sesion": aviso["sesion"],
+                        # lo mismo que eligió mostrar en el cartel (Mostrar en el cartel, en los ajustes)
+                        "titulo": (chat if contenido["chat"] else "") or proy or "Claude Code",
+                        "detalle": args.detalle if args.detalle is not None else " · ".join(
+                            d for d in (datos[0], proy if chat and contenido["chat"] and proy != chat
+                                        and (contenido["proyecto"] or varias) else "") if d),
+                        "ventana": anfitriona, "segundos": aviso["duracion"],
+                        "sonido": "" if a_mascota else sonido})  # con las dos suena una vez, en la mascota
+                    log(f"evento={nombre}: aviso a la Dynamic Island")
+                except OSError as e:
+                    log(f"no se pudo dejar el aviso para la isla ({e}): va a la mascota")
+                    a_mascota = True
+            if a_mascota:
+                lanzar_ventana(aviso)
+            elif aviso["modo"] == "compania":  # la compañera igual cambia de cara, sin cartel ni sonido
+                lanzar_ventana({**aviso, "mensaje": "", "resumen": "", "sonido": ""})
     except Exception:
         log("error al lanzar la mascota:\n" + traceback.format_exc())
     return 0

@@ -166,6 +166,16 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Modo": {"en": "Mode", "pt": "Modo"},
     "Aviso": {"en": "Notice", "pt": "Aviso"},
     "Compañera": {"en": "Companion", "pt": "Companheira"},
+    "Avisos en la Dynamic Island": {"en": "Alerts on the Dynamic Island", "pt": "Avisos na Dynamic Island"},
+    "Quién avisa": {"en": "Who alerts you", "pt": "Quem avisa"},
+    "Solo la isla": {"en": "Island only", "pt": "Só a ilha"},
+    "Isla y mascota": {"en": "Island and mascot", "pt": "Ilha e mascote"},
+    "La Dynamic Island se estira y muestra el aviso (terminó, necesita algo, error...). Si la isla está "
+    "apagada, avisa la mascota. Los permisos siguen su opción de siempre.": {
+        "en": "The Dynamic Island stretches and shows the alert (finished, needs something, error...). If the "
+              "island is off, the mascot alerts you. Permissions keep their own option.",
+        "pt": "A Dynamic Island se estica e mostra o aviso (terminou, precisa de algo, erro...). Se a ilha "
+              "estiver desligada, o mascote avisa. As permissões seguem a opção de sempre."},
     "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a donde "
     "quieras), crece para avisarte y se duerme si se termina el límite de uso.": {
         "en": "Notice: slides in from the edge and leaves on its own. Companion: lives on the taskbar (drag it "
