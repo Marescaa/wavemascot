@@ -3,7 +3,15 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.4.9] - 2026-12-05
+
+### Added
+
+- **Alerts on the Dynamic Island** (Settings → Alerts → How it appears, off by default): the usual alerts (finished,
+  needs something, error, limit) can show up on the island, so you get them even with the mascot turned off. Pick
+  **Island only** or **Island and mascot**. The island grows to two lines with an icon for each state, and a click
+  takes you to that session's terminal. If the island isn't there (off, or covered by a full-screen app), the mascot
+  delivers the alert instead, so none gets lost.
 
 ### Changed
 
@@ -308,6 +316,7 @@ First public release of WaveMascot.
 - `WaveMascot-Setup.exe` installer (PyInstaller, no Python or administrator rights needed) and a GitHub Actions
   workflow that publishes it on every `v*` tag.
 
+[1.4.9]: ../../releases/tag/v1.4.9
 [1.4.8]: ../../releases/tag/v1.4.8
 [1.4.7]: ../../releases/tag/v1.4.7
 [1.4.4]: ../../releases/tag/v1.4.4
