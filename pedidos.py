@@ -126,6 +126,43 @@ def isla_viva(carpeta: Path, ahora: float | None = None) -> bool:
         return False
 
 
+# --- los avisos comunes (terminó, necesita algo, error...) cuando llegan a la isla ----------
+# Mismo camino, sin respuesta: el hook deja <hora>-<pid>.json en ~/.wavemascot/avisos y la isla lo lee y lo
+# borra. Mientras la isla puede mostrarlos toca ahí su propio "isla-viva" (aparte del de los permisos, que
+# depende de otra opción); si está viejo, el aviso va a la mascota y no se pierde.
+
+VIEJO_AVISO = 15.0  # un aviso que la isla no leyó en este rato ya no se muestra (al volver a abrir el ícono)
+
+
+def anotar_aviso(carpeta: Path, datos: dict, ahora: float | None = None) -> None:
+    ahora = time.time() if ahora is None else ahora
+    _escribir(carpeta / f"{time.time_ns()}-{os.getpid()}.json", {**datos, "creado": ahora})
+
+
+def avisos_nuevos(carpeta: Path, ahora: float) -> list[dict]:
+    """La isla: los avisos que llegaron, del más viejo al más nuevo (los borra al leerlos)."""
+    try:
+        entradas = [e for e in os.scandir(carpeta) if e.name.endswith(".json") or e.name.endswith(".tmp")]
+    except OSError:
+        return []
+    lista = []
+    for entrada in entradas:
+        ruta = Path(entrada.path)
+        if entrada.name.endswith(".tmp"):  # uno que quedó a medio escribir hace rato
+            try:
+                if ahora - entrada.stat().st_mtime > 60:
+                    _borrar(ruta)
+            except OSError:
+                pass
+            continue
+        datos = _leer(ruta)
+        _borrar(ruta)
+        creado = datos.get("creado") if datos else None
+        if isinstance(creado, (int, float)) and ahora - creado < VIEJO_AVISO:
+            lista.append(datos)
+    return sorted(lista, key=lambda d: d["creado"])
+
+
 def proceso_vivo(pid: int) -> bool:
     if not isinstance(pid, int) or not 0 < pid < 2 ** 31:
         return False

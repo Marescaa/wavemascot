@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -15,6 +16,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 _CASA = tempfile.mkdtemp(prefix="wavemascot-pruebas-")
 with mock.patch.dict(os.environ, {"HOME": _CASA, "USERPROFILE": _CASA}):  # nada de tocar tu ~/.wavemascot
     import mascota as m  # noqa: E402
+
+
+class DondeLleganLosAvisos(unittest.TestCase):
+    def config(self, donde):
+        return {**m.CONFIG_DEFECTO, "avisos_en": donde}
+
+    def test_por_defecto_la_mascota_como_siempre(self):
+        self.assertEqual(m.CONFIG_DEFECTO["avisos_en"], "mascota")
+        self.assertEqual(m.destinos_aviso(self.config("mascota"), True), (True, False))
+        self.assertEqual(m.destinos_aviso(self.config("mascota"), False), (True, False))
+
+    def test_isla_y_ambas(self):
+        self.assertEqual(m.destinos_aviso(self.config("isla"), True), (False, True))
+        self.assertEqual(m.destinos_aviso(self.config("ambas"), True), (True, True))
+
+    def test_sin_isla_avisa_la_mascota(self):
+        """La isla apagada, el ícono cerrado o pantalla completa: el aviso no se pierde."""
+        self.assertEqual(m.destinos_aviso(self.config("isla"), False), (True, False))
+        self.assertEqual(m.destinos_aviso(self.config("ambas"), False), (True, False))
+
+    def test_se_lee_de_la_config(self):
+        ruta = Path(_CASA) / "config-avisos.json"
+        for valor, esperado in (("isla", "isla"), ("ambas", "ambas"), ("cualquiera", "mascota"), (3, "mascota")):
+            ruta.write_text(json.dumps({"avisos_en": valor}), encoding="utf-8")
+            self.assertEqual(m.cargar_config(ruta)["avisos_en"], esperado)
 
 
 class Permiso(unittest.TestCase):

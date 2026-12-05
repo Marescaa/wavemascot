@@ -35,9 +35,10 @@ import mascota as m
 import ojos
 import pedidos
 import seguimiento
-import sprites
 import ventanas
 from idiomas import t
+from aviso_isla import (ALTO_AVISO, ALTO_CHICA, RADIO, ancho_aviso, colores_isla, con_alfa,
+                        pintar_aviso, pintar_luna, pintar_vidrio)
 
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat, QTextLayout,
@@ -46,7 +47,6 @@ from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat,
 from PyQt6.QtWidgets import QWidget
 
 ARRIBA = 6            # separación del borde de la pantalla donde está pegada
-ALTO_CHICA = 30
 ALTO_PEDIDO = 34      # pidiendo permiso crece un poco, para que los botones respiren
 BOTON = 24            # el alto de Permitir y Denegar
 ANCHO_ABIERTA = 470
@@ -56,7 +56,6 @@ PIE = 12
 USO = 38              # el renglón de uso (5 horas y 7 días) al pie de la barra abierta
 MAX_FILAS = 8         # las que entran en la ventana; cuántas se listan lo dice la config (3, 5 u 8)
 MARGEN = 18           # lugar alrededor para la sombra y los bordes que se abomban
-RADIO = 20
 K = 0.5523            # curva de Bézier que imita un cuarto de círculo
 HISTORIAL = m.CONFIG_DIR / "duraciones.json"
 AMARILLO = QColor(255, 209, 102)  # el color de "permiso" de la mascota
@@ -93,12 +92,6 @@ def mezcla(a: QColor, b: QColor, k: float) -> QColor:
     k = min(1.0, max(0.0, k))
     return QColor(round(a.red() + (b.red() - a.red()) * k), round(a.green() + (b.green() - a.green()) * k),
                   round(a.blue() + (b.blue() - a.blue()) * k), round(a.alpha() + (b.alpha() - a.alpha()) * k))
-
-
-def con_alfa(color: QColor, alfa: float) -> QColor:
-    c = QColor(color)
-    c.setAlphaF(min(1.0, max(0.0, alfa)))
-    return c
 
 
 def ventana_de(sesion: str) -> int:
@@ -330,6 +323,13 @@ class Barra(QWidget):
         self.desplegada_hasta = 0.0
         self.encima_desde: float | None = None  # cuándo entró el mouse a la rayita (se despliega si se queda)
         self.trabajaban: set[str] | None = None  # las sesiones que trabajaban en el repaso anterior
+        # Avisos comunes (si en los ajustes llegan a la isla): el que se muestra, los que esperan y hasta cuándo.
+        self.aviso: dict | None = None
+        self.aviso_visto: dict | None = None   # lo último que se pintó (para que se vaya suave)
+        self.avisos_cola: list[dict] = []
+        self.aviso_hasta = 0.0
+        self.latido_avisos = 0.0
+        self.avisos_contados = 0               # para darle a cada aviso su clave (ver que_hay_en)
 
         # El cuerpo líquido: ancho y alto rebotan distinto, así no se estira como una caja.
         repintar = self.repintar
@@ -338,6 +338,7 @@ class Barra(QWidget):
         self.r_contenido = animacion.Resorte(self, 0.0, 0.28, 1.0, al_paso=repintar)
         self.r_brillo = animacion.Resorte(self, 0.0, 0.30, 1.0, al_paso=repintar)
         self.r_pedido = animacion.Resorte(self, 0.0, 0.28, 1.0, al_paso=repintar)
+        self.r_aviso = animacion.Resorte(self, 0.0, 0.28, 1.0, al_paso=repintar)
         # Cuánto se tapa el vidrio mientras cambia de tamaño (ver alfa_vidrio): sube rápido, baja suave.
         self.r_tapar = animacion.Resorte(self, 0.0, 0.10, 1.0, al_paso=repintar)
         # 0 desplegada, 1 rayita: el contenido se va antes de que se achique y vuelve cuando ya creció.
@@ -356,6 +357,7 @@ class Barra(QWidget):
         self.timer_tic = QTimer(self, interval=250, timeout=self.tic)
         self.timer_pantalla = QTimer(self, interval=1000, timeout=self.revisar_pantalla)
         self.timer_pedidos = QTimer(self, interval=300, timeout=self.revisar_pedidos)
+        self.timer_avisos = QTimer(self, interval=300, timeout=self.revisar_avisos)
         self.oculta = False                    # escondida sola: pantalla completa o ningún chat activo
         self.ultima_chat = 0.0                 # cuándo se movió algún chat (al abrir: nunca, arranca escondida)
         # Cambió la resolución, se movió la barra de tareas o se enchufó (o se sacó) un monitor: vuelve a su
@@ -374,7 +376,7 @@ class Barra(QWidget):
         self.oculta = self.debe_esconderse()
         if not self.oculta:
             self.aparecer()
-        for timer in (self.timer_cuadro, self.timer_tic, self.timer_pantalla, self.timer_pedidos):
+        for timer in (self.timer_cuadro, self.timer_tic, self.timer_pantalla, self.timer_pedidos, self.timer_avisos):
             timer.start()
         self.aplicar_opciones()
         self.tic()
@@ -419,6 +421,8 @@ class Barra(QWidget):
 
     def cerrar(self) -> None:
         self.soltar_pedidos()
+        self.timer_avisos.stop()
+        self.soltar_avisos(a_la_mascota=True)
         for timer in (self.timer_cuadro, self.timer_tic, self.timer_pantalla, self.timer_pedidos, self.timer_abrir,
                       self.timer_cerrar):
             timer.stop()
@@ -556,7 +560,7 @@ class Barra(QWidget):
         self.r_dy.ir_a(0.0, desde=cuerpo.top() - nuevo.top())
         self.colocar()
         self.repaint()  # lo de adentro ya en su lugar nuevo, en el mismo cuadro en que se movió
-        self.desplegada_hasta = time.monotonic() + SEG_SOLTAR
+        self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
         m.log(f"[barra] soltada: {borde} {k:.2f} en {pantalla.name()}")
 
     def aplicar_opciones(self) -> None:
@@ -594,14 +598,14 @@ class Barra(QWidget):
 
     def debe_esconderse(self) -> bool:
         # Un chat esperando permiso puede no moverse en un rato: con un pedido a la vista no se va.
-        return self.hay_pantalla_completa() or (self.sin_chats() and not (self.pedido or self.hecho))
+        return self.hay_pantalla_completa() or (self.sin_chats() and not (self.pedido or self.hecho or self.aviso))
 
     def quiere_raya(self) -> bool:
-        """La pestañita: ¿hay algo que mirar? Un permiso, el mouse encima, un aviso reciente (terminó una
-        sesión) o recién aparecida, no; Claude trabajando sí puede ser rayita (late con tu color)."""
+        """La pestañita: ¿hay algo que mirar? Un permiso, un aviso, el mouse encima, una sesión que recién
+        terminó o recién aparecida, no; Claude trabajando sí puede ser rayita (late con tu color)."""
         if not self.isla["pestana"] or self.arrastrando or self.apretado:
             return False
-        if self.encima or self.abierta or self.pedido or self.hecho:
+        if self.encima or self.abierta or self.pedido or self.hecho or self.aviso:
             return False
         return time.monotonic() >= self.desplegada_hasta
 
@@ -726,6 +730,120 @@ class Barra(QWidget):
         self.medir()
         self.repintar()
 
+    # --- avisos (terminó, necesita algo, error...) ------------------------------------
+    # Llegan si en los ajustes están prendidos los "Avisos en la Dynamic Island" (el hook los deja en m.AVISOS). La
+    # isla se estira a dos renglones, los muestra unos segundos (más si el mouse está encima) y vuelve. Un
+    # pedido de permiso tiene prioridad: el aviso espera a que se conteste.
+
+    def revisar_avisos(self) -> None:
+        ahora = time.time()
+        puede = self.timer_avisos.isActive() and not self.en_pantalla_completa
+        if not puede:
+            # (la mascota se calla en pantalla completa si así está en No molestar: ahí no les toca)
+            self.soltar_avisos(a_la_mascota=not self.config["no_molestar"]["pantalla_completa"])
+            return
+        if ahora - self.latido_avisos > pedidos.LATIDO:
+            pedidos.latir(m.AVISOS)  # "acá estoy": si no, el hook manda el aviso a la mascota
+            self.latido_avisos = ahora
+        for d in pedidos.avisos_nuevos(m.AVISOS, ahora):
+            self.encolar_aviso(d)
+        # "Necesito tu permiso" de una sesión cuyo pedido ya está en la isla, con sus botones, sobra (aunque el
+        # aviso haya llegado una vuelta antes que el pedido): ni el que se ve ni los que esperan.
+        con_pedido = {p.get("sesion") for p in (self.pedido or {}, *self.tomados.values())} - {None, ""}
+        if con_pedido:
+            def sobra(a: dict | None) -> bool:
+                return bool(a) and a["estado"] == "permiso" and a["sesion"] in con_pedido
+            self.avisos_cola = [a for a in self.avisos_cola if not sobra(a)]
+            if sobra(self.aviso):
+                self.aviso = None
+        reloj = time.monotonic()
+        if self.aviso and (self.pedido or self.hecho):  # llegó un permiso: el aviso vuelve a la fila
+            self.avisos_cola.insert(0, self.aviso)
+            self.aviso = None
+        elif self.aviso and self.encima:
+            self.aviso_hasta = max(self.aviso_hasta, reloj + 1.5)  # no se va de abajo del mouse
+        elif self.aviso and reloj > self.aviso_hasta:
+            self.aviso = None
+        # El siguiente, recién cuando la isla volvió a achicarse: se cierra y se abre de nuevo, como en el iPhone.
+        if not self.aviso and self.avisos_cola and not (self.pedido or self.hecho) and self.r_aviso.x < 0.1:
+            self.mostrar_aviso(self.avisos_cola.pop(0))
+        self.r_aviso.ir_a(1.0 if self.aviso else 0.0)
+        self.medir()
+
+    def encolar_aviso(self, crudo: dict) -> None:
+        # Solo lo que se usa, con el tipo que corresponde (un archivo raro no traba la isla).
+        d = {clave: crudo.get(clave) if isinstance(crudo.get(clave), str) else ""
+             for clave in ("estado", "mensaje", "titulo", "detalle", "sesion", "sonido")}
+        try:
+            d["ventana"], d["segundos"] = int(crudo.get("ventana") or 0), float(crudo.get("segundos") or 5)
+        except (TypeError, ValueError):
+            d["ventana"], d["segundos"] = 0, 5.0
+        self.avisos_contados += 1
+        d["_clave"] = str(self.avisos_contados)  # (uno nuevo de la misma sesión puede reemplazarlo)
+        sesion = d["sesion"]
+        if sesion and self.aviso and self.aviso.get("sesion") == sesion:
+            self.mostrar_aviso(d)  # lo nuevo de esa misma sesión reemplaza al que se ve
+            return
+        self.avisos_cola = [a for a in self.avisos_cola if not sesion or a.get("sesion") != sesion][-5:] + [d]
+
+    def mostrar_aviso(self, d: dict) -> None:
+        self.aviso = self.aviso_visto = d
+        try:
+            segundos = max(2.0, min(60.0, float(d.get("segundos") or 5)))
+        except (TypeError, ValueError, OverflowError):
+            segundos = 5.0
+        self.aviso_hasta = time.monotonic() + segundos
+        d["_segundos"] = segundos
+        # La pestañita: el aviso es lo que la despliega (ver tic); después queda un momento antes de achicarse.
+        self.desplegada_hasta = max(self.desplegada_hasta, self.aviso_hasta + SEG_SOLTAR)
+        if not d.get("_sonado"):  # (si volvió a la fila por un permiso, no suena otra vez)
+            d["_sonado"] = True
+            self.sonidos.tocar(d.get("sonido") or "", self.config["volumen"])
+        self.timer_abrir.stop()
+        self.abrir(False)  # si estaba estirada mostrando las sesiones, vuelve a pastilla
+        if self.oculta:
+            self.revisar_pantalla()  # escondida por falta de chats: vuelve
+        self.revisar_raya()  # si era una rayita, se despliega ya
+        m.log(f"[barra] aviso a la vista: {d.get('estado')} · {d.get('titulo')}")
+
+    def soltar_avisos(self, a_la_mascota: bool = False) -> None:
+        """La isla no puede mostrar avisos (se apagó o hay pantalla completa): los próximos van a la mascota.
+        Con a_la_mascota (y "Solo la isla"), los que esperaban su turno también (con la mascota ya avisó ella): al apagarla
+        siempre; en pantalla completa, solo si la mascota no se calla ahí (ver revisar_avisos)."""
+        if self.latido_avisos:
+            pedidos.callar(m.AVISOS)
+            self.latido_avisos = 0.0
+        if a_la_mascota and self.config["avisos_en"] == "isla":
+            for d in self.avisos_cola + pedidos.avisos_nuevos(m.AVISOS, time.time()):
+                self.pasar_a_la_mascota(d)
+        if self.aviso or self.avisos_cola:
+            self.aviso, self.avisos_cola = None, []
+            self.r_aviso.ir_a(0.0)
+            self.medir()
+
+    def pasar_a_la_mascota(self, d: dict) -> None:
+        try:
+            m.lanzar_ventana({"estado": d.get("estado") if d.get("estado") in m.ESTADOS else "listo",
+                              "mensaje": d.get("mensaje") or "", "resumen": "",
+                              "meta": " · ".join(x for x in (d.get("detalle"), d.get("titulo")) if x),
+                              "duracion": self.config["duracion"], "esquina": self.config["esquina"],
+                              # (si ya sonó en la isla y volvió a la fila por un permiso, no suena otra vez)
+                              "sonido": "" if d.get("_sonado") else d.get("sonido") or "",
+                              "ventana": d.get("ventana") or 0,
+                              "sesion": d.get("sesion") or "", **m.apariencia(self.config)})
+        except Exception as e:
+            m.log(f"[barra] no se pudo pasar el aviso a la mascota: {e}")
+
+    def ancho_aviso(self) -> float:
+        return ancho_aviso(self.aviso or {})
+
+    def pintar_aviso(self, p: QPainter, r: QRectF, col: dict, entra: float) -> None:
+        d = self.aviso_visto
+        queda = None
+        if d is self.aviso:
+            queda = max(0.0, min(1.0, (self.aviso_hasta - time.monotonic()) / d.get("_segundos", 5.0)))
+        pintar_aviso(p, r, col, d, entra, queda, self.encima)
+
     def tic(self) -> None:
         """Los datos: sesiones nuevas, la cuenta regresiva y el ancho que hace falta."""
         ahora = time.monotonic()
@@ -746,10 +864,14 @@ class Barra(QWidget):
                 self.aplicar_opciones()
         self.trabajando = any(s["trabajando"] for s in self.sesiones)
         # Una sesión que trabajaba y ya no (y sigue en la lista): terminó, se despliega un rato. (Recién en la
-        # segunda lectura: al arrancar, las que esperan no "terminaron".)
+        # segunda lectura: al arrancar, las que esperan no "terminaron".) Si los avisos llegan a la isla, el
+        # aviso es el que la despliega (mostrar_aviso), con su propio tiempo: esto es para cuando van a la
+        # mascota.
         trabajan = {s["id"] for s in self.sesiones if s["trabajando"]}
         if self.lector.listo.is_set():
-            if self.trabajaban is not None and (self.trabajaban - trabajan) & {s["id"] for s in self.sesiones}:
+            por_su_canal = self.config["avisos_en"] != "mascota" and bool(self.latido_avisos)
+            if (not por_su_canal and self.trabajaban is not None
+                    and (self.trabajaban - trabajan) & {s["id"] for s in self.sesiones}):
                 self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_AVISO)
             self.trabajaban = trabajan
         ahora_reloj, minutos = time.time(), self.isla["minutos_sin_chats"]
@@ -774,7 +896,7 @@ class Barra(QWidget):
         self.revisar_encima()
         self.revisar_raya()
         cerca = self.encima or self.abierta
-        pidiendo = bool(self.pedido or self.hecho)
+        pidiendo = bool(self.pedido or self.hecho or self.aviso)
         self.mirada.animo = ("despierta" if self.trabajando or pidiendo else "tranquila" if self.sesiones
                              else "dormida")
         r = self.rect_cuerpo()
@@ -892,6 +1014,13 @@ class Barra(QWidget):
                 self.r_ancho.ir_a(ancho)
             if abs(self.r_alto.objetivo - alto) > 0.5:
                 self.r_alto.ir_a(alto)
+            return
+        if self.aviso:  # un aviso: dos renglones, y tampoco se estira con el mouse
+            ancho = self.aviso["_ancho"] = math.ceil(self.ancho_aviso() / 2) * 2
+            if abs(self.r_ancho.objetivo - ancho) > 0.5:
+                self.r_ancho.ir_a(ancho)
+            if abs(self.r_alto.objetivo - ALTO_AVISO) > 0.5:
+                self.r_alto.ir_a(ALTO_AVISO)
             return
         if self.abierta:
             alto = self.alto_abierta()
@@ -1099,6 +1228,7 @@ class Barra(QWidget):
         # La manito sobre los botones (self.cursor es dónde está el mouse, no el cursor de Qt).
         zona = next((c for c, z in self.zonas_pedido.items() if z.contains(self.cursor)), None) if self.pedido else None
         mano = zona in ("allow", "deny", "flecha") or (zona == "etiqueta" and bool(self.pedido.get("ventana")))
+        mano = mano or bool(self.aviso and not self.pedido and self.encima and self.aviso.get("ventana"))
         if mano != self.mano:
             self.mano = mano
             self.setCursor(Qt.CursorShape.PointingHandCursor if mano else Qt.CursorShape.ArrowCursor)
@@ -1161,7 +1291,7 @@ class Barra(QWidget):
 
     def esperar_para_abrir(self) -> None:
         if (self.encima and not self.abierta and self.isla["abrir"] == "mouse"  # si no, recién al tocarla
-                and not (self.pedido or self.hecho)):
+                and not (self.pedido or self.hecho or self.aviso)):
             # (desde la rayita, primero se despliega y recién después, si seguís ahí, se estira)
             self.timer_abrir.start(450 if self.raya or self.r_raya.x > 0.05 else 110)
 
@@ -1176,6 +1306,12 @@ class Barra(QWidget):
                 return None  # todavía se está alargando, recién cambió de pedido o ya se contestó
             que = next((c for c, zona in self.zonas_pedido.items() if zona.contains(punto)), None)
             return (que, self.pedido["clave"]) if que else None
+        if self.aviso:  # el aviso entero es un botón: trae la ventana de esa sesión y se va
+            if self.r_aviso.x > 0.8 and self.r_raya.x < 0.05 and self.rect_cuerpo().contains(punto):
+                return "aviso", self.aviso["_clave"]
+            return None
+        if self.r_aviso.x > 0.1:
+            return None  # el aviso todavía se ve yéndose (o el segundo clic de un doble clic sobre él)
         if not self.abierta:
             cuerpo = self.rect_cuerpo()
             if self.isla["pestana"]:  # la rayita es finita y se despliega bajo el mouse: vale contra el borde
@@ -1213,6 +1349,17 @@ class Barra(QWidget):
             return
         if self.pedido or self.hecho:
             return  # llegó un permiso con el botón apretado: ya no está lo que se quiso tocar
+        if que == "aviso":
+            if not self.aviso or self.aviso["_clave"] != cual:
+                return  # con el botón apretado se fue o llegó otro: no es el que se tocó
+            if self.aviso.get("ventana"):
+                ventanas.enfocar(self.aviso["ventana"])
+            self.aviso = None  # (ya: con el mouse encima, revisar_avisos lo dejaría un rato más)
+            self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
+            self.revisar_avisos()
+            return
+        if self.aviso:
+            return  # apareció un aviso con el botón apretado: lo que se quiso tocar ya no está
         if que == "abrir":
             self.abrir(True)
             return
@@ -1278,19 +1425,9 @@ class Barra(QWidget):
         return p
 
     def colores(self) -> dict:
-        claro = self.config["tema"] == "claro"
-        cuerpo = QColor(*sprites.COLORES.get(self.config["aspecto"]["color"], sprites.COLORES["terracota"])[1])
-        return {
-            "claro": claro,
-            "acento": cuerpo,
-            # Con el desenfoque de atrás alcanza con un tinte; sin él, el vidrio tiene que tapar casi todo
-            # para que el texto de atrás no se mezcle con el de adentro.
-            "fondo": (QColor(246, 246, 250, self.alfa_vidrio() if self.vidrio else 242) if claro
-                      else QColor(20, 21, 28, self.alfa_vidrio() if self.vidrio else 240)),
-            "texto": QColor(22, 22, 30) if claro else QColor(246, 246, 250),
-            "tenue": QColor(22, 22, 30, 150) if claro else QColor(236, 236, 245, 150),
-            "linea": QColor(0, 0, 0, 22) if claro else QColor(255, 255, 255, 20),
-        }
+        # Con el desenfoque de atrás alcanza con un tinte; sin él, el vidrio tiene que tapar casi todo para que
+        # el texto de atrás no se mezcle con el de adentro.
+        return colores_isla(self.config, self.alfa_vidrio() if self.vidrio else None)
 
     def alfa_vidrio(self) -> int:
         """Cuánto tapa el vidrio. Mientras la pastilla cambia de tamaño, tapa más: Windows redibuja el desenfoque
@@ -1325,15 +1462,19 @@ class Barra(QWidget):
         # Lo de la pastilla chica se va rápido; lo de adentro aparece recién cuando el cuerpo ya casi creció,
         # así nunca se ven las dos cosas encimadas.
         k = self.r_contenido.x
-        base = ALTO_PEDIDO if self.r_pedido.x > 0.01 else ALTO_CHICA
+        base = ALTO_PEDIDO if self.r_pedido.x > 0.01 else ALTO_AVISO if self.r_aviso.x > 0.01 else ALTO_CHICA
         crecio = max(0.0, (self.r_alto.x - base) / max(1.0, self.alto_abierta() - base))
         chica = max(0.0, 1 - k * 2.5) * max(0.0, 1 - crecio * 3)
         adentro = min(max(0.0, (k - 0.5) / 0.5), max(0.0, min(1.0, (crecio - 0.55) / 0.4)))
         # Lo del permiso entra cuando la pastilla ya casi se alargó; lo de siempre se va antes.
         pedido = max(0.0, (self.r_pedido.x - 0.4) / 0.6)
-        chica *= max(0.0, 1 - self.r_pedido.x * 2.5)
+        chica *= max(0.0, 1 - max(self.r_pedido.x, self.r_aviso.x) * 2.5)
         chica *= max(0.0, 1 - self.r_raya.x * 2.5)  # haciéndose rayita, lo de adentro se va primero
         pedido *= max(0.0, 1 - self.r_raya.x * 2.5)
+        # El aviso, igual: entra cuando la isla ya casi creció (y se va antes de que se achique).
+        aviso = max(0.0, (self.r_aviso.x - 0.4) / 0.6) * max(0.0, min(1.0, (self.r_alto.x - ALTO_CHICA) /
+                                                                         (ALTO_AVISO - ALTO_CHICA)))
+        aviso *= max(0.0, 1 - max(self.r_pedido.x, self.r_raya.x) * 2.5)  # (un permiso que llega lo tapa)
         if chica > 0.01:
             p.setOpacity(chica)
             self.pintar_chica(p, cuerpo, col)
@@ -1347,6 +1488,9 @@ class Barra(QWidget):
                 self.pintar_borde(p, forma, VERDE if self.mostrado[1][1] == "allow" else ROJO,
                                   pedido * k * k * (3 - 2 * k))
                 p.setClipPath(forma)
+        if aviso > 0.01 and self.aviso_visto:
+            p.setOpacity(aviso)
+            self.pintar_aviso(p, cuerpo, col, aviso)
         if adentro > 0.01:
             p.setOpacity(adentro)
             self.pintar_abierta(p, cuerpo, col)
@@ -1413,35 +1557,7 @@ class Barra(QWidget):
         return self.foto_quieto
 
     def pintar_vidrio(self, p: QPainter, forma: QPainterPath, r: QRectF, col: dict, desenfocado: bool) -> None:
-        """El vidrio en sí (lo que no cambia de un cuadro a otro): sombra, tinte, canto, brillo y borde."""
-        # Sombra suave, sin cajas: el mismo contorno, cada vez más ancho y más transparente.
-        sombra = forma.translated(0, 3)
-        for i in range(6, 0, -1):
-            p.strokePath(sombra, QPen(QColor(0, 0, 0, 7 if not col["claro"] else 5), i * 2.4))
-        p.fillPath(forma, col["fondo"])
-        p.save()
-        p.setClipPath(forma)
-        if desenfocado:
-            # El canto: ahí atrás no hay desenfoque, así que el vidrio se cierra hacia el borde (en tres
-            # pasadas, para que no se note el escalón), como el espesor de un vidrio de verdad.
-            c = self.canto()
-            for ancho, alfa in ((c * 2.6, 0.42), (c * 1.5, 0.42), (c * 0.7, 0.36)):
-                p.strokePath(forma, QPen(con_alfa(col["fondo"], alfa), ancho))
-        # El brillo de arriba, como la luz sobre una gota.
-        brillo = QLinearGradient(0, r.top(), 0, r.bottom())
-        brillo.setColorAt(0.0, QColor(255, 255, 255, 46 if not col["claro"] else 90))
-        brillo.setColorAt(0.42, QColor(255, 255, 255, 6))
-        brillo.setColorAt(1.0, QColor(0, 0, 0, 26 if not col["claro"] else 6))
-        p.fillRect(r.adjusted(-10, -10, 10, 10), brillo)
-        p.restore()
-        # Borde: claro arriba y apagado abajo, como el canto de un vidrio.
-        borde = QLinearGradient(0, r.top(), 0, r.bottom())
-        borde.setColorAt(0.0, QColor(255, 255, 255, 120 if not col["claro"] else 230))
-        borde.setColorAt(0.55, QColor(255, 255, 255, 26 if not col["claro"] else 120))
-        borde.setColorAt(1.0, QColor(255, 255, 255, 60 if not col["claro"] else 200))
-        p.strokePath(forma, QPen(borde, 1.1))
-        if col["claro"]:
-            p.strokePath(forma, QPen(QColor(0, 0, 0, 28), 0.6))
+        pintar_vidrio(p, forma, r, col, self.canto() if desenfocado else 0.0)
 
     def pintar_luces(self, p: QPainter, forma: QPainterPath, r: QRectF, col: dict, trabajando: bool) -> None:
         """Lo que se mueve sobre el vidrio: el latido, el reflejo del mouse y la línea de luz de arriba."""
@@ -1492,12 +1608,9 @@ class Barra(QWidget):
         p.setBrush(color)
         p.drawEllipse(centro, radio, radio)
 
-    def pintar_luna(self, p: QPainter, centro: QPointF, color: QColor, tam: float = 6.0) -> None:
-        luna = QPainterPath()
-        luna.addEllipse(centro, tam, tam)
-        hueco = QPainterPath()
-        hueco.addEllipse(centro + QPointF(tam * 0.55, -tam * 0.45), tam * 0.85, tam * 0.85)
-        p.fillPath(luna.subtracted(hueco), color)
+    @staticmethod
+    def pintar_luna(p: QPainter, centro: QPointF, color: QColor, tam: float = 6.0) -> None:
+        pintar_luna(p, centro, color, tam)
 
     def pintar_chica(self, p: QPainter, r: QRectF, col: dict) -> None:
         principal, resto = self.texto_chica()

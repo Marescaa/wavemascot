@@ -302,6 +302,78 @@ class OpcionesDeLaIsla(unittest.TestCase):
             self.mouse("soltar", boton)
         self.assertEqual(decididos, [("allow", "x"), ("deny", "x")])
 
+    def avisar(self, sesion: str = "s1", ventana: int = 77) -> dict:
+        """Un aviso a la vista (como si hubiera llegado por ~/.wavemascot/avisos), ya estirado y pintado."""
+        b = self.barra
+        b.encolar_aviso({"estado": "listo", "mensaje": "Terminé", "titulo": "Un chat", "sesion": sesion,
+                         "ventana": ventana, "segundos": 30})
+        if not b.aviso:
+            b.mostrar_aviso(b.avisos_cola.pop(0))
+        b.r_aviso.fijar(1.0)
+        b.medir()
+        b.r_ancho.fijar(b.r_ancho.objetivo)
+        b.r_alto.fijar(b.r_alto.objetivo)
+        b.grab()
+        return b.aviso
+
+    def test_el_aviso_recibe_lo_que_se_apreto(self):
+        """Un clic en el aviso trae la ventana de esa sesión, pero solo si sigue siendo el aviso que se apretó."""
+        import barra
+        import mascota as m
+        b, enfocadas = self.barra, []
+        antes_enfocar, antes_avisos = barra.ventanas.enfocar, m.AVISOS
+        barra.ventanas.enfocar = lambda v: enfocadas.append(v) or True
+        m.AVISOS = Path(tempfile.mkdtemp())  # (revisar_avisos no toca la carpeta de verdad)
+        try:
+            self.assertEqual(self.avisar()["ventana"], 77)
+            centro = b.rect_cuerpo().center()
+            self.mouse("apretar", centro)
+            self.assertEqual(b.blanco[0], "aviso")
+            self.avisar(ventana=88)                 # lo nuevo de esa sesión lo reemplaza con el botón apretado
+            self.mouse("soltar", centro)
+            self.assertEqual(enfocadas, [])
+            self.assertIsNotNone(b.aviso)           # (y el nuevo sigue a la vista)
+
+            self.mouse("apretar", centro)
+            b.aviso = None                          # se fue con el botón apretado: al soltar no se abre la lista
+            self.mouse("soltar", centro)
+            self.assertEqual(enfocadas, [])
+            self.assertFalse(b.abierta)
+
+            self.avisar(sesion="s2", ventana=99)
+            self.mouse("apretar", centro := b.rect_cuerpo().center())
+            self.mouse("soltar", centro)
+            self.assertEqual(enfocadas, [99])
+            self.assertIsNone(b.aviso)
+            self.assertFalse(b.abierta)             # el clic en el aviso no estira la isla
+            self.mouse("apretar", centro)           # el segundo clic de un doble clic: el aviso se está yendo
+            self.mouse("soltar", centro)
+            self.assertFalse(b.abierta)
+            self.assertEqual(enfocadas, [99])
+        finally:
+            barra.ventanas.enfocar, m.AVISOS = antes_enfocar, antes_avisos
+
+    def test_un_aviso_despliega_la_rayita_y_no_se_estira(self):
+        b, isla = self.barra, self.barra.config["barra"]
+        isla["pestana"], b.desplegada_hasta = True, 0.0
+        b.revisar_raya()
+        self.assertTrue(b.raya)
+        self.avisar()
+        self.assertFalse(b.raya)                    # se despliega ya
+        self.assertFalse(b.quiere_raya())
+        b.encima = True                             # con el mouse encima del aviso no se abre la lista
+        b.esperar_para_abrir()
+        self.assertFalse(b.timer_abrir.isActive())
+        b.encima, isla["pestana"] = False, False
+
+    def test_el_aviso_se_pinta_en_cualquier_borde(self):
+        b = self.barra
+        self.avisar()
+        for borde in ("arriba", "abajo", "izquierda", "derecha"):
+            b.borde = borde
+            self.assertFalse(b.grab().isNull(), borde)
+        b.borde = "arriba"
+
     def test_apretar_denegar_nunca_permite(self):
         """Con otro pedido en cola la pastilla es más ancha: si se contesta en otro lado con el botón apretado,
         se angosta y debajo del mouse puede quedar Permitir."""
