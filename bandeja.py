@@ -159,7 +159,9 @@ class Bandeja(QSystemTrayIcon):
         self.color = None
         self.nueva = None
         self.barra = None
+        self.iniciada = False  # al abrir la app la isla se prende sola: ahí no se avisa nada
         self.actualizar()
+        self.iniciada = True
         # Versiones nuevas: un rato después de arrancar (no compite con el inicio de Windows) y cada 3 horas.
         self.version_nueva.connect(self.al_encontrar_version)
         self.timer_version = QTimer(self, interval=3 * 3600 * 1000, timeout=self.buscar_version)
@@ -240,10 +242,33 @@ class Bandeja(QSystemTrayIcon):
             self.barra = barra.Barra()
             self.barra.mostrar()
             m.log("[bandeja] barra de sesiones abierta")
+            if self.iniciada:  # la prendiste a mano (desde este menú o desde los ajustes)
+                self.avisar_si_no_aparece(self.barra, time.monotonic())
         elif not activa and self.barra is not None:
             self.barra.apagar()
             self.barra.deleteLater()
             self.barra = None
+
+    def avisar_si_no_aparece(self, barra, desde: float, repasada: bool = False) -> None:
+        """La prendiste a mano pero no aparece porque no hay ningún chat activo y está "Esconderla si no hay
+        ningún chat activo": se avisa, así no parece rota. Espera a que la isla repase la primera lectura de los
+        chats (trabajaban deja de ser None en ese repaso; hasta entonces se cree sin chats), y un repaso más:
+        ese primero pudo tomar la foto vacía justo antes de que el lector terminara (tic repasa cada 1 s)."""
+        if barra is not self.barra:
+            return  # se apagó (o se volvió a prender) mientras tanto
+        if barra.trabajaban is None or not repasada:
+            if time.monotonic() - desde < 15:
+                listo = barra.trabajaban is not None
+                QTimer.singleShot(1200 if listo else 300, lambda: self.avisar_si_no_aparece(barra, desde, listo))
+            return
+        if barra.hay_pantalla_completa() or not barra.debe_esconderse():
+            return  # aparece (o se esconde por la pantalla completa, que es otra cosa)
+        m.log("[bandeja] isla prendida sin chats activos: no aparece hasta que se mueva uno")
+        self.showMessage("WaveMascot",
+                         t("No tenés ningún chat activo y está activado \"{opcion}\", así que la Dynamic Island no "
+                           "va a aparecer aunque la prendas. Vuelve sola apenas un chat se mueve.",
+                           opcion=t("Esconderla si no hay ningún chat activo")),
+                         self.icono_normal, 8000)
 
     def cambiar_barra(self, activa: bool) -> None:
         config = m.cargar_config()

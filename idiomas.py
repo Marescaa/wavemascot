@@ -689,6 +689,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Dynamic Island (barra de sesiones)': {
         "en": 'Dynamic Island (sessions bar)',
         "pt": 'Dynamic Island (barra de sessões)'},
+    'No tenés ningún chat activo y está activado "{opcion}", así que la Dynamic Island no va a aparecer aunque '
+    'la prendas. Vuelve sola apenas un chat se mueve.': {
+        "en": 'You have no active chat and "{opcion}" is on, so the Dynamic Island won\'t show up even though you '
+              'turned it on. It comes back on its own as soon as a chat moves.',
+        "pt": 'Você não tem nenhum chat ativo e "{opcion}" está ativado, então a Dynamic Island não vai aparecer '
+              'mesmo que você a ligue. Ela volta sozinha assim que um chat se mexer.'},
     'En espera': {
         "en": 'Waiting',
         "pt": 'Em espera'},

@@ -149,12 +149,21 @@ def historia(raiz: Path, ahora: float, semilla: int = 7) -> None:
     for dia in range(DIAS, -1, -1):
         inicio_dia = hoy - dia * 86400
         semana = datetime.fromtimestamp(inicio_dia).weekday()
-        if az.random() > (0.82 if semana < 5 else 0.35):
+        if az.random() > (0.82 if semana < 5 else 0.35) and dia:
             continue
         # el uso va creciendo de a poco con los meses
         sesiones = az.randint(1, 3) + (1 if dia < 60 else 0) + (1 if dia < 14 and az.random() < 0.5 else 0)
-        for _ in range(sesiones):
+        if dia == 0:
+            # Hoy no se deja al azar: Uso abre en "Hoy" y la captura saldría casi vacía según la hora. Tres
+            # sesiones repartidas en hasta 6 h antes de un rato antes de ahora, sin empezar antes de las 8:30 si
+            # hay lugar. (Antes de las 2:30 no entra ninguna: a esa hora "Hoy" sale vacío.)
+            hasta = ahora - 2.5 * 3600
+            desde = max(inicio_dia, min(inicio_dia + 8.5 * 3600, hasta - 6 * 3600))
+            sesiones = 3 if hasta > desde else 0
+        for k in range(sesiones):
             t = inicio_dia + az.uniform(9, 20) * 3600
+            if dia == 0:
+                t = desde + (hasta - desde) * (k + az.uniform(0.05, 0.6)) / sesiones
             if t > ahora - 1.5 * 3600:  # lo último lo ponen las sesiones de ahora
                 continue
             proyecto = elegir(az, PROYECTOS)
