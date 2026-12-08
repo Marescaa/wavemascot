@@ -19,11 +19,12 @@ and the project uses [semantic versioning](https://semver.org/).
     off at once. "Who alerts you" picks Mascot, Dynamic Island or Both in one control.
   - **Three island options are gone**: clicking a session always brings its window to the front, and the liquid
     bounce and the color pulse follow Windows' "Show animations in Windows" setting.
-  - **Glass segmented controls**: "Who alerts you", the mode and the theme pick with a glass drop (like the
-    notice's) that stretches like a liquid as it slides, instead of a solid orange pill. Each option is as wide as
-    its text, so the Alerts page no longer gets cut off on the right.
+  - **Glass segmented controls**: every option bar (who alerts you, mode, theme, language, the Appearance tabs,
+    the island's and Usage's) picks with a glass drop like the notice's that stretches like a liquid as it slides,
+    instead of a solid pill. Each option is as wide as its text, so the Alerts page no longer gets cut off on the
+    right, and the window doesn't get narrower than the width where every page fits.
   - Opening an "Advanced" fold no longer makes the page shake, and if it opens at the bottom the page scrolls along
-    so you see what appeared.
+    so you see what appeared (unless you scroll yourself).
 
 ## [1.4.9] - 2026-12-05
 

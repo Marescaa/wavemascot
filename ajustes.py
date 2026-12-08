@@ -3738,6 +3738,9 @@ def identidad_en_barra() -> None:
             pass
 
 
+ANCHO_MINIMO = 1040  # el ancho más chico en que entran todas las páginas
+
+
 def ejecutar_ventana() -> int:
     # Un error se registra en el log; no cierra la ventana (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[ajustes] error:\n" + "".join(
@@ -3773,6 +3776,12 @@ def ejecutar_ventana() -> int:
         ventana = Ajustes()
         ventana.aparecio = anterior is not None  # rearmada: aparece de una, en el lugar de la anterior
         ventana.idioma_cambiado.connect(lambda idioma: (traducir_qt(app, idioma), abrir(ventana)))
+        # Más angosta, las opciones de Avisos y General ya no entran al lado de la vista previa (medido en
+        # en/es/pt: con 1030 se corta Avisos).
+        # (En una pantalla más chica que eso, no más ancha que la pantalla.)
+        pantalla = app.primaryScreen()
+        disponible = pantalla.availableGeometry().width() if pantalla else ANCHO_MINIMO
+        ventana.setMinimumWidth(min(ANCHO_MINIMO, disponible))
         if anterior is None:
             ventana.resize(1080, 760)
         else:
