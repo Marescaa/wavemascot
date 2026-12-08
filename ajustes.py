@@ -808,19 +808,22 @@ class SelectorEsquina(QWidget):
 class Segmentos(QWidget):
     """Opciones pegadas, como el control segmentado de iOS: una pastilla sólida se desliza hasta la elegida.
     Al moverse se estira apenas: el borde de adelante sale primero y el de atrás lo alcanza; al apretar, se
-    infla un poquito. El texto cambia de color justo donde la pastilla lo tapa."""
+    infla un poquito. El texto de la elegida se tiñe de a poco a medida que la pastilla la cubre."""
 
     elegido = pyqtSignal(str)
-    ALTO = 32
+    ALTO = 34
     RELLENO = 30  # aire a cada lado del texto
 
     def __init__(self, opciones: dict[str, str], iconos: dict[str, QPixmap] | None = None, suave: bool = False):
         super().__init__()
         self.claves, self.textos = list(opciones), list(opciones.values())
         self.iconos = iconos or {}
-        self.suave = suave  # suave: la gota es neutra (pestañas); si no, lleva un toque del color de acento
+        self.suave = suave  # suave: la elegida con el color del texto (pestañas); si no, con el de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
-        self.letra = fuente(13, QFont.Weight.DemiBold)  # (la hoja de estilo le ganaría a setFont)
+        # Una sola letra para todas: si la elegida fuera más gruesa, al pasar la pastilla las palabras
+        # parecerían agrandarse (como una lupa). Solo cambia el color.
+        self.letra = fuente(13, QFont.Weight.Medium)  # (la hoja de estilo le ganaría a setFont)
+        self.foco_teclado = False  # el contorno de foco, solo si se llegó con Tab (no al hacer clic)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -847,7 +850,7 @@ class Segmentos(QWidget):
     def rects(self) -> list[QRectF]:
         x, salida = 3.0, []
         for ancho in self.anchos():
-            salida.append(QRectF(x, 3, ancho, self.height() - 6))
+            salida.append(QRectF(x, 2.5, ancho, self.height() - 5))
             x += ancho
         return salida
 
@@ -899,6 +902,16 @@ class Segmentos(QWidget):
         self.presion.ir_a(0.0)
         self.update()
 
+    def focusInEvent(self, evento) -> None:
+        self.foco_teclado = evento.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
+        super().focusInEvent(evento)
+        self.update()
+
+    def focusOutEvent(self, evento) -> None:
+        self.foco_teclado = False
+        super().focusOutEvent(evento)
+        self.update()
+
     def keyPressEvent(self, evento) -> None:
         paso = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}.get(evento.key())
         if paso is None:
@@ -918,8 +931,8 @@ class Segmentos(QWidget):
         estirada = max(0.0, (self.der.x - self.izq.x) - r.width())
         afinar = min(2.0, estirada * 0.035)
         inflar = 1.6 * min(1.0, max(0.0, self.presion.x))
-        return QRectF(self.izq.x - inflar, 3 + afinar - inflar * 0.6,
-                      max(0.0, self.der.x - self.izq.x) + 2 * inflar, self.height() - 6 - 2 * afinar + inflar * 1.2)
+        return QRectF(self.izq.x - inflar, 2.5 + afinar - inflar * 0.6,
+                      max(0.0, self.der.x - self.izq.x) + 2 * inflar, self.height() - 5 - 2 * afinar + inflar * 1.2)
 
     def paintEvent(self, evento) -> None:
         if not self.pintado:
@@ -937,42 +950,61 @@ class Segmentos(QWidget):
         p.setBrush(con_alfa(C["texto"], 0.06 if claro else 0.07) if paneles.VIDRIO else QColor(C["campo"]))
         p.drawRoundedRect(r, redondo, redondo)
         rects = self.rects()
+        marca = self.gota()
+        radio = marca.height() / 2
+        forma = QPainterPath()
+        forma.addRoundedRect(marca, radio, radio)
+        # Las rayitas entre opciones, como en iOS: se borran al lado de la pastilla (y debajo de ella).
+        for i, izquierda in enumerate(rects[:-1]):
+            x = izquierda.right()
+            lejos = min(abs(x - marca.left()), abs(x - marca.right()))
+            adentro = marca.left() - 2 < x < marca.right() + 2
+            alfa = 0.0 if adentro else min(1.0, max(0.0, (lejos - 8) / 16))
+            if self.encima in (i, i + 1):  # tampoco al lado de la que tiene el mouse encima
+                alfa = 0.0
+            if alfa > 0:
+                p.setPen(QPen(con_alfa(C["texto"], (0.14 if claro else 0.11) * alfa), 1))
+                p.drawLine(QPointF(x, izquierda.top() + 8), QPointF(x, izquierda.bottom() - 8))
         p.setPen(Qt.PenStyle.NoPen)
         if (0 <= self.encima < len(rects) and self.claves[self.encima] != self.actual
                 and self.claves[self.encima] not in self.desactivadas):
             p.setBrush(con_alfa(C["texto"], 0.05))
             p.drawRoundedRect(rects[self.encima], rects[self.encima].height() / 2, rects[self.encima].height() / 2)
-        marca = self.gota()
-        radio = marca.height() / 2
-        forma = QPainterPath()
-        forma.addRoundedRect(marca, radio, radio)
-        # La pastilla: sólida y plana, como el control segmentado de iOS. En el claro, blanca con una sombra
-        # finita para despegarse del riel; en el oscuro, un gris apenas más claro que el riel.
+        # La pastilla: sólida y plana, como el control segmentado de iOS, con una sombra corta que la despega
+        # del riel. En el claro, blanca; en el oscuro, un gris más claro que el riel con un filo de luz arriba.
+        for desplazo, alfa in ((2.0, 0.05), (1.0, 0.10)):
+            p.setBrush(QColor(0, 0, 0, round(255 * alfa * (0.8 if claro else 1.8))))
+            p.drawRoundedRect(marca.translated(0, desplazo), radio, radio)
         if claro:
-            p.setBrush(QColor(0, 0, 0, 22))
-            p.drawRoundedRect(marca.translated(0, 1), radio, radio)
             p.fillPath(forma, QColor("#FFFFFF"))
+            p.strokePath(forma, QPen(QColor(0, 0, 0, 14), 0.8))
         else:
-            p.fillPath(forma, mezcla(C["campo"], C["texto"], 0.13))
-        normal = QColor(C["suave"])
-        elegido = QColor(C["texto"])
-        for color, recorte in ((normal, None), (elegido, forma)):
-            p.save()
-            if recorte is not None:  # lo tapado por la gota, con el color de la elegida
-                p.setClipPath(recorte)
-            for clave, texto, rect in zip(self.claves, self.textos, rects):
-                p.setPen(QColor(C["apagado"]) if clave in self.desactivadas and recorte is None else color)
-                icono = self.iconos.get(clave)
-                ancho_texto = QFontMetrics(self.letra).horizontalAdvance(texto)
-                x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
-                if icono:
-                    lado = icono.size() / icono.devicePixelRatio()
-                    p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
-                    x += 28
-                p.drawText(QRectF(x, rect.top(), ancho_texto + 2, rect.height()),
-                           int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
-            p.restore()
-        if self.hasFocus():
+            p.fillPath(forma, mezcla(C["campo"], C["texto"], 0.17))
+            filo = QLinearGradient(0, marca.top(), 0, marca.top() + radio)
+            filo.setColorAt(0.0, QColor(255, 255, 255, 26))
+            filo.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.strokePath(forma, QPen(filo, 1.0))
+        # El texto de cada opción va tomando el color de la elegida (naranja; en las suaves, el del texto) a
+        # medida que la pastilla la cubre, así el cambio es un fundido y no un corte a mitad de palabra. Todas
+        # con la misma letra: si la elegida fuera más gruesa, las palabras parecerían agrandarse al pasar.
+        elegida = QColor(C["texto"] if self.suave else C["acento"])
+        p.setFont(self.letra)
+        metricas = QFontMetrics(self.letra)
+        for clave, texto, rect in zip(self.claves, self.textos, rects):
+            tapado = max(0.0, min(marca.right(), rect.right()) - max(marca.left(), rect.left())) / rect.width()
+            k = tapado * tapado * (3 - 2 * tapado)  # suavizado en los extremos
+            base = QColor(C["apagado"] if clave in self.desactivadas else C["suave"])
+            p.setPen(mezcla(base, elegida, k))
+            icono = self.iconos.get(clave)
+            ancho_texto = metricas.horizontalAdvance(texto)
+            x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
+            if icono:
+                lado = icono.size() / icono.devicePixelRatio()
+                p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
+                x += 28
+            p.drawText(QRectF(x, rect.top(), ancho_texto + 2, rect.height()),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
+        if self.hasFocus() and self.foco_teclado:
             p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, redondo, redondo)

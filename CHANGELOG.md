@@ -19,10 +19,12 @@ and the project uses [semantic versioning](https://semver.org/).
     off at once. "Who alerts you" picks Mascot, Dynamic Island or Both in one control.
   - **Three island options are gone**: clicking a session always brings its window to the front, and the liquid
     bounce and the color pulse follow Windows' "Show animations in Windows" setting.
-  - **Glass segmented controls**: every option bar (who alerts you, mode, theme, language, the Appearance tabs,
-    the island's and Usage's) picks with a glass drop like the notice's that stretches like a liquid as it slides,
-    instead of a solid pill. Each option is as wide as its text, so the Alerts page no longer gets cut off on the
-    right. In a narrow window (half the screen, for example) the preview folds away so the options keep fitting.
+  - **iOS-style segmented controls**: every option bar (who alerts you, mode, theme, language, the Appearance
+    tabs, the island's and Usage's) picks with a flat pill that slides over a borderless track, with thin dividers
+    between the options. The chosen option's text fades to orange as the pill covers it (to the text color on the
+    smaller bars), and every option uses the same font so words don't grow as the pill passes; clicking no longer
+    draws an orange outline (it only shows when you get there with Tab). Each option is as wide as its text, so
+    the Alerts page no longer gets cut off on the right. In a narrow window (half the screen, for example) the preview folds away so the options keep fitting.
   - Opening an "Advanced" fold no longer makes the page shake, and if it opens at the bottom the page scrolls along
     so you see what appeared (unless you scroll yourself).
 
