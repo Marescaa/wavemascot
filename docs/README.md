@@ -70,15 +70,16 @@ everyone.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/en/ajustes-3-celular.png" width="380" alt="Phone section before connecting"><br>**Before connecting**: one button and you tap Start in the bot | <img src="capturas/en/celular-conectado.png" width="380" alt="Phone section connected"><br>**Connected**: when to send, which notices, Allow/Deny |
+| <img src="capturas/en/ajustes-3-celular.png" width="380" alt="Phone section before connecting"><br>**Before connecting**: one button and you tap Start in the bot | <img src="capturas/en/celular-conectado.png" width="380" alt="Phone section connected"><br>**Connected**: when to send and with Wave animated; which alerts and Allow/Deny are chosen in Alerts and Permissions |
 
 ## Settings
 
 | | |
 |:---:|:---:|
-| <img src="capturas/en/ajustes-1-avisos.png" width="380" alt="Alerts section"><br>**Alerts** | <img src="capturas/en/ajustes-2-mascota.png" width="380" alt="Mascot section"><br>**Mascot** |
+| <img src="capturas/en/ajustes-1-avisos.png" width="380" alt="Alerts section"><br>**Alerts** | <img src="capturas/en/ajustes-2-permisos.png" width="380" alt="Permissions section"><br>**Permissions** |
 | <img src="capturas/en/ajustes-3-celular.png" width="380" alt="Phone section"><br>**Phone** | <img src="capturas/en/ajustes-4-isla.png" width="380" alt="Dynamic Island section"><br>**Dynamic Island** |
-| <img src="capturas/en/ajustes-5-uso.png" width="380" alt="Usage section"><br>**Usage** | <img src="capturas/en/ajustes-7-general.png" width="380" alt="General section"><br>**General** |
+| <img src="capturas/en/ajustes-5-uso.png" width="380" alt="Usage section"><br>**Usage** | <img src="capturas/en/ajustes-7-mascota.png" width="380" alt="Appearance section"><br>**Appearance** |
+| <img src="capturas/en/ajustes-8-cartel.png" width="380" alt="How it appears section"><br>**How it appears** | <img src="capturas/en/ajustes-9-general.png" width="380" alt="General section"><br>**General** |
 
 <sub>The window is the real one; the blurred desktop behind it, the rounded corners, the shadow and the usage numbers are recreated.</sub>
 

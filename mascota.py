@@ -239,6 +239,10 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     isla["opacidad"] = max(40, min(95, isla["opacidad"]))
     isla["minutos_sin_chats"] = max(1, min(120, isla["minutos_sin_chats"]))
     isla["lugares"] = lugares_validos(isla["lugares"])
+    # Ya no se eligen en los ajustes: el clic siempre trae la ventana, y el rebote y el latido siguen a
+    # "Mostrar animaciones" del sistema (animacion.reducir_movimiento, en barra.py).
+    for clave in ("saltar", "rebote", "latido"):
+        isla[clave] = True
     if config["uso"]["lapso"] not in ("5h", "hoy", "7d", "30d", "180d"):  # "1d" ya no existe: pasa a "hoy"
         config["uso"]["lapso"] = CONFIG_DEFECTO["uso"]["lapso"]
     for clave in ("desde", "hasta"):

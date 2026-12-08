@@ -1502,7 +1502,7 @@ class Barra(QWidget):
         """La pestañita: un tinte parejo, para que se vea sobre cualquier fondo. Si Claude trabaja, late con el
         color de la mascota; pidiendo permiso (si llegara a verse así), en amarillo."""
         k = min(1.0, max(0.0, self.r_raya.x))
-        if self.trabajando and self.isla["latido"]:
+        if self.trabajando and self.isla["latido"] and not animacion.reducir_movimiento():
             latido = 0.5 + 0.5 * math.sin(self.fase * 2.4)
             color, alfa = col["acento"], 0.55 + 0.35 * latido
         else:
@@ -1564,7 +1564,7 @@ class Barra(QWidget):
         p.save()
         p.setClipPath(forma)
         # Si hay algo trabajando, el color de la mascota late desde abajo.
-        if trabajando and self.isla["latido"]:
+        if trabajando and self.isla["latido"] and not animacion.reducir_movimiento():
             latido = 0.5 + 0.5 * math.sin(self.fase * 2.4)
             luz = QRadialGradient(QPointF(r.center().x(), r.bottom() + 6), max(r.width() * 0.55, 60))
             # Pidiendo permiso, el amarillo de "permiso", más suave: que se note sin molestar.

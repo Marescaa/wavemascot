@@ -649,7 +649,7 @@ def qt_capturas():
     def guardar(win, ruta):
         guardar_png(ventana_con_sombra(qimagen_a_pil(win.grab().toImage(), alfa=True), 2), ruta)
 
-    nombres = list(ajustes.PAGINAS)  # avisos, mascota, celular, isla, uso, proyectos, general
+    nombres = list(ajustes.PAGINAS)  # avisos, permisos, celular, isla, uso, proyectos, mascota, cartel, general
     # "Abrir al iniciar Windows" como queda después de instalar (prendido), sin mirar tu carpeta de Inicio
     import bandeja
     bandeja.ACCESO_INICIO = casa / "Inicio" / "WaveMascot.lnk"
@@ -693,7 +693,7 @@ def qt_capturas():
         for i, nombre in enumerate(nombres):
             win.ir_a(i, animar=False)
             if nombre not in ajustes.SIN_VISTA:
-                win.ver_estado("permiso" if nombre == "celular" else "listo")
+                win.ver_estado("permiso" if nombre in ("celular", "permisos") else "listo")
             if nombre in ajustes.DE_DATOS:
                 esperar(lambda: win.uso.informe is not None and not any(r.moviendose for r in (
                     win.uso.curva.morfo, win.uso.curva.fundido, win.uso.curva.cuenta, win.uso.dona.corre,

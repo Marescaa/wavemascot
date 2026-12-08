@@ -64,14 +64,22 @@ NOMBRES_ESTADO = {"listo": "Listo", "permiso": "Permiso", "pensando": "Pensando"
 ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "error")
 ESTADOS_CELULAR = ("listo", "permiso", "subagente", "limite", "error")  # "pensando" no llega al celular
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
-PAGINAS = {"avisos": ("Avisos", "campana"), "mascota": ("Mascota", "cara"), "celular": ("Celular", "celular"),
-           "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"),
-           "proyectos": ("Proyectos", "rama"), "general": ("General", "engranaje")}
+# Las secciones, agrupadas como los módulos: arriba lo que comparten (avisos, permisos, celular), después la
+# Herramienta (isla, uso, proyectos) y la Mascota (cómo se ve y cómo aparece); General va abajo de todo.
+PAGINAS = {"avisos": ("Avisos", "campana"), "permisos": ("Permisos", "escudo"), "celular": ("Celular", "celular"),
+           "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"), "proyectos": ("Proyectos", "rama"),
+           "mascota": ("Apariencia", "cara"), "cartel": ("Cómo aparece", "globo"),
+           "general": ("General", "engranaje")}
+GRUPOS_NAV = {"isla": "Herramienta", "mascota": "Mascota"}  # el título de grupo que va antes de esa sección
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
 SIN_VISTA = ("mascota", "isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
 PARTES = {"estilo": "Estilo", "color": "Color", "cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio",
           "imagen": "Imagen"}
 ANCHO_VISTA = 310  # la columna de la vista previa, con su margen
+# Desde este ancho entran todas las páginas al lado de la vista previa (medido en en/es/pt: con 1030 ya se
+# cortaba Avisos); más angosta, la vista previa se pliega y las opciones usan ese lugar.
+ANCHO_CON_VISTA = 1040
+VIDA_PROPIA = ("idle", "pasear", "chiquita")  # lo que prende "Vida propia" (la mirada va con la de la isla)
 NOMBRES_CONTENIDO = {"resumen": "Resumen del último mensaje", "duracion": "Duración de la tarea",
                      "proyecto": "Proyecto o carpeta", "chat": "Título del chat"}
 NOMBRES_ESQUINA = {"arriba-derecha": "Arriba a la derecha", "arriba-izquierda": "Arriba a la izquierda",
@@ -158,6 +166,7 @@ QListWidget { background: transparent; border: none; outline: none; font-size: 9
 QScrollArea, QScrollArea > QWidget, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
 QScrollBar:vertical { background: transparent; width: 8px; }
 QScrollBar::handle:vertical { background: %(borde)s; border-radius: 4px; min-height: 30px; }
+QScrollBar[vacia="true"]::handle:vertical { background: transparent; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QListWidget::item { border: 1px solid transparent; border-radius: 10px; padding: 2px; color: %(texto)s; }
 QListWidget::item:hover { background: %(campo)s; }
@@ -797,25 +806,29 @@ class SelectorEsquina(QWidget):
 # --- controles con movimiento (ver animacion.py) ----------------------------------
 
 class Segmentos(QWidget):
-    """Opciones pegadas, como el UISegmentedControl de iOS: la marca se desliza (y se estira si la opción
-    es más ancha) y el texto cambia de color justo donde la marca lo tapa."""
+    """Opciones pegadas, como el control segmentado de iOS: una pastilla sólida se desliza hasta la elegida.
+    Al moverse se estira apenas: el borde de adelante sale primero y el de atrás lo alcanza; al apretar, se
+    infla un poquito. El texto de la elegida se tiñe y engorda de a poco a medida que la pastilla la cubre."""
 
     elegido = pyqtSignal(str)
-    ALTO = 32
+    ALTO = 34
+    RELLENO = 30  # aire a cada lado del texto
 
     def __init__(self, opciones: dict[str, str], iconos: dict[str, QPixmap] | None = None, suave: bool = False):
         super().__init__()
         self.claves, self.textos = list(opciones), list(opciones.values())
         self.iconos = iconos or {}
-        self.suave = suave  # suave: la marca es gris (para pestañas); si no, del color de acento
+        self.suave = suave  # suave: la elegida con el color del texto (pestañas); si no, con el de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
-        self.letra = fuente(13, QFont.Weight.DemiBold)  # (la hoja de estilo le ganaría a setFont)
+        self.letra = fuente(13, QFont.Weight.Medium)  # (la hoja de estilo le ganaría a setFont)
+        self.foco_teclado = False  # el contorno de foco, solo si se llegó con Tab (no al hacer clic)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.izq = Resorte(self, 0.0, 0.34, 0.86, al_paso=lambda _: self.update())
         self.der = Resorte(self, 0.0, 0.34, 0.86, al_paso=lambda _: self.update())
+        self.presion = Resorte(self, 0.0, 0.22, 0.7, al_paso=lambda _: self.update())
         self.desactivadas: dict[str, str] = {}  # clave -> por qué no se puede elegir
 
     def desactivar(self, clave: str, motivo: str) -> None:
@@ -824,18 +837,18 @@ class Segmentos(QWidget):
         self.update()
 
     def anchos(self) -> list[float]:
+        """Cada opción tan ancha como su texto: así entran también las largas ("Dynamic Island")."""
         fm = QFontMetrics(self.letra)
-        anchos = [fm.horizontalAdvance(texto) + 30 + (28 if clave in self.iconos else 0)
-                  for clave, texto in zip(self.claves, self.textos)]
-        return anchos if self.suave else [max(anchos)] * len(anchos)  # las de acento, todas iguales
+        return [fm.horizontalAdvance(texto) + self.RELLENO + (28 if clave in self.iconos else 0)
+                for clave, texto in zip(self.claves, self.textos)]
 
     def sizeHint(self) -> QSize:
-        return QSize(round(sum(self.anchos())) + 4, self.ALTO)
+        return QSize(round(sum(self.anchos())) + 6, self.ALTO)
 
     def rects(self) -> list[QRectF]:
-        x, salida = 2.0, []
+        x, salida = 3.0, []
         for ancho in self.anchos():
-            salida.append(QRectF(x, 2, ancho, self.height() - 4))
+            salida.append(QRectF(x, 2.5, ancho, self.height() - 5))
             x += ancho
         return salida
 
@@ -843,6 +856,11 @@ class Segmentos(QWidget):
         self.actual = clave
         r = self.rects()[self.claves.index(clave)]
         if animar and self.pintado and self.isVisible():
+            # El borde que va adelante es más ágil que el de atrás: la gota se estira y se vuelve a juntar.
+            hacia_derecha = r.center().x() > (self.izq.x + self.der.x) / 2
+            adelante, atras = (self.der, self.izq) if hacia_derecha else (self.izq, self.der)
+            adelante.configurar(0.26, 0.82)
+            atras.configurar(0.40, 0.92)
             self.izq.ir_a(r.left())
             self.der.ir_a(r.right())
         else:
@@ -862,7 +880,16 @@ class Segmentos(QWidget):
             self.elegido.emit(self.actual)
 
     def mousePressEvent(self, evento) -> None:
-        self.tocar(self.indice_en(evento.position()))
+        i = self.indice_en(evento.position())
+        if self.foco_teclado:  # al hacer clic, el contorno de Tab se va
+            self.foco_teclado = False
+            self.update()
+        if 0 <= i < len(self.claves) and self.claves[i] not in self.desactivadas:
+            self.presion.ir_a(1.0)
+        self.tocar(i)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        self.presion.ir_a(0.0)
 
     def mouseMoveEvent(self, evento) -> None:
         self.encima = self.indice_en(evento.position())
@@ -873,6 +900,17 @@ class Segmentos(QWidget):
 
     def leaveEvent(self, evento) -> None:
         self.encima = -1
+        self.presion.ir_a(0.0)
+        self.update()
+
+    def focusInEvent(self, evento) -> None:
+        self.foco_teclado = evento.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
+        super().focusInEvent(evento)
+        self.update()
+
+    def focusOutEvent(self, evento) -> None:
+        self.foco_teclado = False
+        super().focusOutEvent(evento)
         self.update()
 
     def keyPressEvent(self, evento) -> None:
@@ -888,6 +926,15 @@ class Segmentos(QWidget):
         if not self.izq.moviendose:
             self.elegir(self.actual, animar=False)
 
+    def gota(self) -> QRectF:
+        """Dónde está la gota ahora: estirada, se afina un poquito (como un líquido), y apretada se infla."""
+        r = self.rects()[self.claves.index(self.actual)]
+        estirada = max(0.0, (self.der.x - self.izq.x) - r.width())
+        afinar = min(2.0, estirada * 0.035)
+        inflar = 1.6 * min(1.0, max(0.0, self.presion.x))
+        return QRectF(self.izq.x - inflar, 2.5 + afinar - inflar * 0.6,
+                      max(0.0, self.der.x - self.izq.x) + 2 * inflar, self.height() - 5 - 2 * afinar + inflar * 1.2)
+
     def paintEvent(self, evento) -> None:
         if not self.pintado:
             self.pintado = True
@@ -896,49 +943,78 @@ class Segmentos(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setFont(self.letra)
+        claro = QColor(C["fondo"]).lightness() > 140
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.PenStyle.NoPen if self.suave else QPen(QColor(C["borde"]), 1))
-        # En cápsula, como los controles de iOS: el fondo y la marca con los extremos bien redondos.
         redondo = r.height() / 2
-        p.setBrush(con_alfa(C["texto"], 0.08) if paneles.VIDRIO else QColor(C["campo"]))
+        # El riel: una cápsula apenas más oscura que la tarjeta, sin borde.
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(con_alfa(C["texto"], 0.06 if claro else 0.07) if paneles.VIDRIO else QColor(C["campo"]))
         p.drawRoundedRect(r, redondo, redondo)
         rects = self.rects()
+        marca = self.gota()
+        radio = marca.height() / 2
+        forma = QPainterPath()
+        forma.addRoundedRect(marca, radio, radio)
+        # Las rayitas entre opciones, como en iOS: se borran al lado de la pastilla (y debajo de ella).
+        for i, izquierda in enumerate(rects[:-1]):
+            x = izquierda.right()
+            lejos = min(abs(x - marca.left()), abs(x - marca.right()))
+            adentro = marca.left() - 2 < x < marca.right() + 2
+            alfa = 0.0 if adentro else min(1.0, max(0.0, (lejos - 8) / 16))
+            if self.encima in (i, i + 1):  # tampoco al lado de la que tiene el mouse encima
+                alfa = 0.0
+            if alfa > 0:
+                p.setPen(QPen(con_alfa(C["texto"], (0.14 if claro else 0.11) * alfa), 1))
+                p.drawLine(QPointF(x, izquierda.top() + 8), QPointF(x, izquierda.bottom() - 8))
         p.setPen(Qt.PenStyle.NoPen)
         if (0 <= self.encima < len(rects) and self.claves[self.encima] != self.actual
                 and self.claves[self.encima] not in self.desactivadas):
-            p.setBrush(con_alfa(C["texto"], 0.06))
-            p.drawRoundedRect(rects[self.encima].adjusted(0, 2, 0, -2), redondo - 2, redondo - 2)
-        marca = QRectF(self.izq.x, 2, max(0.0, self.der.x - self.izq.x), self.height() - 4)
-        if self.suave:  # la marca es una gota de vidrio: clara, con sombra abajo
-            p.setBrush(QColor(0, 0, 0, 40))
-            p.drawRoundedRect(marca.translated(0, 1), redondo - 2, redondo - 2)
-            p.setBrush(mezcla(C["campo"], C["texto"], 0.22))
+            p.setBrush(con_alfa(C["texto"], 0.05))
+            p.drawRoundedRect(rects[self.encima], rects[self.encima].height() / 2, rects[self.encima].height() / 2)
+        # La pastilla: sólida y plana, como el control segmentado de iOS, con una sombra corta que la despega
+        # del riel. En el claro, blanca; en el oscuro, un gris más claro que el riel con un filo de luz arriba.
+        for desplazo, alfa in ((2.0, 0.05), (1.0, 0.10)):
+            p.setBrush(QColor(0, 0, 0, round(255 * alfa * (0.8 if claro else 1.8))))
+            p.drawRoundedRect(marca.translated(0, desplazo), radio, radio)
+        if claro:
+            p.fillPath(forma, QColor("#FFFFFF"))
+            p.strokePath(forma, QPen(QColor(0, 0, 0, 14), 0.8))
         else:
-            p.setBrush(QColor(C["acento"]))
-        p.drawRoundedRect(marca, redondo - 2, redondo - 2)
-        normal = QColor(C["suave"] if self.suave else C["texto"])
-        elegido = QColor(C["texto"] if self.suave else C["sobre"])
-        for color, recorte in ((normal, None), (elegido, marca)):
-            p.save()
-            if recorte is not None:  # lo tapado por la marca, con el color de la elegida
-                p.setClipRect(recorte)
-            p.setPen(color)
-            for clave, texto, rect in zip(self.claves, self.textos, rects):
-                p.setPen(QColor(C["apagado"]) if clave in self.desactivadas and recorte is None else color)
-                icono = self.iconos.get(clave)
-                ancho_texto = QFontMetrics(self.letra).horizontalAdvance(texto)
-                x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
-                if icono:
-                    lado = icono.size() / icono.devicePixelRatio()
-                    p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
-                    x += 28
-                p.drawText(QRectF(x, rect.top(), ancho_texto + 2, rect.height()),
-                           int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
-            p.restore()
-        if self.hasFocus():
+            p.fillPath(forma, mezcla(C["campo"], C["texto"], 0.17))
+            filo = QLinearGradient(0, marca.top(), 0, marca.top() + radio)
+            filo.setColorAt(0.0, QColor(255, 255, 255, 26))
+            filo.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.strokePath(forma, QPen(filo, 1.0))
+        # El texto de cada opción va tomando el color de la elegida (naranja; en las suaves, el del texto) a
+        # medida que la pastilla la cubre, así el cambio es un fundido y no un corte a mitad de palabra.
+        elegida = QColor(C["texto"] if self.suave else C["acento"])
+        p.setFont(self.letra)
+        metricas = QFontMetrics(self.letra)
+        for clave, texto, rect in zip(self.claves, self.textos, rects):
+            tapado = max(0.0, min(marca.right(), rect.right()) - max(marca.left(), rect.left())) / rect.width()
+            k = tapado * tapado * (3 - 2 * tapado)  # suavizado en los extremos
+            base = QColor(C["apagado"] if clave in self.desactivadas else C["suave"])
+            p.setPen(mezcla(base, elegida, k))
+            icono = self.iconos.get(clave)
+            ancho_texto = metricas.horizontalAdvance(texto)
+            x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
+            if icono:
+                lado = icono.size() / icono.devicePixelRatio()
+                p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
+                x += 28
+            base_y = rect.center().y() + (metricas.ascent() - metricas.descent()) / 2
+            p.drawText(QPointF(x, base_y), texto)
+            if k > 0:
+                # La elegida, además, más firme: un contorno finito del mismo color que engorda los trazos de
+                # a poco. Las letras no cambian de lugar ni de ancho, así no hay lupa ni imagen doble.
+                trazo = QPainterPath()
+                trazo.addText(QPointF(x, base_y), self.letra, texto)
+                p.strokePath(trazo, QPen(p.pen().color(), 0.55 * k, Qt.PenStyle.SolidLine,
+                                         Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        if self.hasFocus() and self.foco_teclado:
             p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+            p.drawRoundedRect(r, redondo, redondo)
 
 
 def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
@@ -983,6 +1059,19 @@ def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(QPointF(4, -4.4), 2.1, 2.1)
         p.drawEllipse(QPointF(-3.5, 7), 1.6, 1.6)
+    elif nombre == "escudo":  # un escudo con una tilde: aprobar permisos
+        forma = QPainterPath(QPointF(0, -7.5))
+        forma.lineTo(6.2, -5)
+        forma.cubicTo(6.2, 1.5, 3.8, 5.2, 0, 7.5)
+        forma.cubicTo(-3.8, 5.2, -6.2, 1.5, -6.2, -5)
+        forma.closeSubpath()
+        p.drawPath(forma)
+        p.drawPolyline([QPointF(-2.6, -0.2), QPointF(-0.6, 2), QPointF(2.8, -2.4)])
+    elif nombre == "globo":  # el globito del cartel
+        forma = QPainterPath()
+        forma.addRoundedRect(QRectF(-7.5, -6.5, 15, 10.5), 3.5, 3.5)
+        p.drawPath(forma)
+        p.drawPolyline([QPointF(-3.2, 4), QPointF(-4.6, 7.4), QPointF(0, 4)])
     elif nombre == "medidor":
         p.drawArc(QRectF(-7.5, -6, 15, 15), 0, 180 * 16)
         p.drawLine(QPointF(0, 1.5), QPointF(3.6, -3.2))
@@ -1003,23 +1092,36 @@ class Navegacion(QWidget):
     cada una se enciende a medida que la marca le pasa por encima); la última sección va abajo de todo."""
 
     elegido = pyqtSignal(int)
-    ALTO, SEPARACION = 36, 2
+    ALTO, ALTO_MIN, SEPARACION, ALTO_GRUPO = 36, 30, 2, 30
 
-    def __init__(self, items: list[tuple[str, str]], abajo: int = 1):
+    def __init__(self, items: list[tuple[str, str]], abajo: int = 1, grupos: dict[int, str] | None = None):
         super().__init__()
         self.items, self.abajo = items, abajo  # (texto, ícono)
+        self.grupos = grupos or {}  # {índice: título del grupo que empieza en esa sección}
         self.actual, self.encima = 0, -1
         self.letra = fuente(13.5, QFont.Weight.Medium)
+        self.letra_grupo = fuente(10.5, QFont.Weight.DemiBold)
+        self.letra_grupo.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setMinimumHeight(len(items) * (self.ALTO + self.SEPARACION) + 30)
+        # Con poco lugar las filas se achican hasta ALTO_MIN (laptops con zoom): la ventana entra igual.
+        self.setMinimumHeight(len(items) * (self.ALTO_MIN + self.SEPARACION) + len(self.grupos) * self.ALTO_GRUPO + 24)
         self.marca = Resorte(self, 0.0, 0.38, 0.84, al_paso=lambda _: self.update())
         self.brillo = [Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update()) for _ in items]
 
+    @property
+    def alto(self) -> float:
+        """El alto de cada sección: ALTO si hay lugar; si no, lo que entre (nunca menos de ALTO_MIN)."""
+        libre = self.height() - 24 - len(self.grupos) * self.ALTO_GRUPO
+        return max(self.ALTO_MIN, min(self.ALTO, libre / max(1, len(self.items)) - self.SEPARACION))
+
     def rect_item(self, i: int) -> QRectF:
-        n, paso = len(self.items), self.ALTO + self.SEPARACION
-        y = i * paso if i < n - self.abajo else self.height() - (n - i) * paso + self.SEPARACION
-        return QRectF(0, y, self.width(), self.ALTO)
+        n, paso = len(self.items), self.alto + self.SEPARACION
+        if i < n - self.abajo:  # cada título de grupo de antes (o el suyo) la corre un poco para abajo
+            y = i * paso + self.ALTO_GRUPO * sum(1 for j in self.grupos if j <= i)
+        else:
+            y = self.height() - (n - i) * paso + self.SEPARACION
+        return QRectF(0, y, self.width(), self.alto)
 
     def elegir(self, i: int, animar: bool = True) -> None:
         self.actual = i
@@ -1068,7 +1170,14 @@ class Navegacion(QWidget):
         p.setFont(self.letra)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(con_alfa(C["acento"], 0.17))
-        p.drawRoundedRect(QRectF(0, self.marca.x, self.width(), self.ALTO), 9, 9)
+        p.drawRoundedRect(QRectF(0, self.marca.x, self.width(), self.alto), 9, 9)
+        p.setFont(self.letra_grupo)  # los títulos de grupo: chiquitos, en mayúsculas y apagados
+        p.setPen(QColor(C["suave"]))
+        for j, titulo in self.grupos.items():
+            arriba = self.rect_item(j).top() - self.ALTO_GRUPO
+            p.drawText(QRectF(12, arriba, self.width() - 16, self.ALTO_GRUPO - 4),
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom), titulo.upper())
+        p.setFont(self.letra)
         for i, (texto, icono) in enumerate(self.items):
             r = self.rect_item(i)
             brillo = self.brillo[i].x
@@ -1076,7 +1185,7 @@ class Navegacion(QWidget):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(con_alfa(C["texto"], 0.06 * brillo))
                 p.drawRoundedRect(r, 9, 9)
-            cerca = max(0.0, 1 - abs(self.marca.x - r.top()) / self.ALTO)
+            cerca = max(0.0, 1 - abs(self.marca.x - r.top()) / self.alto)
             pintar_icono(p, icono, QPointF(r.left() + 20, r.center().y()), mezcla(C["suave"], C["acento"], cerca))
             p.setPen(mezcla(C["suave"], C["texto"], max(cerca, 0.7 * brillo)))
             p.drawText(r.adjusted(42, 0, -8, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
@@ -1332,7 +1441,13 @@ class Plegable(QWidget):
         self.n = self.natural()
         k = min(1.0, max(0.0, self.apertura.x))  # si el resorte se pasa un poquito, no queda un hueco
         alto = round(self.n * k)
-        self.setFixedHeight(alto)
+        if alto != self.height():
+            self.setFixedHeight(alto)
+            if self.isVisible():
+                # La página tiene que crecer en este mismo cuadro: si espera a la vuelta siguiente, Qt aprieta
+                # las tarjetas de arriba para hacerle lugar y las suelta después, y la pantalla tiembla.
+                for _ in range(8):
+                    QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         # La coreografía de Apple: al abrir, primero se hace lugar y las filas aparecen en la segunda mitad,
         # bajando apenas; al cerrar, las filas se desvanecen enseguida (subiendo apenas) y después se cierra
         # el hueco. Así nunca se ven filas cortadas a medio camino.
@@ -1432,13 +1547,45 @@ class Desplegable(Grupo):
     def __init__(self, titulo: str):
         super().__init__()
         self.cabecera = CabeceraDesplegable(t(titulo))
-        self.plegable = Plegable(False, al_mover=self.cabecera.girar)
-        self.cabecera.clicked.connect(lambda: self.plegable.abrir(not self.plegable.abierto))
+        self.plegable = Plegable(False, al_mover=self.al_mover)
+        self.abierto_en = 0.0  # cuándo se tocó para abrir: si después la persona desplaza, manda ella
+        self.cabecera.clicked.connect(self.alternar)
         self.agregar(self.cabecera)
         self.agregar(self.plegable)
 
     def agregar_fila(self, widget: QWidget) -> QWidget:
         return self.plegable.agregar(widget)
+
+    def alternar(self) -> None:
+        self.abierto_en = time.monotonic()
+        self.plegable.abrir(not self.plegable.abierto)
+
+    def al_mover(self, k: float) -> None:
+        self.cabecera.girar(k)
+        plegable = getattr(self, "plegable", None)  # (el Plegable ya llama al nacer, antes de quedar guardado)
+        if plegable is not None and plegable.abierto and plegable.apertura.moviendose:
+            self.mostrar_entero()
+
+    def mostrar_entero(self) -> None:
+        """Mientras se abre, la página acompaña: si lo que aparece queda por debajo de lo visible, se desplaza
+        lo justo para mostrarlo (sin esconder nunca el título, por si es más alto que la ventana)."""
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, ScrollSuave):
+            area = area.parentWidget()
+        if area is None or area.widget() is None:
+            return
+        if area.ultimo_gesto > self.abierto_en or area.verticalScrollBar().isSliderDown():
+            return  # la persona movió la página mientras se abría: no se la discutimos
+        barra, alto_visible = area.verticalScrollBar(), area.viewport().height()
+        arriba = self.mapTo(area.widget(), QPoint(0, 0)).y()
+        falta = arriba + self.height() + 16 - (barra.value() + alto_visible)
+        if falta <= 0:
+            return
+        destino = min(barra.value() + falta, arriba - 8, barra.maximum())
+        if destino > barra.value() and (not area.rueda.moviendose or destino > area.rueda.objetivo):
+            if not area.rueda.moviendose:
+                area.rueda.x = barra.value()
+            area.rueda.ir_a(destino)  # con el mismo resorte que la ruedita: acompaña, no salta
 
 
 class TablaEventos(QWidget):
@@ -1766,12 +1913,33 @@ class ScrollSuave(QScrollArea):
     def __init__(self, pagina: QWidget):
         super().__init__(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # La barra siempre ocupa su lugar (invisible si no hay nada que desplazar): si apareciera recién al
+        # abrir un "Avanzado", la página se angostaría de golpe y los textos saltarían de renglón.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setWidget(pagina)
         barra = self.verticalScrollBar()
+        barra.rangeChanged.connect(lambda _min, maximo: self.marcar_barra(maximo == 0))
+        self.marcar_barra(True)
         self.rueda = Resorte(self, 0.0, 0.26, 1.0, al_paso=lambda v: barra.setValue(round(v)))
-        barra.sliderPressed.connect(lambda: self.rueda.fijar(barra.value()))
+        self.ultimo_gesto = 0.0  # la última vez que la persona desplazó (ruedita, touchpad, barra o teclas)
+        barra.sliderPressed.connect(self.al_agarrar_barra)
+        # Clic en la pista, RePág/AvPág, flechas: todo pasa por una "acción" de la barra (setValue no).
+        barra.actionTriggered.connect(lambda _accion: self.al_agarrar_barra())
+
+    def marcar_barra(self, vacia: bool) -> None:
+        barra = self.verticalScrollBar()
+        if barra.property("vacia") != vacia:
+            barra.setProperty("vacia", vacia)
+            barra.style().unpolish(barra)
+            barra.style().polish(barra)
+
+    def al_agarrar_barra(self) -> None:
+        self.ultimo_gesto = time.monotonic()
+        if self.rueda.moviendose:  # si la página venía siguiendo algo, manda la persona
+            self.rueda.fijar(self.verticalScrollBar().value())
 
     def wheelEvent(self, evento) -> None:
+        self.ultimo_gesto = time.monotonic()
         barra, delta = self.verticalScrollBar(), evento.angleDelta().y()
         if not evento.pixelDelta().isNull() or not delta or reducir_movimiento():
             return super().wheelEvent(evento)
@@ -2068,9 +2236,9 @@ class Ajustes(QWidget):
         self.analista.listo.connect(self.al_analizar)
         self.timer_uso = QTimer(self, timeout=self.analizar)
         self.analizado: float | None = None  # cuándo se pidió el último análisis
-        for armar in (self.pagina_avisos, self.pagina_mascota, self.pagina_celular, self.pagina_isla,
-                      self.pagina_uso, self.pagina_proyectos, self.pagina_general):
-            self.paginas.agregar(ScrollSuave(armar()))
+        self.isla: dict[str, QWidget] = {}  # los controles de la isla (también el de Permisos)
+        for clave in PAGINAS:
+            self.paginas.agregar(ScrollSuave(getattr(self, f"pagina_{clave}")()))
         cuerpo.addWidget(self.paginas, 1)
         cuerpo.addWidget(self.panel_vista())
         self.cuerpo = cuerpo
@@ -2082,7 +2250,7 @@ class Ajustes(QWidget):
         QShortcut(QKeySequence("Esc"), self, activated=self.close)
         if m.MAC:
             QShortcut(QKeySequence("Ctrl+W"), self, activated=self.close)  # Qt lo muestra como ⌘W
-        for i in range(len(PAGINAS)):  # Ctrl+1..4: cada sección
+        for i in range(len(PAGINAS)):  # Ctrl+1..9: cada sección
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self.ir_a(i))
         self.filtro_rueda = FiltroRueda(self)
         for tipo in (QComboBox, QSlider, QTimeEdit):
@@ -2162,7 +2330,9 @@ class Ajustes(QWidget):
         self.boton_nm.marcar(m.no_molestar_ahora(self.config))
         caja.addWidget(self.boton_nm)
         caja.addSpacing(14)
-        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()])
+        claves = list(PAGINAS)
+        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()],
+                              grupos={claves.index(clave): t(titulo) for clave, titulo in GRUPOS_NAV.items()})
         self.nav.elegido.connect(self.ir_a)
         caja.addWidget(self.nav, 1)
         caja.addSpacing(10)
@@ -2185,6 +2355,19 @@ class Ajustes(QWidget):
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
         m.log(f"[ajustes] no molestar {'activado' if activo else 'apagado'}")
 
+    def acomodar_vista(self, animar: bool = True) -> None:
+        """La vista previa se va en las secciones que no la usan y también si la ventana es angosta (por
+        ejemplo, en media pantalla): así las opciones nunca quedan cortadas."""
+        clave = list(PAGINAS)[self.pagina]
+        self.columna_vista.plegar(clave in SIN_VISTA or self.width() < ANCHO_CON_VISTA, animar)
+
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        angosta = self.width() < ANCHO_CON_VISTA
+        if hasattr(self, "columna_vista") and angosta != getattr(self, "angosta", None):
+            self.angosta = angosta
+            self.acomodar_vista(animar=self.isVisible())
+
     def ir_a(self, i: int, animar: bool = True) -> None:
         """Cambia de sección: la marca de la barra se desliza, el título se funde y la página llega desde
         abajo si la nueva está más abajo en la lista (o desde arriba si está más arriba)."""
@@ -2197,7 +2380,13 @@ class Ajustes(QWidget):
         self.nav.elegir(i, animar)
         self.titulo.setText(t(PAGINAS[clave][0]), direccion, animar)
         self.paginas.mostrar(i, direccion, animar, None if paneles.VIDRIO else C["fondo"])
-        self.columna_vista.plegar(clave in SIN_VISTA, animar)
+        self.acomodar_vista(animar)
+        if clave == "permisos" and self.estado_vista != "permiso":  # el cartel con Permitir y Denegar
+            self.estado_previo = self.estado_vista
+            self.ver_estado("permiso")
+        elif clave != "permisos" and getattr(self, "estado_previo", None):  # al salir, el que se estaba mirando
+            self.ver_estado(self.estado_previo)
+            self.estado_previo = None
         self.programar_uso()
         self.programar_proyectos()
 
@@ -2205,11 +2394,10 @@ class Ajustes(QWidget):
 
     def pagina_isla(self) -> QWidget:
         pagina, caja = self.hoja()
-        self.isla: dict[str, QWidget] = {}
 
-        def interruptor(grupo: Grupo, clave: str, texto: str, info: str = "") -> None:
-            self.isla[clave], fila = opcion(texto, lambda v, clave=clave: self.cambiar_isla(clave, v), info)
-            grupo.agregar(fila)
+        def interruptor(destino: Grupo, clave: str, texto: str, info: str = "") -> None:
+            self.isla[clave], fila_isla = opcion(texto, lambda v, clave=clave: self.cambiar_isla(clave, v), info)
+            (destino.agregar_fila if isinstance(destino, Desplegable) else destino.agregar)(fila_isla)
 
         def segmentos(grupo: Grupo, clave: str, texto: str, opciones: dict[str, str]) -> None:
             self.isla[clave] = Segmentos(opciones, suave=True)  # (los textos ya vienen traducidos)
@@ -2223,16 +2411,8 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         interruptor(grupo, "activa", t("Mostrar la Dynamic Island"))
-        interruptor(grupo, "pantalla_completa", t("Esconderla si hay algo en pantalla completa"),
-                    t("Juegos, videos y presentaciones. Una ventana maximizada no cuenta."))
         interruptor(grupo, "esconder_sin_chats", t("Esconderla si no hay ningún chat activo"),
                     t("También si Claude está cerrado. Vuelve sola apenas un chat se mueve."))
-        self.isla["minutos_sin_chats"] = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=120, singleStep=1,
-                                                 pageStep=10)
-        self.valor_sin_chats = valor()
-        self.isla["minutos_sin_chats"].valueChanged.connect(lambda v: self.cambiar_isla("minutos_sin_chats", v))
-        self.fila_sin_chats = Fila("Sin chats activos por", self.isla["minutos_sin_chats"], self.valor_sin_chats)
-        grupo.agregar(self.fila_sin_chats)
         # (dónde va ya no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
         interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
                     t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
@@ -2246,18 +2426,9 @@ class Ajustes(QWidget):
         interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
                     t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
                       "Apagado, queda un punto de color."))
-        interruptor(grupo, "seguir_mouse", t("Los ojos siguen al mouse"))
         interruptor(grupo, "tiempo", t("Tiempo que falta"),
                     t("Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja."))
         interruptor(grupo, "sesiones", t("Cantidad de sesiones"))
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Permisos"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        interruptor(grupo, "permisos", t("Aprobar permisos desde la isla"),
-                    t("Cuando Claude pide permiso, la pastilla se alarga con Permitir y Denegar en lugar del cartel "
-                      "de la mascota. Si no elegís a tiempo, decide la terminal."))
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Al estirarla"))
@@ -2265,21 +2436,24 @@ class Ajustes(QWidget):
         caja.addWidget(grupo)
         segmentos(grupo, "filas", t("Sesiones a la vista"), {"3": "3", "5": "5", "8": "8"})
         interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("Al pie, con un clic se abre la sección Uso."))
-        interruptor(grupo, "saltar", t("Un clic en una sesión trae su ventana al frente"))
 
         caja.addSpacing(16)
-        caja.addWidget(seccion("Vidrio y movimiento"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        interruptor(grupo, "desenfoque", t("Desenfocar lo de atrás"),
+        avanzado = Desplegable("Avanzado")
+        self.isla["minutos_sin_chats"] = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=120, singleStep=1,
+                                                 pageStep=10)
+        self.valor_sin_chats = valor()
+        self.isla["minutos_sin_chats"].valueChanged.connect(lambda v: self.cambiar_isla("minutos_sin_chats", v))
+        self.fila_sin_chats = Fila("Esconderla sin chats activos por", self.isla["minutos_sin_chats"],
+                                   self.valor_sin_chats)
+        avanzado.agregar_fila(self.fila_sin_chats)
+        interruptor(avanzado, "desenfoque", t("Desenfocar lo de atrás"),
                     t("En Windows. Apagado, el vidrio es casi opaco para que el texto de atrás no se mezcle."))
         self.isla["opacidad"] = QSlider(Qt.Orientation.Horizontal, minimum=40, maximum=95, singleStep=1, pageStep=5)
         self.valor_opacidad = valor()
         self.isla["opacidad"].valueChanged.connect(lambda v: self.cambiar_isla("opacidad", v))
         self.fila_opacidad = Fila("Cuánto tapa el vidrio", self.isla["opacidad"], self.valor_opacidad)
-        grupo.agregar(self.fila_opacidad)
-        interruptor(grupo, "rebote", t("Estirarse rebotando, como un líquido"))
-        interruptor(grupo, "latido", t("Latido de color mientras Claude trabaja"))
+        avanzado.agregar_fila(self.fila_opacidad)
+        caja.addWidget(avanzado)
         caja.addStretch(1)
         self.cargar_isla()
         return pagina
@@ -2307,7 +2481,6 @@ class Ajustes(QWidget):
                                      .replace(" 00 min", ""))
         self.fila_sin_chats.setEnabled(isla["esconder_sin_chats"])
         self.fila_opacidad.setEnabled(isla["desenfoque"])
-        self.isla["seguir_mouse"].setEnabled(isla["ojos"])
 
     def cambiar_isla(self, clave: str, nuevo) -> None:
         if clave == "filas":
@@ -2475,60 +2648,28 @@ class Ajustes(QWidget):
         self.franja.raise_()
 
     def pagina_avisos(self) -> QWidget:
+        """Lo que vale para los dos módulos: dónde llegan los avisos, qué eventos avisan y cuándo callarse."""
         pagina, caja = self.hoja()
 
-        caja.addWidget(seccion("Cómo aparece"))
+        caja.addWidget(seccion("Dónde llegan"))
         grupo = Grupo()
         caja.addWidget(grupo)
-        # Avisos en la Dynamic Island: apagado (avisos_en "mascota") todo como siempre; prendido, se elige si
-        # avisa solo la isla o la isla y la mascota.
-        self.avisos_isla, fila_isla = opcion("Avisos en la Dynamic Island", self.al_cambiar_avisos_isla, info=t(
-            "La Dynamic Island se estira y muestra el aviso (terminó, necesita algo, error...). Si la isla está "
-            "apagada, avisa la mascota. Los permisos siguen su opción de siempre."))
-        grupo.agregar(fila_isla)
-        self.plegable_isla = Plegable(False)
-        self.seg_avisos_en = segmentado({"isla": "Solo la isla", "ambas": "Isla y mascota"},
+        self.seg_avisos_en = segmentado({"mascota": "Mascota", "isla": "Dynamic Island", "ambas": "Las dos"},
                                         lambda v: self.cambiar("avisos_en", v))
-        self.plegable_isla.agregar(Fila("Quién avisa", self.seg_avisos_en))
-        grupo.agregar(self.plegable_isla)
-        self.seg_modo = segmentado({"aviso": "Aviso", "compania": "Compañera"}, self.cambiar_modo)
-        grupo.agregar(Fila("Modo", self.seg_modo, info=t(
-            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre el Dock (arrastrala a donde "
-            "quieras), crece para avisarte y se duerme si se termina el límite de uso." if m.MAC else
-            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a "
-            "donde quieras), crece para avisarte y se duerme si se termina el límite de uso.")))
-        self.plegable_vida = Plegable(False)  # lo de la compañera: solo se ve en ese modo
-        self.vida = {}
-        for clave, texto in (("chiquita", "Esperar chiquita, parada sobre el Dock" if m.MAC else
-                              "Esperar chiquita, parada sobre la barra de tareas"),
-                             ("pasear", "Dar una caminatita de vez en cuando"),
-                             ("idle", "Animaciones de reposo al azar"), ("mirada", "Los ojos siguen al cursor")):
-            interruptor, fila_vida = opcion(texto, lambda v, c=clave: self.cambiar_grupo("vida", c, v))
-            self.vida[clave] = interruptor
-            self.plegable_vida.agregar(fila_vida)
-        grupo.agregar(self.plegable_vida)
-        self.selector = SelectorEsquina()
-        self.selector.cambio.connect(lambda e: self.cambiar("esquina", e))
-        fila_esquina = grupo.agregar(Fila("Esquina de la pantalla", self.selector, alto=146))
-        self.nombre_esquina = fila_esquina.detalle
-        self.nombre_esquina.show()
-        self.duracion = QSlider(Qt.Orientation.Horizontal, minimum=2, maximum=30)
-        self.valor_duracion = valor()
-        self.duracion.valueChanged.connect(lambda v: self.cambiar("duracion", v))
-        grupo.agregar(Fila("Duración en pantalla", self.duracion, self.valor_duracion))
+        grupo.agregar(Fila("Quién avisa", self.seg_avisos_en, info=t(
+            "Mascota: el cartel de siempre. Dynamic Island: la isla se estira con el aviso (si está apagada, avisa "
+            "la mascota). Los permisos se eligen en su propia sección.")))
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Eventos"))
         grupo = Grupo()
         caja.addWidget(grupo)
-        self.sonido = Interruptor()
-        self.sonido.toggled.connect(self.al_cambiar_sonido)
-        grupo.agregar(Fila("Sonido", self.sonido))
         self.volumen = QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=100, singleStep=5, pageStep=10)
         self.valor_volumen = valor()
-        self.volumen.valueChanged.connect(lambda v: self.cambiar("volumen", v))
+        self.volumen.valueChanged.connect(self.cambiar_volumen)
         self.volumen.sliderReleased.connect(self.escuchar)
-        self.fila_volumen = grupo.agregar(Fila("Volumen", self.volumen, self.valor_volumen))
+        self.fila_volumen = grupo.agregar(Fila("Volumen", self.volumen, self.valor_volumen,
+                                               info=t("En 0 no suena ningún aviso.")))
         nombres = {"ninguno": t("Sin sonido"), **{c: t(n) for c, (n, _) in sprites.SONIDOS.items()}}
         self.tabla = grupo.agregar(TablaEventos(nombres))
         self.tabla.elegido.connect(self.ver_estado)
@@ -2551,47 +2692,9 @@ class Ajustes(QWidget):
         caja.addWidget(ayuda("Tocá un evento para verlo en la vista previa."))
 
         caja.addSpacing(16)
-        caja.addWidget(seccion("Mostrar en el cartel"))
+        caja.addWidget(seccion("No molestar"))
         grupo = Grupo()
         caja.addWidget(grupo)
-        self.contenido = {}
-        for clave, texto in NOMBRES_CONTENIDO.items():
-            interruptor, fila_contenido = opcion(texto, lambda v, c=clave: self.cambiar_grupo("contenido", c, v))
-            self.contenido[clave] = interruptor
-            grupo.agregar(fila_contenido)
-        self.enfocar, fila_enfocar = opcion("Botón «Ir a la terminal» en el cartel",
-                                            lambda v: self.cambiar("boton_enfocar", v))
-        grupo.agregar(fila_enfocar)
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Acciones"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        self.permisos, fila_permisos = opcion(
-            "Aprobar o denegar permisos desde la mascota", lambda v: self.cambiar("permisos_desde_mascota", v),
-            info=t("Si no elegís a tiempo, decide el diálogo de permisos de siempre. Las preguntas "
-                   "(AskUserQuestion) se contestan en la terminal."))
-        grupo.agregar(fila_permisos)
-        self.espera = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=120, singleStep=5, pageStep=15)
-        self.valor_espera = valor()
-        self.espera.valueChanged.connect(lambda v: self.cambiar("espera_permiso", v))
-        self.fila_espera = grupo.agregar(Fila("Esperar mi respuesta", self.espera, self.valor_espera))
-
-        caja.addSpacing(16)
-        self.desplegable_mensajes = Desplegable("Mensajes")
-        self.textos = {}
-        for evento, titulo in (("Stop", "Cuando termina (Stop)"), ("Notification", "Cuando necesita algo (Notification)")):
-            campo = QLineEdit(placeholderText=t("Vacío = texto automático"), clearButtonEnabled=True)
-            campo.textChanged.connect(lambda texto, ev=evento: self.cambiar_mensaje(ev, texto))
-            self.textos[evento] = campo
-            self.desplegable_mensajes.agregar_fila(Fila(titulo, campo, debajo=True))
-        self.desplegable_mensajes.agregar_fila(Fila("", alto=38, detalle=t(
-            "Podés usar {mensaje} (el texto original del aviso, por ejemplo «Necesito permiso para usar Bash»), "
-            "{proyecto} y {chat}.")))
-        caja.addWidget(self.desplegable_mensajes)
-
-        caja.addSpacing(10)
-        self.desplegable_silencio = Desplegable("Silencio automático")
         self.no_molestar = Interruptor()
         self.no_molestar.toggled.connect(lambda v: self.cambiar_grupo("no_molestar", "activo", v))
         self.desde, self.hasta = QTimeEdit(displayFormat="HH:mm"), QTimeEdit(displayFormat="HH:mm")
@@ -2602,21 +2705,112 @@ class Ajustes(QWidget):
             hora.setToolTip(t("Escribí la hora o cambiala con la ruedita del mouse o las flechas"))
         self.desde.timeChanged.connect(lambda h: self.cambiar_grupo("no_molestar", "desde", h.toString("HH:mm")))
         self.hasta.timeChanged.connect(lambda h: self.cambiar_grupo("no_molestar", "hasta", h.toString("HH:mm")))
-        self.desplegable_silencio.agregar_fila(Fila("Silenciar entre", self.desde, QLabel(t("y")), self.hasta,
-                                                    self.no_molestar))
-        self.pantalla_completa, fila_pc = opcion(
-            "Silenciar si hay algo en pantalla completa (juegos, videos, presentaciones)",
-            lambda v: self.cambiar_grupo("no_molestar", "pantalla_completa", v))
-        self.desplegable_silencio.agregar_fila(fila_pc)
+        grupo.agregar(Fila("Silenciar entre", self.desde, QLabel(t("y")), self.hasta, self.no_molestar))
+
+        caja.addSpacing(16)
+        avanzado = Desplegable("Avanzado")
         self.enfocada, fila_foco = opcion("No avisar si la terminal o el editor de Claude ya tiene el foco",
                                           lambda v: self.cambiar("omitir_si_enfocada", v))
-        self.desplegable_silencio.agregar_fila(fila_foco)
+        avanzado.agregar_fila(fila_foco)
         self.umbral = QSlider(Qt.Orientation.Horizontal, minimum=0, maximum=300, singleStep=5, pageStep=30)
         self.valor_umbral = valor()
         self.umbral.valueChanged.connect(lambda v: self.cambiar("umbral_segundos", v))
-        self.desplegable_silencio.agregar_fila(Fila("Avisar «terminó» solo si la tarea duró más de", self.umbral,
-                                                    self.valor_umbral, debajo=True))
-        caja.addWidget(self.desplegable_silencio)
+        avanzado.agregar_fila(Fila("Avisar «terminó» solo si la tarea duró más de", self.umbral,
+                                   self.valor_umbral, debajo=True))
+        self.textos = {}
+        for evento, titulo in (("Stop", "Cuando termina (Stop)"), ("Notification", "Cuando necesita algo (Notification)")):
+            campo = QLineEdit(placeholderText=t("Vacío = texto automático"), clearButtonEnabled=True)
+            campo.textChanged.connect(lambda texto, ev=evento: self.cambiar_mensaje(ev, texto))
+            self.textos[evento] = campo
+            avanzado.agregar_fila(Fila(titulo, campo, debajo=True))
+        ayuda_mensajes = avanzado.agregar_fila(Fila("", alto=38, detalle=t(
+            "Podés usar {mensaje} (el texto original del aviso, por ejemplo «Necesito permiso para usar Bash»), "
+            "{proyecto} y {chat}.")))
+        ayuda_mensajes.detalle.show()  # (sin título, el texto va en su lugar y arranca oculto)
+        caja.addWidget(avanzado)
+        caja.addStretch(1)
+        return pagina
+
+    def pagina_permisos(self) -> QWidget:
+        """Aprobar o denegar sin ir a la terminal: los tres lugares juntos (antes, uno en cada sección)."""
+        pagina, caja = self.hoja()
+        caja.addWidget(ayuda("Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la "
+                             "terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se "
+                             "contestan en la terminal."))
+        caja.addSpacing(6)
+        caja.addWidget(seccion("Aprobar desde"))
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        self.isla["permisos"], fila_isla = opcion(
+            "La Dynamic Island", lambda v: self.cambiar_isla("permisos", v),
+            info=t("La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota."))
+        grupo.agregar(fila_isla)
+        self.permisos, fila_permisos = opcion(
+            "El cartel de la mascota", lambda v: self.cambiar("permisos_desde_mascota", v),
+            info=t("Si la isla también aprueba permisos y está a la vista, el pedido va a la isla."))
+        grupo.agregar(fila_permisos)
+        self.cel_permisos, fila_cel = opcion(
+            "Telegram", lambda v: self.cambiar_grupo("celular", "permisos", v),
+            info=t("Te llega el comando completo con los botones Permitir y Denegar. Hace falta conectar Telegram "
+                   "en la sección Celular."))
+        grupo.agregar(fila_cel)
+        caja.addWidget(ayuda("Podés prender más de uno: vale la primera respuesta."))
+
+        caja.addSpacing(16)
+        avanzado = Desplegable("Avanzado")
+        self.espera = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=120, singleStep=5, pageStep=15)
+        self.valor_espera = valor()
+        self.espera.valueChanged.connect(lambda v: self.cambiar("espera_permiso", v))
+        self.fila_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta en la compu", self.espera,
+                                                      self.valor_espera))
+        self.cel_espera = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=m.ESPERA_TELEGRAM_MAX // 60, pageStep=1)
+        self.cel_valor_espera = valor()
+        self.cel_espera.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "espera_permisos", v * 60))
+        self.fila_cel_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta en Telegram", self.cel_espera,
+                                                          self.cel_valor_espera))
+        caja.addWidget(avanzado)
+        caja.addStretch(1)
+        return pagina
+
+    def pagina_cartel(self) -> QWidget:
+        """Cómo aparece la mascota al avisar: el modo, dónde, cuánto tiempo y qué dice el cartel."""
+        pagina, caja = self.hoja()
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        self.seg_modo = segmentado({"aviso": "Aviso", "compania": "Compañera"}, self.cambiar_modo)
+        grupo.agregar(Fila("Modo", self.seg_modo, info=t(
+            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre el Dock (arrastrala a donde "
+            "quieras), crece para avisarte y se duerme si se termina el límite de uso." if m.MAC else
+            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a "
+            "donde quieras), crece para avisarte y se duerme si se termina el límite de uso.")))
+        self.plegable_vida = Plegable(False)  # lo de la compañera: solo se ve en ese modo
+        self.vida_propia, fila_vida = opcion("Vida propia", self.cambiar_vida, info=t(
+            "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock."
+            if m.MAC else "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada "
+            "sobre la barra de tareas."))
+        self.plegable_vida.agregar(fila_vida)
+        grupo.agregar(self.plegable_vida)
+        self.selector = SelectorEsquina()
+        self.selector.cambio.connect(lambda e: self.cambiar("esquina", e))
+        fila_esquina = grupo.agregar(Fila("Esquina de la pantalla", self.selector, alto=146))
+        self.nombre_esquina = fila_esquina.detalle
+        self.nombre_esquina.show()
+        self.duracion = QSlider(Qt.Orientation.Horizontal, minimum=2, maximum=30)
+        self.valor_duracion = valor()
+        self.duracion.valueChanged.connect(lambda v: self.cambiar("duracion", v))
+        grupo.agregar(Fila("Duración en pantalla", self.duracion, self.valor_duracion))
+
+        caja.addSpacing(16)
+        avanzado = Desplegable("Qué muestra el cartel")
+        self.contenido = {}
+        for clave, texto in NOMBRES_CONTENIDO.items():
+            interruptor, fila_contenido = opcion(texto, lambda v, c=clave: self.cambiar_grupo("contenido", c, v))
+            self.contenido[clave] = interruptor
+            avanzado.agregar_fila(fila_contenido)
+        self.enfocar, fila_enfocar = opcion("Botón «Ir a la terminal» en el cartel",
+                                            lambda v: self.cambiar("boton_enfocar", v))
+        avanzado.agregar_fila(fila_enfocar)
+        caja.addWidget(avanzado)
         caja.addStretch(1)
         return pagina
 
@@ -2812,7 +3006,7 @@ class Ajustes(QWidget):
         grupo.agregar(conexion)
 
         caja.addSpacing(16)
-        caja.addWidget(seccion("Cuándo"))
+        caja.addWidget(seccion("Avisos"))
         grupo = Grupo()
         caja.addWidget(grupo)
         self.cel_ausente, fila_ausente = opcion(
@@ -2820,35 +3014,23 @@ class Ajustes(QWidget):
             info=t("Si estás en la compu te avisa solo la mascota, así no te llega todo dos veces. El silencio y el "
                    "«no molestar» también valen para Telegram."))
         grupo.agregar(fila_ausente)
-        self.cel_minutos = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=30, pageStep=5)
-        self.cel_valor_minutos = valor()
-        self.cel_minutos.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "minutos", v))
-        self.fila_minutos = grupo.agregar(Fila("Sin tocar el mouse ni el teclado por", self.cel_minutos,
-                                               self.cel_valor_minutos))
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Avisos"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
         self.cel_gif, fila_gif = opcion("Con Wave animada (GIF)", lambda v: self.cambiar_grupo("celular", "gif", v))
         grupo.agregar(fila_gif)
         grupo.agregar(Fila("Qué avisos te llegan", QPushButton(
             t("Elegir en Avisos"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
             clicked=lambda: self.ir_a(list(PAGINAS).index("avisos")))))
+        grupo.agregar(Fila("Aprobar permisos desde Telegram", QPushButton(
+            t("Elegir en Permisos"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
+            clicked=lambda: self.ir_a(list(PAGINAS).index("permisos")))))
 
         caja.addSpacing(16)
-        caja.addWidget(seccion("Permisos"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        self.cel_permisos, fila_permisos = opcion(
-            "Aprobar o denegar permisos desde Telegram", lambda v: self.cambiar_grupo("celular", "permisos", v),
-            info=t("Te llega el comando completo con los botones Permitir y Denegar. Si no contestás a tiempo, queda "
-                   "el diálogo de siempre en la terminal. Las preguntas de Claude se contestan en la terminal."))
-        grupo.agregar(fila_permisos)
-        self.cel_espera = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=m.ESPERA_TELEGRAM_MAX // 60, pageStep=1)
-        self.cel_valor_espera = valor()
-        self.cel_espera.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "espera_permisos", v * 60))
-        self.fila_cel_espera = grupo.agregar(Fila("Esperar mi respuesta", self.cel_espera, self.cel_valor_espera))
+        avanzado = Desplegable("Avanzado")
+        self.cel_minutos = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=30, pageStep=5)
+        self.cel_valor_minutos = valor()
+        self.cel_minutos.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "minutos", v))
+        self.fila_minutos = avanzado.agregar_fila(Fila("Sin tocar el mouse ni el teclado por",
+                                                       self.cel_minutos, self.cel_valor_minutos, debajo=True))
+        caja.addWidget(avanzado)
         caja.addSpacing(8)
         caja.addWidget(ayuda("Los avisos pasan por el servidor de WaveMascot para llegar a Telegram; no se guardan. "
                              "Para dejar de recibirlos: Desconectar, o mandale /stop al bot."))
@@ -2873,6 +3055,20 @@ class Ajustes(QWidget):
         self.seg_tema = segmentado({"oscuro": "Oscuro", "claro": "Claro", "acento": "Acento"}, self.cambiar_tema)
         grupo.agregar(Fila("Tema", self.seg_tema, info=t(
             "El cartel del aviso y esta ventana. Acento pinta el cartel con el color de cada estado.")))
+
+        caja.addSpacing(16)
+        caja.addWidget(seccion("En toda la app"))
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        # Cada uno junta dos opciones que antes estaban por separado (la de la isla y la de la mascota).
+        self.pantalla_completa, fila_pc = opcion(
+            "Silencio en pantalla completa", self.cambiar_pantalla_completa,
+            info=t("Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana "
+                   "maximizada no cuenta."))
+        grupo.agregar(fila_pc)
+        self.seguir_mouse, fila_mouse = opcion("Los ojos siguen al mouse", self.cambiar_seguir_mouse,
+                                               info=t("Los de la mascota y los de la Dynamic Island."))
+        grupo.agregar(fila_mouse)
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Ícono en la barra de menús" if m.MAC else "Ícono junto al reloj"))
@@ -2936,8 +3132,9 @@ class Ajustes(QWidget):
     def cargar_en_controles(self) -> None:
         c = self.config
         self.cargar_isla()
-        grupos = {"contenido": self.contenido, "vida": self.vida}
-        controles = [self.duracion, self.sonido, self.volumen, self.tamano, self.inicio, self.no_molestar,
+        grupos = {"contenido": self.contenido}
+        controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.seguir_mouse,
+                     self.vida_propia,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
                      self.espera, self.enfocar, *self.textos.values(), *self.sonidos_evento.values(),
                      self.cel_activo, self.cel_ausente, self.cel_minutos, self.cel_gif, self.buscar_versiones,
@@ -2949,8 +3146,7 @@ class Ajustes(QWidget):
         self.selector.esquina = c["esquina"]
         self.selector.update()
         self.duracion.setValue(round(c["duracion"]))
-        self.sonido.setChecked(c["sonido"])
-        self.volumen.setValue(c["volumen"])
+        self.volumen.setValue(c["volumen"] if c["sonido"] else 0)  # en 0: sin sonido
         self.tamano.setValue(c["tamano"])
         self.inicio.setChecked(bandeja.inicio_automatico())
         for evento, campo in self.textos.items():
@@ -2962,7 +3158,10 @@ class Ajustes(QWidget):
         self.no_molestar.setChecked(nm["activo"])
         self.desde.setTime(QTime.fromString(nm["desde"], "HH:mm"))
         self.hasta.setTime(QTime.fromString(nm["hasta"], "HH:mm"))
-        self.pantalla_completa.setChecked(nm["pantalla_completa"])
+        # Las opciones que juntan dos: prendidas solo si las dos lo están (al tocarlas se igualan).
+        self.pantalla_completa.setChecked(nm["pantalla_completa"] and c["barra"]["pantalla_completa"])
+        self.seguir_mouse.setChecked(c["vida"]["mirada"] and c["barra"]["seguir_mouse"])
+        self.vida_propia.setChecked(all(c["vida"][clave] for clave in VIDA_PROPIA))
         self.enfocada.setChecked(c["omitir_si_enfocada"])
         self.umbral.setValue(c["umbral_segundos"])
         self.permisos.setChecked(c["permisos_desde_mascota"])
@@ -2973,11 +3172,7 @@ class Ajustes(QWidget):
         for estado, interruptor in self.pantalla_estado.items():
             interruptor.setChecked(c["eventos"][m.EVENTO_POR_ESTADO[estado]])
         self.seg_modo.elegir(c["modo"], animar=False)
-        self.seg_avisos_en.elegir("ambas" if c["avisos_en"] == "ambas" else "isla", animar=False)
-        self.avisos_isla.blockSignals(True)
-        self.avisos_isla.setChecked(c["avisos_en"] != "mascota")
-        self.avisos_isla.blockSignals(False)
-        self.plegable_isla.abrir(c["avisos_en"] != "mascota", animar=False)
+        self.seg_avisos_en.elegir(c["avisos_en"], animar=False)
         self.seg_tema.elegir(c["tema"], animar=False)
         self.plegable_vida.abrir(c["modo"] == "compania", animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
@@ -3032,8 +3227,7 @@ class Ajustes(QWidget):
         c = self.config
         self.nombre_esquina.setText(t(NOMBRES_ESQUINA[c["esquina"]]))
         self.valor_duracion.setText(f"{round(c['duracion'])} s")
-        self.valor_volumen.setText(f"{c['volumen']} %")
-        self.fila_volumen.setEnabled(c["sonido"])
+        self.valor_volumen.setText(f"{c['volumen']} %" if c["sonido"] else t("Sin sonido"))
         self.valor_tamano.setText(f"{t(NOMBRES_TAMANO.get(c['tamano'], ''))} · {m.LADO_ARTE * c['tamano']} px")
         self.nombre_color.setText("" if c["imagen"] else t(sprites.COLORES[c["aspecto"]["color"]][0]))
         self.color_de.setText("· " + t("de {estilo}", estilo=t(sprites.ESTILOS[c["aspecto"]["estilo"]])))
@@ -3041,7 +3235,7 @@ class Ajustes(QWidget):
         self.probar.setText(t("Probar aviso «{estado}»", estado=t(NOMBRES_ESTADO[self.estado_vista])))
         self.valor_umbral.setText(t("Siempre") if not c["umbral_segundos"] else m.formato_duracion(c["umbral_segundos"]))
         self.valor_espera.setText(f"{c['espera_permiso']} s")
-        self.fila_espera.setEnabled(c["permisos_desde_mascota"])
+        self.fila_espera.setEnabled(c["permisos_desde_mascota"] or c["barra"]["permisos"])  # el cartel o la isla
         for control in (self.desde, self.hasta):
             control.setEnabled(c["no_molestar"]["activo"])
         self.plegable_vida.abrir(c["modo"] == "compania", animar=self.isVisible())
@@ -3053,8 +3247,6 @@ class Ajustes(QWidget):
             self.sonidos_evento[estado].setEnabled(c["sonido"])
             self.tabla.escuchar[estado].setEnabled(c["sonido"])
         self.tabla.cabeceras["sonido"].setEnabled(c["sonido"])
-        nm = c["no_molestar"]
-        self.desplegable_silencio.cabecera.poner_resumen(f"{nm['desde']} – {nm['hasta']}" if nm["activo"] else "")
         self.actualizar_celular()
 
     def actualizar_celular(self) -> None:
@@ -3064,6 +3256,7 @@ class Ajustes(QWidget):
         self.cel_esperando.setVisible(not conectado and bool(self.codigo))
         self.cel_conectado.setVisible(conectado)
         self.cel_activo.setEnabled(conectado)
+        self.cel_permisos.setEnabled(conectado)
         self.fila_sin_celular.setVisible(not conectado)
         self.tabla.cabeceras["celular"].setEnabled(conectado)
         for interruptor in self.cel_estados.values():
@@ -3076,7 +3269,7 @@ class Ajustes(QWidget):
             self.cel_estado.setText(t("Sin conectar: tocá el botón, se abre Telegram y tocás «Iniciar»."))
         self.cel_valor_minutos.setText(f"{cel['minutos']} min")
         self.cel_valor_espera.setText(f"{round(cel['espera_permisos'] / 60)} min")
-        self.fila_cel_espera.setEnabled(cel["permisos"])
+        self.fila_cel_espera.setEnabled(cel["permisos"] and conectado)
         self.fila_minutos.setEnabled(cel["solo_ausente"])
 
     def mensaje_de_ejemplo(self) -> str:
@@ -3133,11 +3326,30 @@ class Ajustes(QWidget):
         aplicar_tema(tema, self.config["aspecto"]["estilo"])
         self.cambiar("tema", tema)
 
-    def al_cambiar_avisos_isla(self, activo: bool) -> None:
-        """Prendido: lo que diga "Quién avisa" (mientras la ventana está abierta se acuerda de lo último elegido;
-        al volver a abrirla arranca en "Solo la isla"); apagado, la mascota."""
-        self.cambiar("avisos_en", self.seg_avisos_en.actual if activo else "mascota")
-        self.plegable_isla.abrir(activo, animar=self.isVisible())
+    def cambiar_pantalla_completa(self, activo: bool) -> None:
+        """Una sola opción para las dos de antes: el silencio de los avisos y esconder la isla."""
+        self.config["no_molestar"]["pantalla_completa"] = activo
+        self.config["barra"]["pantalla_completa"] = activo
+        self.cambio()
+
+    def cambiar_seguir_mouse(self, activo: bool) -> None:
+        """Los ojos de la compañera y los de la isla, juntos."""
+        self.config["vida"]["mirada"] = activo
+        self.config["barra"]["seguir_mouse"] = activo
+        self.cambio()
+
+    def cambiar_vida(self, activo: bool) -> None:
+        """Vida propia de la compañera: reposo, caminatitas y esperar chiquita, todo junto."""
+        for clave in VIDA_PROPIA:
+            self.config["vida"][clave] = activo
+        self.cambio()
+
+    def cambiar_volumen(self, volumen: int) -> None:
+        """El volumen hace también de interruptor: en 0 no suena nada (y se recuerda el volumen de antes)."""
+        self.config["sonido"] = volumen > 0
+        if volumen > 0:
+            self.config["volumen"] = volumen
+        self.cambio()
 
     def cambiar_modo(self, modo: str) -> None:
         self.cambiar("modo", modo)
@@ -3175,11 +3387,6 @@ class Ajustes(QWidget):
         self.refrescar_vista()
         self.estado_guardado.setText(t("Guardando…"))
         self.timer_guardar.start()
-
-    def al_cambiar_sonido(self, activo: bool) -> None:
-        self.cambiar("sonido", activo)
-        if activo:
-            self.escuchar()
 
     def escuchar(self, estado: str | None = None) -> None:
         if self.config["sonido"]:
@@ -3572,6 +3779,9 @@ def identidad_en_barra() -> None:
             pass
 
 
+ANCHO_MINIMO = 800  # sin la vista previa (se pliega por debajo de ANCHO_CON_VISTA), todas las páginas entran
+
+
 def ejecutar_ventana() -> int:
     # Un error se registra en el log; no cierra la ventana (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[ajustes] error:\n" + "".join(
@@ -3607,6 +3817,11 @@ def ejecutar_ventana() -> int:
         ventana = Ajustes()
         ventana.aparecio = anterior is not None  # rearmada: aparece de una, en el lugar de la anterior
         ventana.idioma_cambiado.connect(lambda idioma: (traducir_qt(app, idioma), abrir(ventana)))
+        # Más angosta, ni sin la vista previa entran las opciones de todas las páginas.
+        # (En una pantalla más chica que eso, no más ancha que la pantalla.)
+        pantalla = app.primaryScreen()
+        disponible = pantalla.availableGeometry().width() if pantalla else ANCHO_MINIMO
+        ventana.setMinimumWidth(min(ANCHO_MINIMO, disponible))
         if anterior is None:
             ventana.resize(1080, 760)
         else:
