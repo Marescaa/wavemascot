@@ -39,6 +39,18 @@ The glass pill at the top of the screen. Hover it and it stretches open with eve
 |:---:|:---:|
 | <img src="capturas/en/isla-chica.png" width="380" alt="The Dynamic Island closed"><br>**Closed**: eyes, time left, sessions and agents | <img src="capturas/en/isla-abierta.png" width="380" alt="The Dynamic Island open"><br>**Open**: each session, its progress and your usage |
 
+**Allow or deny**
+
+<img src="capturas/en/isla-permiso.png" width="640" alt="The island asking for permission for npm install, with Deny and Allow buttons">
+
+<img src="capturas/en/isla-comando.png" width="640" alt="The request unfolded: the tool, project, chat and the full command">
+
+**Alerts and thin line**
+
+<img src="capturas/en/isla-aviso.png" width="640" alt="The island saying a chat is done, with its duration and project">
+
+<img src="capturas/en/isla-raya.png" width="640" alt="The island shrunk to a thin line at the top of the screen">
+
 <sub>The desktop behind, the blur and the sessions are made up for the picture; the island is the real one, drawn by the app. On Windows the blur is real; on Mac the glass is tinted.</sub>
 
 ## Styles

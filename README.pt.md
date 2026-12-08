@@ -4,9 +4,9 @@
 
 # WaveMascot
 
-**Um mascote em pixel art para o Claude Code.**<br>
-Avisa quando o Claude termina ou precisa de você, mostra cada sessão numa Dynamic Island no topo da tela
-e manda mensagem no seu celular quando você não está.
+**A Dynamic Island para o Claude Code.**<br>
+Todas as suas sessões numa pílula de vidro no topo da tela: quanto falta, Permitir ou Negar, e o aviso de que
+terminou. Com um mascote em pixel art que vai atrás de você.
 
 [![Latest release](https://img.shields.io/github/v/release/Marescaa/wavemascot?style=flat-square&label=release&color=d97757)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Marescaa/wavemascot/total?style=flat-square&color=4c8bf5)](../../releases)
@@ -21,99 +21,107 @@ e manda mensagem no seu celular quando você não está.
 
 <br><br>
 
-<img src="docs/capturas/pt/isla.gif" alt="A Dynamic Island: uma pílula de vidro com os olhos do mascote e o tempo que falta, que se estica ao passar o mouse e mostra três sessões do Claude Code" width="760">
+<img src="docs/capturas/pt/isla.gif" alt="A Dynamic Island: ela se estica com três sessões do Claude Code, pede permissão, recebe o clique em Permitir e avisa que terminou" width="800">
 
 <br>
 
-[Avisos](#avisos) · [Dynamic Island](#dynamic-island) · [Recursos](#recursos) · [Instalação](#instalação) ·
-[Configurações](#configurações) · [Celular](#no-seu-celular) · [Galeria](docs/README.pt.md) ·
-[Perguntas](#perguntas-frequentes) · [Mudanças](CHANGELOG.md)
+[Dynamic Island](#dynamic-island) · [Permissões](#permitir-ou-negar-pela-ilha) · [Avisos](#ela-avisa-quando-termina) ·
+[O mascote](#o-mascote) · [Instalação](#instalação) · [Configurações](#configurações) · [Celular](#no-seu-celular) ·
+[Galeria](docs/README.pt.md) · [Perguntas](#perguntas-frequentes) · [Mudanças](CHANGELOG.md)
 
 </div>
 
 > [!NOTE]
-> **Novo na 1.4.0:** a Dynamic Island, as seções Dashboard e Uso, as configurações de vidro (o desfoque real é no
-> Windows) e o estilo Hambúrguer. [Ver todas as mudanças →](CHANGELOG.md#140---2026-11-17)
-
-## Avisos
-
-Você pede algo ao Claude Code e vai para outra janela. Quando ele termina, pede permissão ou fica sem uso, **o Wave
-aparece pela borda da tela**, diz de qual chat e projeto se trata e vai embora sozinho. Se você não estiver no
-computador, ele manda mensagem no seu celular.
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/capturas/pt/aviso-listo.gif" alt="Aviso de pronto com um resumo de uma linha" height="200"><br>
-      <b>Sabe quando terminou</b><br>
-      <sub>Chat, projeto, quanto demorou e um resumo de uma linha do que ele fez.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/pt/aviso-permiso.gif" alt="Aviso de permissão com os botões Permitir e Negar" height="200"><br>
-      <b>Pergunta antes de agir</b><br>
-      <sub>Permitir ou Negar no próprio aviso, sem voltar ao terminal.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/pt/aviso-limite.gif" alt="Aviso de limite de uso" height="200"><br>
-      <b>Avisa quando parar</b><br>
-      <sub>O limite de uso e os erros da API têm seu próprio aviso, animação e som.</sub>
-    </td>
-  </tr>
-</table>
+> **Novo:** responda permissões pela ilha, receba os avisos ali e arraste-a para qualquer borda de qualquer monitor.
+> [Ver todas as mudanças →](CHANGELOG.md)
 
 ## Dynamic Island
 
-No topo da tela, no centro, fica uma pequena pílula de vidro com **os olhos do seu mascote**: acordados enquanto o
-Claude trabalha, tranquilos enquanto ele espera e dormindo quando não há nada rodando. Ao lado, quanto falta e
-quantas sessões estão abertas. Passe o mouse e ela se estica, como um líquido, para mostrar cada sessão. Dá para
-arrastá-la para qualquer borda de qualquer monitor (ela gruda nos cantos e no meio) e, se quiser, deixar que vire um
-risquinho quando não há nada para ver.
+Uma pequena pílula de vidro com **os olhos do seu mascote**: acordados enquanto o Claude trabalha, tranquilos
+enquanto ele espera. Ao lado, quanto falta e quantas sessões estão abertas. Passe o mouse e ela se estica, como um
+líquido.
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-chica.png" alt="A ilha fechada: os olhos, o tempo que falta, as sessões e os agentes" width="760"><br>
+  <b>Num relance</b><br>
+  <sub>Quanto falta para a próxima sessão terminar, quantas sessões e subagentes estão rodando.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-abierta.png" alt="A ilha aberta: três sessões com barras de progresso e o uso" width="760"><br>
+  <b>Cada sessão</b><br>
+  <sub>Título, projeto, tokens, andamento da lista de tarefas, a ferramenta em uso e uma barra de progresso. Com um clique você vai para a janela dela.</sub>
+</p>
+
+Embaixo, seus tokens das últimas 5 horas e 7 dias. A engrenagem abre as configurações. No Windows o vidro desfoca de
+verdade o que está atrás.
+
+## Permitir ou negar pela ilha
+
+Quando o Claude Code pede permissão, a pílula se estica em **Permitir** e **Negar**. Sem procurar o terminal.
+A setinha mostra antes o comando inteiro, um passo por linha, para você ler o que está aprovando.
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-permiso.png" alt="A ilha pedindo permissão para npm install, com os botões Negar e Permitir" width="760">
+</p>
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-comando.png" alt="O pedido aberto: a ferramenta, o projeto, o chat e o comando completo" width="760">
+</p>
+
+Você também pode responder pelo cartão do mascote ou [pelo celular](#no-seu-celular). Se a ilha não estiver na tela, o pedido vai para o mascote.
+
+## Ela avisa quando termina
+
+Terminou, precisa de você, erro ou limite de uso: a ilha cresce para duas linhas com o nome do chat, e um clique leva
+ao terminal dele. Vem desligado: escolha **Dynamic Island** ou **Os dois** em **Configurações → Avisos**.
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-aviso.png" alt="A ilha avisando que um chat terminou, com quanto demorou e o projeto" width="760">
+</p>
+
+## Está lá quando você precisa
+
+- **Arraste para onde quiser**: qualquer borda de qualquer monitor. Ela gruda nos cantos e no meio, e lembra o lugar.
+- **Risquinho**: se quiser, ela vira uma linha fina quando não há nada para ver (abaixo).
+- **Se esconde sozinha** quando há algo em tela cheia, ou quando faz tempo que nenhum chat se mexe.
+- **Lista limpa**: tire com o × as sessões em espera.
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-raya.png" alt="A ilha reduzida a um risquinho no topo da tela" width="760">
+</p>
+
+## O mascote
+
+Este é o **Wave**. Quando o Claude termina, pede permissão ou fica sem uso, ele aparece pela borda da tela, diz de
+qual chat e projeto se trata e vai embora sozinho. Divide o trabalho com a ilha ou faz sozinho: você escolhe.
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <img src="docs/capturas/pt/isla-chica.png" alt="A Dynamic Island fechada: os olhos, o tempo que falta, as sessões e os agentes"><br>
-      <b>Num relance</b><br>
-      <sub>Quanto falta para a próxima sessão terminar, quantas sessões e subagentes estão rodando.</sub>
+    <td align="center" width="33%">
+      <img src="docs/capturas/pt/aviso-listo.gif" alt="Aviso de pronto" height="200"><br>
+      <sub>Pronto, com um resumo de uma linha</sub>
     </td>
-    <td width="50%" valign="top">
-      <img src="docs/capturas/pt/isla-abierta.png" alt="A Dynamic Island aberta: três sessões com barras de progresso e o uso das últimas 5 horas e 7 dias"><br>
-      <b>Cada sessão</b><br>
-      <sub>Título, projeto, tokens, o andamento da lista de tarefas, a ferramenta em uso e uma barra de progresso.
-      Com um clique você vai para a janela dela.</sub>
+    <td align="center" width="33%">
+      <img src="docs/capturas/pt/aviso-permiso.gif" alt="Aviso de permissão" height="200"><br>
+      <sub>Permitir ou Negar no cartão</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/capturas/pt/aviso-limite.gif" alt="Aviso de limite de uso" height="200"><br>
+      <sub>Limite de uso e erros da API</sub>
     </td>
   </tr>
 </table>
 
-Embaixo: seus tokens das últimas 5 horas e 7 dias. A engrenagem abre as configurações. Ela se esconde sozinha quando
-há algo em tela cheia, e em **Configurações → Dynamic Island** há 12 opções para escolher onde fica, o que mostra e
-como se mexe. No Windows o vidro desfoca de verdade o que está atrás.
-
-## Recursos
-
-- **Um aviso para cada momento**: terminou, precisa de permissão, está pensando, um subagente terminou, limite de uso
-  e erro da API.
-- **Permitir ou negar sem ir ao terminal**, pelos botões do Wave ou pelo celular. Vale a primeira resposta.
-- **Dynamic Island**: todas as suas sessões do Claude Code numa pílula de vidro, com quanto falta para cada uma.
-- **Uso**: seus tokens numa curva, das últimas 5 horas até 6 meses, com quanto o Claude trabalhou, modelos, projetos
-  e acertos de cache. Ao vivo, e lido só do seu computador.
-- **O contexto certo**: chat, projeto, quanto demorou e um resumo lido no seu computador. Avisos de várias sessões
-  entram na fila.
-- **Não atrapalha**: **Não perturbe** com um clique, silêncio automático por horário, e nada sobre apps em tela cheia
-  nem se você já está olhando o terminal.
-- **Do seu jeito**: cinco estilos (Clássico, Sakura, Ninja, Robô e Hambúrguer), cores, roupas, tema claro ou escuro,
-  sua própria imagem e sons.
-- **Modo companheira**: o Wave fica pequeno na barra de tarefas ou no Dock, passeia e dorme quando o uso acaba.
-- **No seu celular**: [avisos pelo Telegram](#no-seu-celular) com o Wave animado, e Permitir/Negar de onde você
-  estiver. Grátis.
-- **Sempre atualizado**: o Wave avisa quando há uma versão nova; no Windows ela é instalada com um clique.
-- **Inglês, espanhol e português**, vários monitores, Windows e macOS (chip Apple e Intel).
-
 <p align="center">
-  <img src="docs/estilos.gif" alt="Os cinco estilos comemorando: Clássico, Sakura, Ninja, Robô e Hambúrguer" width="720">
+  <img src="docs/estilos.gif" alt="Cinco estilos (Clássico, Sakura, Ninja, Robô e Hambúrguer), cores, roupas ou sua própria imagem, e um modo companheira que mora na barra de tarefas ou no Dock." width="720">
   <br>
-  <sub>Os cinco estilos. Cada um aparece, comemora e vai embora do seu jeito: <a href="docs/README.pt.md#estilos">veja eles em movimento →</a></sub>
+  <sub>Cinco estilos (Clássico, Sakura, Ninja, Robô e Hambúrguer), cores, roupas ou sua própria imagem, e um modo companheira que mora na barra de tarefas ou no Dock. <a href="docs/README.pt.md#estilos">Veja em movimento →</a></sub>
 </p>
+
+Além disso: avisos de várias sessões entram na fila, nada aparece sobre tela cheia nem se você está olhando o terminal,
+o **Não perturbe** pode ter horário, há tema claro e escuro e sons próprios, e no Windows a atualização é com um clique.
+Vale a primeira resposta (ilha, cartão ou celular).
 
 ## Instalação
 
@@ -141,30 +149,23 @@ desinstalar e os problemas frequentes.
 
 ## Configurações
 
-Clique no **ícone do Wave** (ao lado do relógio no Windows, na barra de menus no Mac), na engrenagem da Dynamic Island,
-ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho, e a pré-visualização mostra cada aviso exatamente
-como vai aparecer.
+Clique no **ícone do Wave** (ao lado do relógio no Windows, na barra de menus no Mac), na engrenagem da ilha, ou
+digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 
 <p align="center">
-  <img src="docs/capturas/pt/ajustes-1-avisos.png" alt="Janela de configurações, seção Avisos: quem avisa, volume e a tabela de eventos com som e celular por evento, ao lado da pré-visualização" width="820">
+  <img src="docs/capturas/pt/ajustes-4-isla.png" alt="Configurações da Dynamic Island com suas opções" width="820"><br>
+  <b>Dynamic Island</b>
+</p>
+
+<p align="center">
+  <img src="docs/capturas/pt/ajustes-5-uso.png" alt="Seção Uso: curva de tokens, modelos, sessões, tempo trabalhado, cache e projetos" width="820"><br>
+  <b>Uso</b>
 </p>
 
 <table>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/capturas/pt/ajustes-5-uso.png" alt="Seção Uso: curva de tokens, rosca de modelos, sessões, tempo trabalhado, cache e projetos"><br>
-      <b>Uso</b><br><sub>5 horas, hoje, uma semana, um mês ou seis meses, ao vivo.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/capturas/pt/ajustes-4-isla.png" alt="Seção Dynamic Island com as suas opções"><br>
-      <b>Dynamic Island</b><br><sub>O risquinho, os olhos, o que a pílula mostra, desfoque.</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/capturas/pt/ajustes-7-mascota.png" alt="Seção Aparência com os cinco estilos"><br>
-      <b>Aparência</b><br><sub>Estilo, cor, roupas, tamanho ou sua própria imagem.</sub>
-    </td>
+    <td width="50%" align="center"><img src="docs/capturas/pt/ajustes-1-avisos.png" alt="Seção Avisos: a tabela de eventos com som e celular por evento"><br><b>Avisos</b></td>
+    <td width="50%" align="center"><img src="docs/capturas/pt/ajustes-7-mascota.png" alt="Seção Aparência com os cinco estilos"><br><b>Aparência</b></td>
   </tr>
 </table>
 
@@ -175,15 +176,17 @@ como vai aparecer.
 
 | Seção | O que você muda |
 |---|---|
-| **Não perturbe** | O interruptor no topo: silencia todos os avisos até você desligar |
-| Avisos | Modo aviso ou companheira, canto, tempo na tela, silêncio automático, e para cada evento: se aparece, o som e se vai para o celular |
-| Mascote | Estilo, cor, cabeça, roupa, acessório, tamanho e sua própria imagem |
-| Celular | Conectar o Telegram, quando mandar (só se você não estiver), Wave animado, Permitir/Negar pelo celular |
-| Dynamic Island | Mostrar, onde fica, abrir ao passar o mouse ou ao clicar, olhos, tempo que falta, sessões à vista, uso de 5 h e 7 dias, desfoque, opacidade, rebote, pulsação |
-| Uso | Tokens de 5 horas, hoje, 7 dias, 1 mês ou 6 meses: curva, entrada, saída, sessões, quanto o Claude trabalhou, acertos de cache, modelos e projetos |
-| Geral | Idioma, tema (escuro, claro ou destaque), abrir ao iniciar, atualizações |
+| **Não perturbe** | Silencia todos os avisos até você desligar |
+| Avisos | Quem avisa (mascote, ilha ou os dois), volume, e por evento: tela, som e celular |
+| Permissões | Aprovar pela ilha, pelo cartão do mascote ou pelo Telegram |
+| Celular | Conectar o Telegram e quando mandar |
+| Dynamic Island | Mostrar, risquinho, abrir com o mouse ou clique, olhos, tempo, sessões, uso e o vidro |
+| Uso | Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
+| Projetos | Seus repositórios: branches, worktrees e o que falta enviar |
+| Aparência · Como aparece | Estilo, cor, roupas, tamanho, modo, canto e tempo na tela |
+| Geral | Idioma, tema, abrir ao iniciar, atualizações |
 
-Tudo fica em `~/.wavemascot/config.json`. Todas as seções estão na [galeria](docs/README.pt.md#configurações).
+Tudo fica em `~/.wavemascot/config.json`. Há mais telas na [galeria](docs/README.pt.md#configurações).
 
 </details>
 

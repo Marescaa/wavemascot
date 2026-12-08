@@ -12,6 +12,7 @@ inventadas que escribe tools/datos_ejemplo.py en la carpeta temporal.
 """
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -466,10 +467,12 @@ def guardar_gif_color(cuadros, ms, ruta: Path, ancho=None):
 
 
 def isla(app, idioma, carpeta, esperar):
-    """La Dynamic Island: la pastilla chica, abierta y un GIF que se estira al pasarle el mouse. Los cuadros
+    """La Dynamic Island: chica, abierta, pidiendo permiso, avisando, hecha rayita y un GIF con la historia. Los cuadros
     se avanzan a mano (resortes, ojos, brillo), así el GIF sale parejo aunque la compu esté ocupada."""
+    import ajustes as ajustes_isla
     import animacion
     import barra as b
+    from idiomas import t as t_isla
     from PyQt6.QtCore import QPointF, Qt
     from PyQt6.QtGui import QPainter
 
@@ -549,39 +552,102 @@ def isla(app, idioma, carpeta, esperar):
             paso(0.02)
 
     quieto(1.5)
-    guardar_png(foto(), carpeta / "isla-chica.png")
+    guardar_png(foto().crop((0, 0, ancho_escena * escala, 96 * escala)), carpeta / "isla-chica.png")
     barra.encima = True
     barra.r_brillo.ir_a(1.0)
     barra.abrir(True)
     quieto(2.0)
     guardar_png(foto(), carpeta / "isla-abierta.png")
 
-    # El GIF: chica un momento, el mouse llega, se estira, se queda abierta y vuelve. Sobre el escritorio liso.
-    fondo = escritorio(ancho_escena * escala, alto_escena * escala, editor=True, liso=True)
-    nitido, borroso = pil_a_qimagen(fondo), pil_a_qimagen(desenfocar(fondo, escala))
-    for img in (nitido, borroso):
-        img.setDevicePixelRatio(escala)
     barra.abrir(False)
     barra.encima = False
     barra.r_brillo.ir_a(0.0)
     quieto(2.0)
+
+    proyecto, chat = t_isla("mi-proyecto"), t_isla("Título del chat")
+
+    def pedir():  # un pedido de permiso inventado, como el que deja el hook
+        barra.mostrar_pedido({"clave": "demo", "pid": 1, "etiqueta": "npm install", "herramienta": "Bash",
+                              "detalle": "npm install --save-dev vitest && npm test", "proyecto": proyecto,
+                              "chat": chat, "sonido": ""})
+        barra.r_pedido.ir_a(1.0)
+
+    def contestar():  # como decidir(), sin escribirle a ningún hook
+        barra.pedido = None
+        texto = t_isla("Permitido")
+        barra.hecho_desde = time.monotonic() - 5
+        barra.hecho, barra.mostrado = (texto, time.monotonic() + 600, "allow"), ("hecho", (texto, "allow"))
+        barra.detalle_abierto = False
+
+    def soltar():
+        barra.pedido = barra.hecho = None
+        barra.r_pedido.ir_a(0.0)
+
+    def avisar():
+        barra.mostrar_aviso({"estado": "listo", "mensaje": t_isla(ajustes_isla.AUTOMATICO["listo"]),
+                             "titulo": chat, "detalle": "2 min 05 s · " + proyecto, "sesion": "demo",
+                             "sonido": "", "ventana": 1, "segundos": 600})
+        barra.aviso["_ancho"] = math.ceil(barra.ancho_aviso() / 2) * 2
+        barra.r_aviso.ir_a(1.0)
+
+    def callar():
+        barra.aviso = None
+        barra.r_aviso.ir_a(0.0)
+
+    def recorte(alto):  # solo la parte de arriba del escritorio: sin un vacío enorme abajo
+        return foto().crop((0, 0, ancho_escena * escala, int(alto * escala)))
+
+    pedir()
+    quieto(2.0)
+    guardar_png(recorte(96), carpeta / "isla-permiso.png")
+    barra.detalle_abierto = True
+    quieto(2.0)
+    guardar_png(recorte(170), carpeta / "isla-comando.png")
+    soltar()
+    quieto(2.0)
+    avisar()
+    quieto(2.0)
+    guardar_png(recorte(96), carpeta / "isla-aviso.png")
+    callar()
+    quieto(2.0)
+    barra.raya = True
+    barra.r_raya.ir_a(1.0)
+    quieto(2.0)
+    guardar_png(recorte(96), carpeta / "isla-raya.png")
+    barra.raya = False
+    barra.r_raya.ir_a(0.0)
+    quieto(2.0)
+
+    # El GIF cuenta la historia: se estira con el mouse, pide permiso, se lo aprueba y avisa que terminó.
+    fondo = escritorio(ancho_escena * escala, alto_escena * escala, editor=True, liso=True)
+    nitido, borroso = pil_a_qimagen(fondo), pil_a_qimagen(desenfocar(fondo, escala))
+    for img in (nitido, borroso):
+        img.setDevicePixelRatio(escala)
+
+    def mouse(encima):
+        barra.encima = encima
+        barra.r_brillo.ir_a(1.0 if encima else 0.0)
+
+    def puntero(cuadro):  # el mouse (dibujado) sobre el botón Permitir
+        zona = barra.zonas_pedido["allow"]
+        x, y = (zona.center().x() + dx) * escala, zona.center().y() * escala
+        forma = ((0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12))
+        ImageDraw.Draw(cuadro).polygon([(x + a * escala, y + c * escala) for a, c in forma],
+                                       fill=(255, 255, 255), outline=(0, 0, 0))
+        return cuadro
+
     cuadros, dt = [], 0.05  # 20 cuadros por segundo: alcanza para el resorte y el GIF pesa menos
-    guion = [(1.4, None), (0.11, "encima"), (2.9, "abrir"), (0.42, "salir"), (1.3, "cerrar")]
+    guion = [(1.0, None), (0.1, lambda: mouse(True)), (2.6, lambda: barra.abrir(True)),
+             (0.3, lambda: mouse(False)), (0.9, lambda: barra.abrir(False)), (1.4, pedir), (0.7, "tocar"),
+             (1.2, contestar), (0.8, soltar), (2.6, avisar), (1.2, callar)]
     for duracion, accion in guion:
-        if accion == "encima":
-            barra.encima = True
-            barra.r_brillo.ir_a(1.0)
-        elif accion == "abrir":
-            barra.abrir(True)
-        elif accion == "salir":
-            barra.encima = False
-            barra.r_brillo.ir_a(0.0)
-        elif accion == "cerrar":
-            barra.abrir(False)
+        if callable(accion):
+            accion()
         for _ in range(round(duracion / dt)):
             paso(dt)
-            cuadros.append(foto())
-    guardar_gif_color(cuadros, int(dt * 1000), carpeta / "isla.gif")
+            cuadro = foto()
+            cuadros.append(puntero(cuadro) if accion == "tocar" else cuadro)
+    guardar_gif_color(cuadros, int(dt * 1000), carpeta / "isla.gif", ancho=960)
     barra.apagar()
     b.time = time
     reloj.activos.clear()

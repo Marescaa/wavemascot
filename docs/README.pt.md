@@ -39,6 +39,18 @@ A pílula de vidro no topo da tela. Passe o mouse e ela se estica com todas as s
 |:---:|:---:|
 | <img src="capturas/pt/isla-chica.png" width="380" alt="A Dynamic Island fechada"><br>**Fechada**: os olhos, quanto falta, sessões e agentes | <img src="capturas/pt/isla-abierta.png" width="380" alt="A Dynamic Island aberta"><br>**Aberta**: cada sessão, o andamento e o seu uso |
 
+**Permitir ou negar**
+
+<img src="capturas/pt/isla-permiso.png" width="640" alt="A ilha pedindo permissão para npm install, com os botões Negar e Permitir">
+
+<img src="capturas/pt/isla-comando.png" width="640" alt="O pedido aberto: a ferramenta, o projeto, o chat e o comando completo">
+
+**Avisos e risquinho**
+
+<img src="capturas/pt/isla-aviso.png" width="640" alt="A ilha avisando que um chat terminou, com quanto demorou e o projeto">
+
+<img src="capturas/pt/isla-raya.png" width="640" alt="A ilha reduzida a um risquinho no topo da tela">
+
 <sub>A área de trabalho atrás, o desfoque e as sessões são inventados para a imagem; a ilha é a real, desenhada pelo app. No Windows o desfoque é real; no Mac o vidro é tingido.</sub>
 
 ## Estilos

@@ -3,6 +3,12 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **README rebuilt around the Dynamic Island**, with new pictures of permission requests, the alert and the thin line.
+
 ## [1.4.10] - 2026-12-08
 
 ### Changed
