@@ -7,6 +7,7 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **README rebuilt around the Dynamic Island**, with new pictures of permission requests, the alert and the thin line.
 - **Settings, reorganized and lighter**: the sidebar is grouped like the app. Alerts, Permissions and Phone sit at
   the top, then the Dynamic Island, Usage and Projects under "Tool", and Appearance and How it appears under
   "Mascot". Rarely used options moved into an "Advanced" fold at the end of each section, and with that fold closed

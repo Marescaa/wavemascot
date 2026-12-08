@@ -4,9 +4,9 @@
 
 # WaveMascot
 
-**A pixel-art mascot for Claude Code.**<br>
-It tells you when Claude is done or needs you, shows every session in a Dynamic Island at the top of your screen,
-and reaches your phone when you're away.
+**The Dynamic Island for Claude Code.**<br>
+All your sessions in a glass pill at the top of your screen: how long is left, Allow or Deny, and a heads-up when
+it's done. With a pixel-art mascot that goes looking for you.
 
 [![Latest release](https://img.shields.io/github/v/release/Marescaa/wavemascot?style=flat-square&label=release&color=d97757)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Marescaa/wavemascot/total?style=flat-square&color=4c8bf5)](../../releases)
@@ -21,95 +21,107 @@ and reaches your phone when you're away.
 
 <br><br>
 
-<img src="docs/capturas/en/isla.gif" alt="The Dynamic Island: a glass pill with the mascot's eyes and the time left, stretching open on hover to list three Claude Code sessions" width="760">
+<img src="docs/capturas/en/isla.gif" alt="The Dynamic Island: it stretches open with three Claude Code sessions, asks for permission, gets Allow clicked and says the task is done" width="800">
 
 <br>
 
-[Notices](#notices) · [Dynamic Island](#dynamic-island) · [Features](#features) · [Install](#install) ·
-[Settings](#settings) · [Phone](#on-your-phone) · [Gallery](docs/README.md) · [FAQ](#faq) · [Changelog](CHANGELOG.md)
+[Dynamic Island](#dynamic-island) · [Permissions](#allow-or-deny-from-the-island) · [Alerts](#it-tells-you-when-its-done) ·
+[The mascot](#the-mascot) · [Install](#install) · [Settings](#settings) · [Phone](#on-your-phone) ·
+[Gallery](docs/README.md) · [FAQ](#faq) · [Changelog](CHANGELOG.md)
 
 </div>
 
 > [!NOTE]
-> **New in 1.4.0:** the Dynamic Island, the Dashboard and Usage sections, the glass settings window (the real blur is
-> on Windows) and the Burger style. [See everything that changed →](CHANGELOG.md#140---2026-11-17)
-
-## Notices
-
-You ask Claude Code for something and switch to another window. When it finishes, asks for permission or runs out of
-usage, **Wave slides in from the edge of the screen**, tells you which chat and project it's about, and leaves on its
-own. If you're away from the computer, it messages your phone instead.
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/capturas/en/aviso-listo.gif" alt="Done notice with a one-line summary" height="200"><br>
-      <b>Knows when it's done</b><br>
-      <sub>Chat, project, how long it took and a one-line summary of what changed.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/en/aviso-permiso.gif" alt="Permission notice with Allow and Deny buttons" height="200"><br>
-      <b>Asks before acting</b><br>
-      <sub>Allow or Deny right on the notice, without going back to the terminal.</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/en/aviso-limite.gif" alt="Usage limit notice" height="200"><br>
-      <b>Tells you when to stop</b><br>
-      <sub>Usage limit and API errors get their own notice, animation and sound.</sub>
-    </td>
-  </tr>
-</table>
+> **New:** answer permissions on the island, get your alerts there, and drag it to any edge of any monitor.
+> [See everything that changed →](CHANGELOG.md)
 
 ## Dynamic Island
 
-A small glass pill sits at the top center of your screen with **your mascot's eyes**: awake while Claude works, calm
-while it waits, asleep when there's nothing running. Next to them, the estimated time left and how many sessions are
-open. Hover it and it stretches open, like a liquid, to show each session. Drag it to any edge of any monitor (it
-snaps to the corners and the middle) and, if you like, let it shrink to a thin line when there's nothing to see.
+A small glass pill with **your mascot's eyes**: awake while Claude works, calm while it waits. Next to them, the
+estimated time left and how many sessions are open. Hover it and it stretches open, like a liquid.
+
+<p align="center">
+  <img src="docs/capturas/en/isla-chica.png" alt="The island closed: eyes, time left, sessions and agents" width="760"><br>
+  <b>At a glance</b><br>
+  <sub>Time left for the next session to finish, sessions and sub-agents running.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/capturas/en/isla-abierta.png" alt="The island open: three sessions with progress bars and usage" width="760"><br>
+  <b>Every session</b><br>
+  <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to its window.</sub>
+</p>
+
+At the bottom, your tokens for the last 5 hours and 7 days. The gear opens the settings. On Windows the glass really
+blurs what's behind it.
+
+## Allow or deny from the island
+
+When Claude Code asks for permission, the pill stretches into **Allow** and **Deny**. No hunting for the terminal.
+The arrow unfolds the whole command first, one step per line, so you read what you're approving.
+
+<p align="center">
+  <img src="docs/capturas/en/isla-permiso.png" alt="The island asking for permission for npm install, with Deny and Allow buttons" width="760">
+</p>
+
+<p align="center">
+  <img src="docs/capturas/en/isla-comando.png" alt="The request unfolded: the tool, project, chat and the full command" width="760">
+</p>
+
+You can also answer from the mascot's card or from [your phone](#on-your-phone). If the island isn't on screen, the request goes to the mascot.
+
+## It tells you when it's done
+
+Finished, needs you, error or usage limit: the island grows to two lines with the chat's name, and one click takes
+you to its terminal. It's off by default: turn it on in **Settings → Alerts**.
+
+<p align="center">
+  <img src="docs/capturas/en/isla-aviso.png" alt="The island saying a chat is done, with its duration and project" width="760">
+</p>
+
+## There when you need it
+
+- **Drag it anywhere**: any edge of any monitor. It snaps to the corners and the middle, and remembers the spot.
+- **Thin line**: optionally it shrinks to a sliver when there's nothing to look at (below).
+- **Hides by itself** when something is full screen, or when no chat has moved for a while.
+- **Clean list**: remove waiting sessions with the ×.
+
+<p align="center">
+  <img src="docs/capturas/en/isla-raya.png" alt="The island shrunk to a thin line at the top of the screen" width="760">
+</p>
+
+## The mascot
+
+Meet **Wave**. When Claude finishes, asks for permission or runs out of usage, it slides in from the edge of the
+screen, tells you which chat and project it's about, and leaves on its own. It shares the work with the island or
+does it alone: your call.
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <img src="docs/capturas/en/isla-chica.png" alt="The Dynamic Island closed: eyes, time left, sessions and agents"><br>
-      <b>At a glance</b><br>
-      <sub>Time left for the next session to finish, sessions and sub-agents running.</sub>
+    <td align="center" width="33%">
+      <img src="docs/capturas/en/aviso-listo.gif" alt="Done notice" height="200"><br>
+      <sub>Done, with a one-line summary</sub>
     </td>
-    <td width="50%" valign="top">
-      <img src="docs/capturas/en/isla-abierta.png" alt="The Dynamic Island open: three sessions with progress bars and the usage of the last 5 hours and 7 days"><br>
-      <b>Every session</b><br>
-      <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to
-      its window.</sub>
+    <td align="center" width="33%">
+      <img src="docs/capturas/en/aviso-permiso.gif" alt="Permission notice" height="200"><br>
+      <sub>Allow or Deny on the card</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/capturas/en/aviso-limite.gif" alt="Usage limit notice" height="200"><br>
+      <sub>Usage limit and API errors</sub>
     </td>
   </tr>
 </table>
 
-At the bottom: your tokens for the last 5 hours and 7 days. The gear opens the settings. It hides by itself while
-something is full screen, and 12 options in **Settings → Dynamic Island** change where it goes, what it shows and how
-it moves. On Windows the glass really blurs what's behind it.
-
-## Features
-
-- **A notice for every moment**: done, needs permission, thinking, sub-agent finished, usage limit and API error.
-- **Allow or deny without the terminal**, from Wave's buttons or from your phone. The first answer wins.
-- **Dynamic Island**: all your Claude Code sessions in a glass pill, with the time each one has left.
-- **Usage**: your tokens on a curve, from the last 5 hours up to 6 months, with time Claude worked, models, projects
-  and cache hit rate. Live, and read only from your own computer.
-- **The right context**: chat, project, duration and a summary read locally. Notices from several sessions queue up.
-- **Stays out of the way**: a one-click **Do not disturb**, automatic silence by schedule, and nothing over
-  full-screen apps or when you're already looking at the terminal.
-- **Make it yours**: five styles (Classic, Sakura, Ninja, Robot and Burger), colors, outfits, light or dark theme,
-  your own image and sounds.
-- **Companion mode**: Wave lives small on your taskbar or Dock, wanders around and naps when you hit the limit.
-- **On your phone**: [Telegram notifications](#on-your-phone) with Wave animated, and Allow/Deny from anywhere.
-  Free.
-- **Always up to date**: Wave tells you when there's a new version; on Windows it installs it in one click.
-- **English, Spanish and Portuguese**, multiple monitors, Windows and macOS (Apple chip and Intel).
-
 <p align="center">
-  <img src="docs/estilos.gif" alt="The five styles celebrating: Classic, Sakura, Ninja, Robot and Burger" width="720">
+  <img src="docs/estilos.gif" alt="Five styles (Classic, Sakura, Ninja, Robot and Burger), colors, outfits or your own image, plus a companion mode that lives on your taskbar or Dock." width="720">
   <br>
-  <sub>The five styles. Each one shows up, celebrates and leaves in its own way: <a href="docs/README.md#styles">see them move →</a></sub>
+  <sub>Five styles (Classic, Sakura, Ninja, Robot and Burger), colors, outfits or your own image, plus a companion mode that lives on your taskbar or Dock. <a href="docs/README.md#styles">See them move →</a></sub>
 </p>
+
+Also: alerts from several sessions queue up, nothing pops over full-screen apps or while you're looking at the terminal,
+**Do not disturb** can run on a schedule, there are light and dark themes and your own sounds, and on Windows updates
+install in one click. Whichever you answer first (island, card or phone) wins.
 
 ## Install
 
@@ -136,30 +148,26 @@ troubleshooting.
 
 ## Settings
 
-Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac), the gear on the Dynamic Island, or type
-**`/wavemascot`** in Claude Code. Everything saves on its own, and the preview shows exactly how each notice will
-look.
+Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac), the gear on the island, or type
+**`/wavemascot`** in Claude Code. Everything saves on its own.
+
+> [!TIP]
+> The settings screens below are from the next version; in 1.4.9 some options sit in different sections.
 
 <p align="center">
-  <img src="docs/capturas/en/ajustes-1-avisos.png" alt="Settings window, Alerts section: who alerts you, volume and the events table with sound and phone per event, next to the live preview" width="820">
+  <img src="docs/capturas/en/ajustes-4-isla.png" alt="Dynamic Island settings with their options" width="820"><br>
+  <b>Dynamic Island</b>
+</p>
+
+<p align="center">
+  <img src="docs/capturas/en/ajustes-5-uso.png" alt="Usage section: token curve, models, sessions, time worked, cache and projects" width="820"><br>
+  <b>Usage</b>
 </p>
 
 <table>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/capturas/en/ajustes-5-uso.png" alt="Usage section: token curve, model donut, sessions, time worked, cache and projects"><br>
-      <b>Usage</b><br><sub>5 hours, today, a week, a month or six months, updated live.</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/capturas/en/ajustes-4-isla.png" alt="Dynamic Island section with its options"><br>
-      <b>Dynamic Island</b><br><sub>Thin-line mode, eyes, what the pill shows, blur.</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/capturas/en/ajustes-7-mascota.png" alt="Appearance section with the five styles"><br>
-      <b>Appearance</b><br><sub>Style, color, outfit, size or your own image.</sub>
-    </td>
+    <td width="50%" align="center"><img src="docs/capturas/en/ajustes-1-avisos.png" alt="Alerts section: the events table with sound and phone per event"><br><b>Alerts</b></td>
+    <td width="50%" align="center"><img src="docs/capturas/en/ajustes-7-mascota.png" alt="Appearance section with the five styles"><br><b>Appearance</b></td>
   </tr>
 </table>
 
@@ -170,15 +178,17 @@ look.
 
 | Section | What you can change |
 |---|---|
-| **Do not disturb** | The switch at the top: mutes every notice until you turn it off |
-| Alerts | Notice or companion mode, screen corner, time on screen, automatic silence, and for each event: show it, its sound, send it to the phone |
-| Mascot | Style, color, head, clothes, accessory, size and your own image |
-| Phone | Connect Telegram, when to send (only when you're away), Wave animated, Allow/Deny from the phone |
-| Dynamic Island | Show it, position, open on hover or click, eyes, time left, sessions listed, 5 h / 7 day usage, blur, opacity, bounce, pulse |
-| Usage | Tokens for 5 hours, today, 7 days, 1 month or 6 months: curve, input, output, sessions, time Claude worked, cache hit rate, models and projects |
-| General | Language, theme (dark, light or accent), open at startup, updates |
+| **Do not disturb** | Mutes every notice until you turn it off |
+| Alerts | Who alerts you (mascot, island or both), volume, and per event: screen, sound and phone |
+| Permissions | Approve from the island, the mascot's card or Telegram |
+| Phone | Connect Telegram and when to send |
+| Dynamic Island | Show it, thin line, open on hover or click, eyes, time left, sessions, usage and the glass |
+| Usage | Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
+| Projects | Your repositories: branches, worktrees and what's still to be pushed |
+| Appearance · How it appears | Style, color, outfit, size, mode, corner and time on screen |
+| General | Language, theme, open at startup, updates |
 
-Everything is stored in `~/.wavemascot/config.json`. Every section is in the [gallery](docs/README.md#settings).
+Everything is stored in `~/.wavemascot/config.json`. More screens in the [gallery](docs/README.md#settings).
 
 </details>
 
