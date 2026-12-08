@@ -1523,12 +1523,17 @@ class Desplegable(Grupo):
         super().__init__()
         self.cabecera = CabeceraDesplegable(t(titulo))
         self.plegable = Plegable(False, al_mover=self.al_mover)
-        self.cabecera.clicked.connect(lambda: self.plegable.abrir(not self.plegable.abierto))
+        self.abierto_en = 0.0  # cuándo se tocó para abrir: si después la persona desplaza, manda ella
+        self.cabecera.clicked.connect(self.alternar)
         self.agregar(self.cabecera)
         self.agregar(self.plegable)
 
     def agregar_fila(self, widget: QWidget) -> QWidget:
         return self.plegable.agregar(widget)
+
+    def alternar(self) -> None:
+        self.abierto_en = time.monotonic()
+        self.plegable.abrir(not self.plegable.abierto)
 
     def al_mover(self, k: float) -> None:
         self.cabecera.girar(k)
@@ -1544,6 +1549,8 @@ class Desplegable(Grupo):
             area = area.parentWidget()
         if area is None or area.widget() is None:
             return
+        if area.ultimo_gesto > self.abierto_en or area.verticalScrollBar().isSliderDown():
+            return  # la persona movió la página mientras se abría: no se la discutimos
         barra, alto_visible = area.verticalScrollBar(), area.viewport().height()
         arriba = self.mapTo(area.widget(), QPoint(0, 0)).y()
         falta = arriba + self.height() + 16 - (barra.value() + alto_visible)
@@ -1889,7 +1896,8 @@ class ScrollSuave(QScrollArea):
         barra.rangeChanged.connect(lambda _min, maximo: self.marcar_barra(maximo == 0))
         self.marcar_barra(True)
         self.rueda = Resorte(self, 0.0, 0.26, 1.0, al_paso=lambda v: barra.setValue(round(v)))
-        barra.sliderPressed.connect(lambda: self.rueda.fijar(barra.value()))
+        self.ultimo_gesto = 0.0  # la última vez que la persona desplazó (ruedita, touchpad o la barra)
+        barra.sliderPressed.connect(self.al_agarrar_barra)
 
     def marcar_barra(self, vacia: bool) -> None:
         barra = self.verticalScrollBar()
@@ -1898,7 +1906,12 @@ class ScrollSuave(QScrollArea):
             barra.style().unpolish(barra)
             barra.style().polish(barra)
 
+    def al_agarrar_barra(self) -> None:
+        self.ultimo_gesto = time.monotonic()
+        self.rueda.fijar(self.verticalScrollBar().value())
+
     def wheelEvent(self, evento) -> None:
+        self.ultimo_gesto = time.monotonic()
         barra, delta = self.verticalScrollBar(), evento.angleDelta().y()
         if not evento.pixelDelta().isNull() or not delta or reducir_movimiento():
             return super().wheelEvent(evento)
