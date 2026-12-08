@@ -163,6 +163,7 @@ QListWidget { background: transparent; border: none; outline: none; font-size: 9
 QScrollArea, QScrollArea > QWidget, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
 QScrollBar:vertical { background: transparent; width: 8px; }
 QScrollBar::handle:vertical { background: %(borde)s; border-radius: 4px; min-height: 30px; }
+QScrollBar[vacia="true"]::handle:vertical { background: transparent; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QListWidget::item { border: 1px solid transparent; border-radius: 10px; padding: 2px; color: %(texto)s; }
 QListWidget::item:hover { background: %(campo)s; }
@@ -802,17 +803,19 @@ class SelectorEsquina(QWidget):
 # --- controles con movimiento (ver animacion.py) ----------------------------------
 
 class Segmentos(QWidget):
-    """Opciones pegadas, como el UISegmentedControl de iOS: la marca se desliza (y se estira si la opción
-    es más ancha) y el texto cambia de color justo donde la marca lo tapa."""
+    """Opciones pegadas, como el control segmentado de iOS: una gota de vidrio (la del cartel) se desliza hasta
+    la elegida. Al moverse se estira como un líquido: el borde de adelante sale primero y el de atrás lo
+    alcanza; al apretar, la gota se infla apenas. El texto cambia de color justo donde la gota lo tapa."""
 
     elegido = pyqtSignal(str)
     ALTO = 32
+    RELLENO = 30  # aire a cada lado del texto
 
     def __init__(self, opciones: dict[str, str], iconos: dict[str, QPixmap] | None = None, suave: bool = False):
         super().__init__()
         self.claves, self.textos = list(opciones), list(opciones.values())
         self.iconos = iconos or {}
-        self.suave = suave  # suave: la marca es gris (para pestañas); si no, del color de acento
+        self.suave = suave  # suave: la gota es neutra (pestañas); si no, lleva un toque del color de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
         self.letra = fuente(13, QFont.Weight.DemiBold)  # (la hoja de estilo le ganaría a setFont)
         self.setMouseTracking(True)
@@ -821,6 +824,7 @@ class Segmentos(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self.izq = Resorte(self, 0.0, 0.34, 0.86, al_paso=lambda _: self.update())
         self.der = Resorte(self, 0.0, 0.34, 0.86, al_paso=lambda _: self.update())
+        self.presion = Resorte(self, 0.0, 0.22, 0.7, al_paso=lambda _: self.update())
         self.desactivadas: dict[str, str] = {}  # clave -> por qué no se puede elegir
 
     def desactivar(self, clave: str, motivo: str) -> None:
@@ -829,18 +833,18 @@ class Segmentos(QWidget):
         self.update()
 
     def anchos(self) -> list[float]:
+        """Cada opción tan ancha como su texto: así entran también las largas ("Dynamic Island")."""
         fm = QFontMetrics(self.letra)
-        anchos = [fm.horizontalAdvance(texto) + 30 + (28 if clave in self.iconos else 0)
-                  for clave, texto in zip(self.claves, self.textos)]
-        return anchos if self.suave else [max(anchos)] * len(anchos)  # las de acento, todas iguales
+        return [fm.horizontalAdvance(texto) + self.RELLENO + (28 if clave in self.iconos else 0)
+                for clave, texto in zip(self.claves, self.textos)]
 
     def sizeHint(self) -> QSize:
-        return QSize(round(sum(self.anchos())) + 4, self.ALTO)
+        return QSize(round(sum(self.anchos())) + 6, self.ALTO)
 
     def rects(self) -> list[QRectF]:
-        x, salida = 2.0, []
+        x, salida = 3.0, []
         for ancho in self.anchos():
-            salida.append(QRectF(x, 2, ancho, self.height() - 4))
+            salida.append(QRectF(x, 3, ancho, self.height() - 6))
             x += ancho
         return salida
 
@@ -848,6 +852,11 @@ class Segmentos(QWidget):
         self.actual = clave
         r = self.rects()[self.claves.index(clave)]
         if animar and self.pintado and self.isVisible():
+            # El borde que va adelante es más ágil que el de atrás: la gota se estira y se vuelve a juntar.
+            hacia_derecha = r.center().x() > (self.izq.x + self.der.x) / 2
+            adelante, atras = (self.der, self.izq) if hacia_derecha else (self.izq, self.der)
+            adelante.configurar(0.26, 0.82)
+            atras.configurar(0.40, 0.92)
             self.izq.ir_a(r.left())
             self.der.ir_a(r.right())
         else:
@@ -867,7 +876,13 @@ class Segmentos(QWidget):
             self.elegido.emit(self.actual)
 
     def mousePressEvent(self, evento) -> None:
-        self.tocar(self.indice_en(evento.position()))
+        i = self.indice_en(evento.position())
+        if 0 <= i < len(self.claves) and self.claves[i] not in self.desactivadas:
+            self.presion.ir_a(1.0)
+        self.tocar(i)
+
+    def mouseReleaseEvent(self, evento) -> None:
+        self.presion.ir_a(0.0)
 
     def mouseMoveEvent(self, evento) -> None:
         self.encima = self.indice_en(evento.position())
@@ -878,6 +893,7 @@ class Segmentos(QWidget):
 
     def leaveEvent(self, evento) -> None:
         self.encima = -1
+        self.presion.ir_a(0.0)
         self.update()
 
     def keyPressEvent(self, evento) -> None:
@@ -893,6 +909,15 @@ class Segmentos(QWidget):
         if not self.izq.moviendose:
             self.elegir(self.actual, animar=False)
 
+    def gota(self) -> QRectF:
+        """Dónde está la gota ahora: estirada, se afina un poquito (como un líquido), y apretada se infla."""
+        r = self.rects()[self.claves.index(self.actual)]
+        estirada = max(0.0, (self.der.x - self.izq.x) - r.width())
+        afinar = min(2.0, estirada * 0.035)
+        inflar = 1.6 * min(1.0, max(0.0, self.presion.x))
+        return QRectF(self.izq.x - inflar, 3 + afinar - inflar * 0.6,
+                      max(0.0, self.der.x - self.izq.x) + 2 * inflar, self.height() - 6 - 2 * afinar + inflar * 1.2)
+
     def paintEvent(self, evento) -> None:
         if not self.pintado:
             self.pintado = True
@@ -901,33 +926,54 @@ class Segmentos(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.setFont(self.letra)
+        claro = QColor(C["fondo"]).lightness() > 140
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.PenStyle.NoPen if self.suave else QPen(QColor(C["borde"]), 1))
-        # En cápsula, como los controles de iOS: el fondo y la marca con los extremos bien redondos.
         redondo = r.height() / 2
-        p.setBrush(con_alfa(C["texto"], 0.08) if paneles.VIDRIO else QColor(C["campo"]))
+        # El riel: una cápsula hundida apenas, con un borde finito (como el vidrio, sin brillos).
+        p.setPen(QPen(con_alfa(C["texto"], 0.07 if claro else 0.06), 1))
+        p.setBrush(con_alfa(C["texto"], 0.06 if claro else 0.07) if paneles.VIDRIO else QColor(C["campo"]))
         p.drawRoundedRect(r, redondo, redondo)
         rects = self.rects()
         p.setPen(Qt.PenStyle.NoPen)
         if (0 <= self.encima < len(rects) and self.claves[self.encima] != self.actual
                 and self.claves[self.encima] not in self.desactivadas):
-            p.setBrush(con_alfa(C["texto"], 0.06))
-            p.drawRoundedRect(rects[self.encima].adjusted(0, 2, 0, -2), redondo - 2, redondo - 2)
-        marca = QRectF(self.izq.x, 2, max(0.0, self.der.x - self.izq.x), self.height() - 4)
-        if self.suave:  # la marca es una gota de vidrio: clara, con sombra abajo
-            p.setBrush(QColor(0, 0, 0, 40))
-            p.drawRoundedRect(marca.translated(0, 1), redondo - 2, redondo - 2)
-            p.setBrush(mezcla(C["campo"], C["texto"], 0.22))
+            p.setBrush(con_alfa(C["texto"], 0.05))
+            p.drawRoundedRect(rects[self.encima], rects[self.encima].height() / 2, rects[self.encima].height() / 2)
+        marca = self.gota()
+        radio = marca.height() / 2
+        forma = QPainterPath()
+        forma.addRoundedRect(marca, radio, radio)
+        # La sombra: suave y corta, como la del cartel de vidrio.
+        for i, alfa in ((3, 0.05), (2, 0.07), (1, 0.10)):
+            p.setBrush(QColor(0, 0, 0, round(255 * alfa * (0.55 if claro else 1.0))))
+            p.drawRoundedRect(marca.adjusted(-i * 0.5, -i * 0.2 + 1.2, i * 0.5, i * 0.6 + 1.2), radio + i * 0.5,
+                              radio + i * 0.5)
+        # El cuerpo: vidrio claro (en las de acento, con un toque del color) y la luz que baja de arriba.
+        if claro:
+            cuerpo = mezcla("#FFFFFF", C["acento"], 0.0 if self.suave else 0.10)
+            cuerpo.setAlphaF(0.92)
         else:
-            p.setBrush(QColor(C["acento"]))
-        p.drawRoundedRect(marca, redondo - 2, redondo - 2)
-        normal = QColor(C["suave"] if self.suave else C["texto"])
-        elegido = QColor(C["texto"] if self.suave else C["sobre"])
-        for color, recorte in ((normal, None), (elegido, marca)):
+            cuerpo = mezcla(C["campo"], C["texto"], 0.22)
+            if not self.suave:
+                cuerpo = mezcla(cuerpo, C["acento"], 0.16)
+            cuerpo.setAlphaF(0.88)
+        p.fillPath(forma, cuerpo)
+        luz = QLinearGradient(0, marca.top(), 0, marca.bottom())
+        luz.setColorAt(0.0, QColor(255, 255, 255, 70 if claro else 34))
+        luz.setColorAt(0.5, QColor(255, 255, 255, 6))
+        luz.setColorAt(1.0, QColor(0, 0, 0, 10 if claro else 18))
+        p.fillPath(forma, luz)
+        borde = QLinearGradient(0, marca.top(), 0, marca.bottom())
+        borde.setColorAt(0.0, QColor(255, 255, 255, 230 if claro else 120))
+        borde.setColorAt(0.55, QColor(255, 255, 255, 60 if claro else 22))
+        borde.setColorAt(1.0, QColor(255, 255, 255, 150 if claro else 50))
+        p.strokePath(forma, QPen(borde, 1.0))
+        normal = QColor(C["suave"])
+        elegido = QColor(C["texto"])
+        for color, recorte in ((normal, None), (elegido, forma)):
             p.save()
-            if recorte is not None:  # lo tapado por la marca, con el color de la elegida
-                p.setClipRect(recorte)
-            p.setPen(color)
+            if recorte is not None:  # lo tapado por la gota, con el color de la elegida
+                p.setClipPath(recorte)
             for clave, texto, rect in zip(self.claves, self.textos, rects):
                 p.setPen(QColor(C["apagado"]) if clave in self.desactivadas and recorte is None else color)
                 icono = self.iconos.get(clave)
@@ -943,7 +989,7 @@ class Segmentos(QWidget):
         if self.hasFocus():
             p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+            p.drawRoundedRect(r, redondo, redondo)
 
 
 def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
@@ -1370,7 +1416,13 @@ class Plegable(QWidget):
         self.n = self.natural()
         k = min(1.0, max(0.0, self.apertura.x))  # si el resorte se pasa un poquito, no queda un hueco
         alto = round(self.n * k)
-        self.setFixedHeight(alto)
+        if alto != self.height():
+            self.setFixedHeight(alto)
+            if self.isVisible():
+                # La página tiene que crecer en este mismo cuadro: si espera a la vuelta siguiente, Qt aprieta
+                # las tarjetas de arriba para hacerle lugar y las suelta después, y la pantalla tiembla.
+                for _ in range(8):
+                    QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         # La coreografía de Apple: al abrir, primero se hace lugar y las filas aparecen en la segunda mitad,
         # bajando apenas; al cerrar, las filas se desvanecen enseguida (subiendo apenas) y después se cierra
         # el hueco. Así nunca se ven filas cortadas a medio camino.
@@ -1470,13 +1522,38 @@ class Desplegable(Grupo):
     def __init__(self, titulo: str):
         super().__init__()
         self.cabecera = CabeceraDesplegable(t(titulo))
-        self.plegable = Plegable(False, al_mover=self.cabecera.girar)
+        self.plegable = Plegable(False, al_mover=self.al_mover)
         self.cabecera.clicked.connect(lambda: self.plegable.abrir(not self.plegable.abierto))
         self.agregar(self.cabecera)
         self.agregar(self.plegable)
 
     def agregar_fila(self, widget: QWidget) -> QWidget:
         return self.plegable.agregar(widget)
+
+    def al_mover(self, k: float) -> None:
+        self.cabecera.girar(k)
+        plegable = getattr(self, "plegable", None)  # (el Plegable ya llama al nacer, antes de quedar guardado)
+        if plegable is not None and plegable.abierto and plegable.apertura.moviendose:
+            self.mostrar_entero()
+
+    def mostrar_entero(self) -> None:
+        """Mientras se abre, la página acompaña: si lo que aparece queda por debajo de lo visible, se desplaza
+        lo justo para mostrarlo (sin esconder nunca el título, por si es más alto que la ventana)."""
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, ScrollSuave):
+            area = area.parentWidget()
+        if area is None or area.widget() is None:
+            return
+        barra, alto_visible = area.verticalScrollBar(), area.viewport().height()
+        arriba = self.mapTo(area.widget(), QPoint(0, 0)).y()
+        falta = arriba + self.height() + 16 - (barra.value() + alto_visible)
+        if falta <= 0:
+            return
+        destino = min(barra.value() + falta, arriba - 8, barra.maximum())
+        if destino > barra.value() and (not area.rueda.moviendose or destino > area.rueda.objetivo):
+            if not area.rueda.moviendose:
+                area.rueda.x = barra.value()
+            area.rueda.ir_a(destino)  # con el mismo resorte que la ruedita: acompaña, no salta
 
 
 class TablaEventos(QWidget):
@@ -1804,10 +1881,22 @@ class ScrollSuave(QScrollArea):
     def __init__(self, pagina: QWidget):
         super().__init__(widgetResizable=True, frameShape=QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # La barra siempre ocupa su lugar (invisible si no hay nada que desplazar): si apareciera recién al
+        # abrir un "Avanzado", la página se angostaría de golpe y los textos saltarían de renglón.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setWidget(pagina)
         barra = self.verticalScrollBar()
+        barra.rangeChanged.connect(lambda _min, maximo: self.marcar_barra(maximo == 0))
+        self.marcar_barra(True)
         self.rueda = Resorte(self, 0.0, 0.26, 1.0, al_paso=lambda v: barra.setValue(round(v)))
         barra.sliderPressed.connect(lambda: self.rueda.fijar(barra.value()))
+
+    def marcar_barra(self, vacia: bool) -> None:
+        barra = self.verticalScrollBar()
+        if barra.property("vacia") != vacia:
+            barra.setProperty("vacia", vacia)
+            barra.style().unpolish(barra)
+            barra.style().polish(barra)
 
     def wheelEvent(self, evento) -> None:
         barra, delta = self.verticalScrollBar(), evento.angleDelta().y()
