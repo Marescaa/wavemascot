@@ -806,9 +806,9 @@ class SelectorEsquina(QWidget):
 # --- controles con movimiento (ver animacion.py) ----------------------------------
 
 class Segmentos(QWidget):
-    """Opciones pegadas, como el control segmentado de iOS: una gota de vidrio (la del cartel) se desliza hasta
-    la elegida. Al moverse se estira como un líquido: el borde de adelante sale primero y el de atrás lo
-    alcanza; al apretar, la gota se infla apenas. El texto cambia de color justo donde la gota lo tapa."""
+    """Opciones pegadas, como el control segmentado de iOS: una pastilla sólida se desliza hasta la elegida.
+    Al moverse se estira apenas: el borde de adelante sale primero y el de atrás lo alcanza; al apretar, se
+    infla un poquito. El texto cambia de color justo donde la pastilla lo tapa."""
 
     elegido = pyqtSignal(str)
     ALTO = 32
@@ -932,8 +932,8 @@ class Segmentos(QWidget):
         claro = QColor(C["fondo"]).lightness() > 140
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         redondo = r.height() / 2
-        # El riel: una cápsula hundida apenas, con un borde finito (como el vidrio, sin brillos).
-        p.setPen(QPen(con_alfa(C["texto"], 0.07 if claro else 0.06), 1))
+        # El riel: una cápsula apenas más oscura que la tarjeta, sin borde.
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(con_alfa(C["texto"], 0.06 if claro else 0.07) if paneles.VIDRIO else QColor(C["campo"]))
         p.drawRoundedRect(r, redondo, redondo)
         rects = self.rects()
@@ -946,31 +946,14 @@ class Segmentos(QWidget):
         radio = marca.height() / 2
         forma = QPainterPath()
         forma.addRoundedRect(marca, radio, radio)
-        # La sombra: suave y corta, como la del cartel de vidrio.
-        for i, alfa in ((3, 0.05), (2, 0.07), (1, 0.10)):
-            p.setBrush(QColor(0, 0, 0, round(255 * alfa * (0.55 if claro else 1.0))))
-            p.drawRoundedRect(marca.adjusted(-i * 0.5, -i * 0.2 + 1.2, i * 0.5, i * 0.6 + 1.2), radio + i * 0.5,
-                              radio + i * 0.5)
-        # El cuerpo: vidrio claro (en las de acento, con un toque del color) y la luz que baja de arriba.
+        # La pastilla: sólida y plana, como el control segmentado de iOS. En el claro, blanca con una sombra
+        # finita para despegarse del riel; en el oscuro, un gris apenas más claro que el riel.
         if claro:
-            cuerpo = mezcla("#FFFFFF", C["acento"], 0.0 if self.suave else 0.10)
-            cuerpo.setAlphaF(0.92)
+            p.setBrush(QColor(0, 0, 0, 22))
+            p.drawRoundedRect(marca.translated(0, 1), radio, radio)
+            p.fillPath(forma, QColor("#FFFFFF"))
         else:
-            cuerpo = mezcla(C["campo"], C["texto"], 0.22)
-            if not self.suave:
-                cuerpo = mezcla(cuerpo, C["acento"], 0.16)
-            cuerpo.setAlphaF(0.88)
-        p.fillPath(forma, cuerpo)
-        luz = QLinearGradient(0, marca.top(), 0, marca.bottom())
-        luz.setColorAt(0.0, QColor(255, 255, 255, 70 if claro else 34))
-        luz.setColorAt(0.5, QColor(255, 255, 255, 6))
-        luz.setColorAt(1.0, QColor(0, 0, 0, 10 if claro else 18))
-        p.fillPath(forma, luz)
-        borde = QLinearGradient(0, marca.top(), 0, marca.bottom())
-        borde.setColorAt(0.0, QColor(255, 255, 255, 230 if claro else 120))
-        borde.setColorAt(0.55, QColor(255, 255, 255, 60 if claro else 22))
-        borde.setColorAt(1.0, QColor(255, 255, 255, 150 if claro else 50))
-        p.strokePath(forma, QPen(borde, 1.0))
+            p.fillPath(forma, mezcla(C["campo"], C["texto"], 0.13))
         normal = QColor(C["suave"])
         elegido = QColor(C["texto"])
         for color, recorte in ((normal, None), (elegido, forma)):
