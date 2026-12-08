@@ -86,7 +86,7 @@ risquinho quando não há nada para ver.
 </table>
 
 Embaixo: seus tokens das últimas 5 horas e 7 dias. A engrenagem abre as configurações. Ela se esconde sozinha quando
-há algo em tela cheia, e em **Configurações → Dynamic Island** há 15 opções para escolher onde fica, o que mostra e
+há algo em tela cheia, e em **Configurações → Dynamic Island** há 12 opções para escolher onde fica, o que mostra e
 como se mexe. No Windows o vidro desfoca de verdade o que está atrás.
 
 ## Recursos
@@ -146,7 +146,7 @@ ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho, e a pré-visu
 como vai aparecer.
 
 <p align="center">
-  <img src="docs/capturas/pt/ajustes-1-avisos.png" alt="Janela de configurações, seção Avisos: modo, canto da tela e a tabela de eventos com som e celular por evento, ao lado da pré-visualização" width="820">
+  <img src="docs/capturas/pt/ajustes-1-avisos.png" alt="Janela de configurações, seção Avisos: quem avisa, volume e a tabela de eventos com som e celular por evento, ao lado da pré-visualização" width="820">
 </p>
 
 <table>
@@ -159,11 +159,11 @@ como vai aparecer.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/pt/ajustes-4-isla.png" alt="Seção Dynamic Island com as suas opções"><br>
-      <b>Dynamic Island</b><br><sub>O risquinho, os olhos, o que a pílula mostra, desfoque, rebote.</sub>
+      <b>Dynamic Island</b><br><sub>O risquinho, os olhos, o que a pílula mostra, desfoque.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/capturas/pt/ajustes-2-mascota.png" alt="Seção Mascote com os cinco estilos"><br>
-      <b>Mascote</b><br><sub>Estilo, cor, roupas, tamanho ou sua própria imagem.</sub>
+      <img src="docs/capturas/pt/ajustes-7-mascota.png" alt="Seção Aparência com os cinco estilos"><br>
+      <b>Aparência</b><br><sub>Estilo, cor, roupas, tamanho ou sua própria imagem.</sub>
     </td>
   </tr>
 </table>

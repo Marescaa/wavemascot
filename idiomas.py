@@ -25,6 +25,34 @@ def t(texto: str, **datos) -> str:
     return texto.format(**datos) if datos else texto
 
 TEXTOS: dict[str, dict[str, str]] = {
+    # --- ajustes por módulo (núcleo, Herramienta, Mascota) ---------------------------------
+    "Herramienta": {"en": "Tool", "pt": "Ferramenta"},
+    "Avanzado": {"en": "Advanced", "pt": "Avançado"},
+    "Dónde llegan": {"en": "Where they arrive", "pt": "Onde chegam"},
+    "Las dos": {"en": "Both", "pt": "Os dois"},
+    "Mascota: el cartel de siempre. Dynamic Island: la isla se estira con el aviso (si está apagada, avisa la mascota). Los permisos se eligen en su propia sección.": {"en": "Mascot: the usual card. Dynamic Island: the island stretches with the alert (if it's off, the mascot alerts you). Permissions are chosen in their own section.", "pt": "Mascote: o cartão de sempre. Dynamic Island: a ilha se estica com o aviso (se estiver desligada, o mascote avisa). As permissões são escolhidas na seção delas."},
+    "En 0 no suena ningún aviso.": {"en": "At 0 no alert makes a sound.", "pt": "Em 0 nenhum aviso toca som."},
+    "Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se contestan en la terminal.": {"en": "When Claude asks for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Claude's questions are answered in the terminal.", "pt": "Quando o Claude pede permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se você não escolher a tempo, o terminal decide. As perguntas do Claude são respondidas no terminal."},
+    "Aprobar desde": {"en": "Approve from", "pt": "Aprovar de"},
+    "La Dynamic Island": {"en": "The Dynamic Island", "pt": "A Dynamic Island"},
+    "La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota.": {"en": "The pill stretches with Allow and Deny instead of the mascot's card.", "pt": "A pílula se alonga com Permitir e Negar no lugar do cartão do mascote."},
+    "El cartel de la mascota": {"en": "The mascot's card", "pt": "O cartão do mascote"},
+    "Si la isla también aprueba permisos y está a la vista, el pedido va a la isla.": {"en": "If the island also approves permissions and is on screen, the request goes to the island.", "pt": "Se a ilha também aprova permissões e está à vista, o pedido vai para a ilha."},
+    "Te llega el comando completo con los botones Permitir y Denegar. Hace falta conectar Telegram en la sección Celular.": {"en": "You get the full command with Allow and Deny buttons. Telegram must be connected in the Phone section.", "pt": "Chega o comando completo com os botões Permitir e Negar. É preciso conectar o Telegram na seção Celular."},
+    "Podés prender más de uno: vale la primera respuesta.": {"en": "You can turn on more than one: the first answer wins.", "pt": "Você pode ligar mais de um: vale a primeira resposta."},
+    "Esperar mi respuesta en la compu": {"en": "Wait for my answer on the computer", "pt": "Esperar minha resposta no computador"},
+    "Esperar mi respuesta en Telegram": {"en": "Wait for my answer on Telegram", "pt": "Esperar minha resposta no Telegram"},
+    "Vida propia": {"en": "A life of its own", "pt": "Vida própria"},
+    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the Dock.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre o Dock."},
+    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre la barra de tareas.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the taskbar.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre a barra de tarefas."},
+    "Qué muestra el cartel": {"en": "What the card shows", "pt": "O que o cartão mostra"},
+    "Aprobar permisos desde Telegram": {"en": "Approve permissions from Telegram", "pt": "Aprovar permissões pelo Telegram"},
+    "Elegir en Permisos": {"en": "Choose in Permissions", "pt": "Escolher em Permissões"},
+    "En toda la app": {"en": "Across the app", "pt": "Em todo o app"},
+    "Silencio en pantalla completa": {"en": "Quiet in full screen", "pt": "Silêncio em tela cheia"},
+    "Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana maximizada no cuenta.": {"en": "Games, videos and presentations: no alerts show up and the Dynamic Island hides. A maximized window does not count.", "pt": "Jogos, vídeos e apresentações: não aparecem avisos e a Dynamic Island se esconde. Uma janela maximizada não conta."},
+    "Los de la mascota y los de la Dynamic Island.": {"en": "The mascot's and the Dynamic Island's.", "pt": "Os do mascote e os da Dynamic Island."},
+    "Esconderla sin chats activos por": {"en": "Hide it with no active chats for", "pt": "Escondê-la sem chats ativos por"},
     # --- ajustes: barra lateral, tabla de eventos, probador y sonidos nuevos -----------
     "Anterior": {"en": "Previous", "pt": "Anterior"},
     "Apariencia": {"en": "Appearance", "pt": "Aparência"},
@@ -126,12 +154,10 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Abajo a la derecha": {"en": "Bottom right", "pt": "Inferior direito"},
     "Abajo a la izquierda": {"en": "Bottom left", "pt": "Inferior esquerdo"},
     "Duración en pantalla": {"en": "Time on screen", "pt": "Tempo na tela"},
-    "Mostrar en el cartel": {"en": "Show in the notice", "pt": "Mostrar no aviso"},
     "Resumen del último mensaje": {"en": "Summary of the last message", "pt": "Resumo da última mensagem"},
     "Duración de la tarea": {"en": "Task duration", "pt": "Duração da tarefa"},
     "Proyecto o carpeta": {"en": "Project or folder", "pt": "Projeto ou pasta"},
     "Título del chat": {"en": "Chat title", "pt": "Título do chat"},
-    "Mensajes": {"en": "Messages", "pt": "Mensagens"},
     "Cuando termina (Stop)": {"en": "When it finishes (Stop)", "pt": "Quando termina (Stop)"},
     "Cuando necesita algo (Notification)": {"en": "When it needs something (Notification)",
                                             "pt": "Quando precisa de algo (Notification)"},
@@ -166,16 +192,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Modo": {"en": "Mode", "pt": "Modo"},
     "Aviso": {"en": "Notice", "pt": "Aviso"},
     "Compañera": {"en": "Companion", "pt": "Companheira"},
-    "Avisos en la Dynamic Island": {"en": "Alerts on the Dynamic Island", "pt": "Avisos na Dynamic Island"},
     "Quién avisa": {"en": "Who alerts you", "pt": "Quem avisa"},
-    "Solo la isla": {"en": "Island only", "pt": "Só a ilha"},
-    "Isla y mascota": {"en": "Island and mascot", "pt": "Ilha e mascote"},
-    "La Dynamic Island se estira y muestra el aviso (terminó, necesita algo, error...). Si la isla está "
-    "apagada, avisa la mascota. Los permisos siguen su opción de siempre.": {
-        "en": "The Dynamic Island stretches and shows the alert (finished, needs something, error...). If the "
-              "island is off, the mascot alerts you. Permissions keep their own option.",
-        "pt": "A Dynamic Island se estica e mostra o aviso (terminou, precisa de algo, erro...). Se a ilha "
-              "estiver desligada, o mascote avisa. As permissões seguem a opção de sempre."},
     "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a donde "
     "quieras), crece para avisarte y se duerme si se termina el límite de uso.": {
         "en": "Notice: slides in from the edge and leaves on its own. Companion: lives on the taskbar (drag it "
@@ -188,16 +205,7 @@ TEXTOS: dict[str, dict[str, str]] = {
               "wherever you like), grows to let you know and falls asleep when you run out of usage.",
         "pt": "Aviso: aparece pela borda e vai embora sozinha. Companheira: vive sobre o Dock (arraste para onde "
               "quiser), cresce para avisar e dorme quando o limite de uso acaba."},
-    "Esperar chiquita, parada sobre el Dock": {"en": "Wait small, standing on the Dock",
-                                               "pt": "Esperar pequena, em pé sobre o Dock"},
-    "Esperar chiquita, parada sobre la barra de tareas": {"en": "Wait small, standing on the taskbar",
-                                                          "pt": "Esperar pequena, em pé sobre a barra de tarefas"},
-    "Dar una caminatita de vez en cuando": {"en": "Go for a little walk now and then",
-                                            "pt": "Dar uma voltinha de vez em quando"},
-    "Animaciones de reposo al azar": {"en": "Random idle animations", "pt": "Animações aleatórias em repouso"},
-    "Los ojos siguen al cursor": {"en": "Eyes follow the cursor", "pt": "Os olhos seguem o cursor"},
     "No molestar": {"en": "Do not disturb", "pt": "Não perturbe"},
-    "Silencio automático": {"en": "Automatic silence", "pt": "Silêncio automático"},
     "Silencia todos los avisos (pantalla, sonido y Telegram) hasta que lo apagues": {
         "en": "Mutes every notification (screen, sound and Telegram) until you turn it off",
         "pt": "Silencia todos os avisos (tela, som e Telegram) até você desligar"},
@@ -206,25 +214,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Escribí la hora o cambiala con la ruedita del mouse o las flechas": {
         "en": "Type the time or change it with the mouse wheel or the arrow keys",
         "pt": "Digite a hora ou mude com a rodinha do mouse ou as setas"},
-    "Silenciar si hay algo en pantalla completa (juegos, videos, presentaciones)": {
-        "en": "Mute when something is full screen (games, videos, presentations)",
-        "pt": "Silenciar se algo estiver em tela cheia (jogos, vídeos, apresentações)"},
     "No avisar si la terminal o el editor de Claude ya tiene el foco": {
         "en": "Don't notify if Claude's terminal or editor already has focus",
         "pt": "Não avisar se o terminal ou o editor do Claude já estiver em foco"},
     "Avisar «terminó» solo si la tarea duró más de": {"en": "Only notify “done” if the task took longer than",
                                                       "pt": "Só avisar “terminou” se a tarefa durou mais de"},
     "Siempre": {"en": "Always", "pt": "Sempre"},
-    "Acciones": {"en": "Actions", "pt": "Ações"},
-    "Aprobar o denegar permisos desde la mascota": {"en": "Approve or deny permissions from the mascot",
-                                                    "pt": "Aprovar ou negar permissões pelo mascote"},
-    "Esperar mi respuesta": {"en": "Wait for my answer", "pt": "Esperar minha resposta"},
-    "Si no elegís a tiempo, decide el diálogo de permisos de siempre. Las preguntas (AskUserQuestion) se "
-    "contestan en la terminal.": {
-        "en": "If you don't choose in time, the usual permission dialog decides. Questions (AskUserQuestion) are "
-              "answered in the terminal.",
-        "pt": "Se você não escolher a tempo, decide o diálogo de permissões de sempre. As perguntas "
-              "(AskUserQuestion) são respondidas no terminal."},
     "Botón «Ir a la terminal» en el cartel": {"en": "“Go to terminal” button in the notice",
                                               "pt": "Botão “Ir ao terminal” no aviso"},
     # pestaña Sonido y estilo
@@ -483,7 +478,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Mandarme los avisos a Telegram": {"en": "Send my notifications to Telegram", "pt": "Mandar os avisos para o Telegram"},
     "Mandar un aviso de prueba": {"en": "Send a test notification", "pt": "Mandar um aviso de teste"},
     "Desconectar": {"en": "Disconnect", "pt": "Desconectar"},
-    "Cuándo": {"en": "When", "pt": "Quando"},
     "Solo si no estoy usando la compu": {"en": "Only when I'm not using the computer",
                                          "pt": "Só quando eu não estiver usando o computador"},
     "Sin tocar el mouse ni el teclado por": {"en": "No mouse or keyboard for", "pt": "Sem mexer no mouse nem no teclado por"},
@@ -543,14 +537,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Você tem a versão {version}. Não consegui procurar uma nova ({error})."},
     # --- permisos desde Telegram --------------------------------------------------------------
     "Permisos": {"en": "Permissions", "pt": "Permissões"},
-    "Aprobar o denegar permisos desde Telegram": {"en": "Allow or deny permissions from Telegram",
-                                                  "pt": "Permitir ou negar permissões pelo Telegram"},
-    "Te llega el comando completo con los botones Permitir y Denegar. Si no contestás a tiempo, queda el "
-    "diálogo de siempre en la terminal. Las preguntas de Claude se contestan en la terminal.": {
-        "en": "You get the full command with Allow and Deny buttons. If you don't answer in time, the usual dialog "
-              "stays in the terminal. Claude's questions are answered in the terminal.",
-        "pt": "Chega o comando completo com os botões Permitir e Negar. Se você não responder a tempo, fica o "
-              "diálogo de sempre no terminal. As perguntas do Claude são respondidas no terminal."},
     "Permitido desde Telegram ✓": {"en": "Allowed from Telegram ✓", "pt": "Permitido pelo Telegram ✓"},
     "Denegado desde Telegram": {"en": "Denied from Telegram", "pt": "Negado pelo Telegram"},
     # Uso (paneles.py)
@@ -626,24 +612,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     'En la pastilla': {
         "en": 'In the pill',
         "pt": 'Na pílula'},
-    'Esconderla si hay algo en pantalla completa': {
-        "en": 'Hide it when something is full screen',
-        "pt": 'Escondê-la se houver algo em tela cheia'},
     'Esconderla si no hay ningún chat activo': {
         "en": 'Hide it when no chat is active',
         "pt": 'Escondê-la se nenhum chat estiver ativo'},
     'También si Claude está cerrado. Vuelve sola apenas un chat se mueve.': {
         "en": 'Also when Claude is closed. It comes back on its own as soon as a chat moves.',
         "pt": 'Também se o Claude estiver fechado. Volta sozinha assim que um chat se mexer.'},
-    'Sin chats activos por': {
-        "en": 'No active chats for',
-        "pt": 'Sem chats ativos por'},
-    'Estirarse rebotando, como un líquido': {
-        "en": 'Expand with a bounce, like a liquid',
-        "pt": 'Esticar quicando, como um líquido'},
-    'Juegos, videos y presentaciones. Una ventana maximizada no cuenta.': {
-        "en": 'Games, videos and presentations. A maximized window does not count.',
-        "pt": 'Jogos, vídeos e apresentações. Uma janela maximizada não conta.'},
     'La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.': {
         "en": 'The glass pill with your Claude Code sessions: it expands to show the details and you can drag it to any edge of the screen. Changes apply instantly.',
         "pt": 'A pílula de vidro com suas sessões do Claude Code: se estica para ver os detalhes e dá para arrastá-la para qualquer borda da tela. As mudanças aparecem na hora.'},
@@ -653,9 +627,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser rayita sola.': {
         "en": 'It unfolds when you hover over it or when Claude asks for permission or finishes, and shrinks back on its own.',
         "pt": 'Abre ao passar o mouse ou quando o Claude pede permissão ou termina, e volta a ser risquinho sozinha.'},
-    'Latido de color mientras Claude trabaja': {
-        "en": 'Color pulse while Claude works',
-        "pt": 'Pulso de cor enquanto o Claude trabalha'},
     'Los ojos de tu mascota': {
         "en": "Your mascot's eyes",
         "pt": 'Os olhos do seu mascote'},
@@ -677,18 +648,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Trabajando': {
         "en": 'Working',
         "pt": 'Trabalhando'},
-    'Un clic en una sesión trae su ventana al frente': {
-        "en": 'Clicking a session brings its window to the front',
-        "pt": 'Um clique numa sessão traz a janela dela para a frente'},
     'Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja.': {
         "en": 'An estimate from your previous turns; it corrects itself while Claude works.',
         "pt": 'Uma estimativa com seus turnos anteriores; ela se corrige sozinha enquanto o Claude trabalha.'},
     'Uso de 5 horas y 7 días': {
         "en": 'Usage for 5 hours and 7 days',
         "pt": 'Uso de 5 horas e 7 dias'},
-    'Vidrio y movimiento': {
-        "en": 'Glass and motion',
-        "pt": 'Vidro e movimento'},
     # --- Dynamic Island, Uso y No molestar ---------------------------------
     '1 agente': {
         "en": '1 agent',
@@ -754,14 +719,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "en": '{tokens} tokens',
         "pt": '{tokens} tokens'},
     # Permisos desde la Dynamic Island (barra.py, pedidos.py)
-    "Aprobar permisos desde la isla": {"en": "Approve permissions from the island",
-                                       "pt": "Aprovar permissões pela ilha"},
-    "Cuando Claude pide permiso, la pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota. "
-    "Si no elegís a tiempo, decide la terminal.": {
-        "en": "When Claude asks for permission, the pill stretches with Allow and Deny instead of the mascot's "
-              "card. If you don't choose in time, the terminal decides.",
-        "pt": "Quando o Claude pede permissão, a pílula se alonga com Permitir e Negar no lugar do cartão do "
-              "mascote. Se você não escolher a tempo, o terminal decide."},
     "Editar {archivo}": {"en": "Edit {archivo}", "pt": "Editar {archivo}"},
     "Escribir {archivo}": {"en": "Write {archivo}", "pt": "Escrever {archivo}"},
     "Leer {archivo}": {"en": "Read {archivo}", "pt": "Ler {archivo}"},

@@ -86,7 +86,7 @@ cuando no hay nada que mirar.
 </table>
 
 Al pie: tus tokens de las últimas 5 horas y 7 días. El engranaje abre los ajustes. Se esconde sola cuando hay algo en
-pantalla completa, y en **Ajustes → Dynamic Island** tenés 15 opciones para elegir dónde va, qué muestra y cómo se
+pantalla completa, y en **Ajustes → Dynamic Island** tenés 12 opciones para elegir dónde va, qué muestra y cómo se
 mueve. En Windows el vidrio desenfoca de verdad lo que hay detrás.
 
 ## Funciones
@@ -146,7 +146,7 @@ Dynamic Island, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo
 tal cual va a aparecer.
 
 <p align="center">
-  <img src="docs/capturas/es/ajustes-1-avisos.png" alt="Ventana de ajustes, sección Avisos: modo, esquina de la pantalla y la tabla de eventos con sonido y celular por evento, junto a la vista previa" width="820">
+  <img src="docs/capturas/es/ajustes-1-avisos.png" alt="Ventana de ajustes, sección Avisos: quién avisa, volumen y la tabla de eventos con sonido y celular por evento, junto a la vista previa" width="820">
 </p>
 
 <table>
@@ -159,11 +159,11 @@ tal cual va a aparecer.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/es/ajustes-4-isla.png" alt="Sección Dynamic Island con sus opciones"><br>
-      <b>Dynamic Island</b><br><sub>La rayita, los ojos, qué muestra la pastilla, desenfoque, rebote.</sub>
+      <b>Dynamic Island</b><br><sub>La rayita, los ojos, qué muestra la pastilla, desenfoque.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/capturas/es/ajustes-2-mascota.png" alt="Sección Mascota con los cinco estilos"><br>
-      <b>Mascota</b><br><sub>Estilo, color, vestuario, tamaño o tu propia imagen.</sub>
+      <img src="docs/capturas/es/ajustes-7-mascota.png" alt="Sección Apariencia con los cinco estilos"><br>
+      <b>Apariencia</b><br><sub>Estilo, color, vestuario, tamaño o tu propia imagen.</sub>
     </td>
   </tr>
 </table>

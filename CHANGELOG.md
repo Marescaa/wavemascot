@@ -3,6 +3,23 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Settings, reorganized and lighter**: the sidebar is grouped like the app. Alerts, Permissions and Phone sit at
+  the top, then the Dynamic Island, Usage and Projects under "Tool", and Appearance and How it appears under
+  "Mascot". Rarely used options moved into an "Advanced" fold at the end of each section, and with that fold closed
+  you see about 35 options instead of 60.
+  - **Permissions has its own section**: approve from the Dynamic Island, the mascot's card or Telegram, all in one
+    place (they used to be in three sections), with both wait times under Advanced.
+  - **One option where there were two**: "Quiet in full screen" now silences alerts and hides the island together,
+    and "The eyes follow the mouse" covers both the mascot and the island. The volume slider doubles as the sound
+    switch (0 = no sound). "A life of its own" turns the companion's idle animations, walks and waiting small on or
+    off at once. "Who alerts you" picks Mascot, Dynamic Island or Both in one control.
+  - **Three island options are gone**: clicking a session always brings its window to the front, and the liquid
+    bounce and the color pulse follow Windows' "Show animations in Windows" setting.
+
 ## [1.4.9] - 2026-12-05
 
 ### Added

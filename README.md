@@ -84,7 +84,7 @@ snaps to the corners and the middle) and, if you like, let it shrink to a thin l
 </table>
 
 At the bottom: your tokens for the last 5 hours and 7 days. The gear opens the settings. It hides by itself while
-something is full screen, and 15 options in **Settings → Dynamic Island** change where it goes, what it shows and how
+something is full screen, and 12 options in **Settings → Dynamic Island** change where it goes, what it shows and how
 it moves. On Windows the glass really blurs what's behind it.
 
 ## Features
@@ -141,7 +141,7 @@ Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac), th
 look.
 
 <p align="center">
-  <img src="docs/capturas/en/ajustes-1-avisos.png" alt="Settings window, Alerts section: mode, screen corner and the events table with sound and phone per event, next to the live preview" width="820">
+  <img src="docs/capturas/en/ajustes-1-avisos.png" alt="Settings window, Alerts section: who alerts you, volume and the events table with sound and phone per event, next to the live preview" width="820">
 </p>
 
 <table>
@@ -154,11 +154,11 @@ look.
   <tr>
     <td width="50%" align="center">
       <img src="docs/capturas/en/ajustes-4-isla.png" alt="Dynamic Island section with its options"><br>
-      <b>Dynamic Island</b><br><sub>Thin-line mode, eyes, what the pill shows, blur, bounce.</sub>
+      <b>Dynamic Island</b><br><sub>Thin-line mode, eyes, what the pill shows, blur.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/capturas/en/ajustes-2-mascota.png" alt="Mascot section with the five styles"><br>
-      <b>Mascot</b><br><sub>Style, color, outfit, size or your own image.</sub>
+      <img src="docs/capturas/en/ajustes-7-mascota.png" alt="Appearance section with the five styles"><br>
+      <b>Appearance</b><br><sub>Style, color, outfit, size or your own image.</sub>
     </td>
   </tr>
 </table>
