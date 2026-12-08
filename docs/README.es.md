@@ -70,7 +70,7 @@ para todos.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/es/ajustes-3-celular.png" width="380" alt="Sección Celular antes de conectar"><br>**Antes de conectar**: un botón y tocás Iniciar en el bot | <img src="capturas/es/celular-conectado.png" width="380" alt="Sección Celular conectada"><br>**Conectado**: cuándo mandar, qué avisos, Permitir/Denegar |
+| <img src="capturas/es/ajustes-3-celular.png" width="380" alt="Sección Celular antes de conectar"><br>**Antes de conectar**: un botón y tocás Iniciar en el bot | <img src="capturas/es/celular-conectado.png" width="380" alt="Sección Celular conectada"><br>**Conectado**: cuándo mandar y con Wave animado; qué avisos y Permitir/Denegar se eligen en Avisos y Permisos |
 
 ## Ajustes
 

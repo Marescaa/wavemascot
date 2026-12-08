@@ -70,7 +70,7 @@ Grátis para todos.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/pt/ajustes-3-celular.png" width="380" alt="Seção Celular antes de conectar"><br>**Antes de conectar**: um botão e você toca em Iniciar no bot | <img src="capturas/pt/celular-conectado.png" width="380" alt="Seção Celular conectada"><br>**Conectado**: quando mandar, quais avisos, Permitir/Negar |
+| <img src="capturas/pt/ajustes-3-celular.png" width="380" alt="Seção Celular antes de conectar"><br>**Antes de conectar**: um botão e você toca em Iniciar no bot | <img src="capturas/pt/celular-conectado.png" width="380" alt="Seção Celular conectada"><br>**Conectado**: quando mandar e com o Wave animado; quais avisos e Permitir/Negar se escolhem em Avisos e Permissões |
 
 ## Configurações
 

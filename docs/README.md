@@ -70,7 +70,7 @@ everyone.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/en/ajustes-3-celular.png" width="380" alt="Phone section before connecting"><br>**Before connecting**: one button and you tap Start in the bot | <img src="capturas/en/celular-conectado.png" width="380" alt="Phone section connected"><br>**Connected**: when to send, which notices, Allow/Deny |
+| <img src="capturas/en/ajustes-3-celular.png" width="380" alt="Phone section before connecting"><br>**Before connecting**: one button and you tap Start in the bot | <img src="capturas/en/celular-conectado.png" width="380" alt="Phone section connected"><br>**Connected**: when to send and with Wave animated; which alerts and Allow/Deny are chosen in Alerts and Permissions |
 
 ## Settings
 
