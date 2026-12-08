@@ -7,6 +7,8 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **New logo**: Wave peeking out with its spark, drawn smooth instead of pixel art. It is the tray icon (in your
+  mascot's color), the shortcut and app icon, and the README logo.
 - **Settings, reorganized and lighter**: the sidebar is grouped like the app. Alerts, Permissions and Phone sit at
   the top, then the Dynamic Island, Usage and Projects under "Tool", and Appearance and How it appears under
   "Mascot". Rarely used options moved into an "Advanced" fold at the end of each section, and with that fold closed
