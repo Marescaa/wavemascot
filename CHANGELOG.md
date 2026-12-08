@@ -21,11 +21,11 @@ and the project uses [semantic versioning](https://semver.org/).
     bounce and the color pulse follow Windows' "Show animations in Windows" setting.
   - **iOS-style segmented controls**: every option bar (who alerts you, mode, theme, language, the Appearance
     tabs, the island's and Usage's) picks with a flat pill that slides over a borderless track, with thin dividers
-    between the options. On who alerts you, mode and theme the chosen option's text fades to orange as the pill
-    covers it (on the tab-like bars, to the regular text color). Every option uses the same font, so words don't
-    grow as the pill passes, and clicking no longer draws an orange outline (it only shows when you get there with
-    Tab). Each option is as wide as its text, so the Alerts page no longer gets cut off on the right. In a narrow
-    window (half the screen, for example) the preview folds away so the options keep fitting.
+    between the options. As the pill covers an option its text fades to orange (on who alerts you, mode and theme;
+    on the tab-like bars, to the regular text color) and thickens a little, without moving or growing, so there's
+    no magnifying-glass effect as the pill passes. Clicking no longer draws an orange outline (it only shows when
+    you get there with Tab). Each option is as wide as its text, so the Alerts page no longer gets cut off on the
+    right. In a narrow window (half the screen, for example) the preview folds away so the options keep fitting.
   - Opening an "Advanced" fold no longer makes the page shake, and if it opens at the bottom the page scrolls along
     so you see what appeared (unless you scroll yourself).
 

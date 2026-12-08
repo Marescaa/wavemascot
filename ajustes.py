@@ -808,7 +808,7 @@ class SelectorEsquina(QWidget):
 class Segmentos(QWidget):
     """Opciones pegadas, como el control segmentado de iOS: una pastilla sólida se desliza hasta la elegida.
     Al moverse se estira apenas: el borde de adelante sale primero y el de atrás lo alcanza; al apretar, se
-    infla un poquito. El texto de la elegida se tiñe de a poco a medida que la pastilla la cubre."""
+    infla un poquito. El texto de la elegida se tiñe y engorda de a poco a medida que la pastilla la cubre."""
 
     elegido = pyqtSignal(str)
     ALTO = 34
@@ -820,8 +820,6 @@ class Segmentos(QWidget):
         self.iconos = iconos or {}
         self.suave = suave  # suave: la elegida con el color del texto (pestañas); si no, con el de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
-        # Una sola letra para todas: si la elegida fuera más gruesa, al pasar la pastilla las palabras
-        # parecerían agrandarse (como una lupa). Solo cambia el color.
         self.letra = fuente(13, QFont.Weight.Medium)  # (la hoja de estilo le ganaría a setFont)
         self.foco_teclado = False  # el contorno de foco, solo si se llegó con Tab (no al hacer clic)
         self.setMouseTracking(True)
@@ -988,8 +986,7 @@ class Segmentos(QWidget):
             filo.setColorAt(1.0, QColor(255, 255, 255, 0))
             p.strokePath(forma, QPen(filo, 1.0))
         # El texto de cada opción va tomando el color de la elegida (naranja; en las suaves, el del texto) a
-        # medida que la pastilla la cubre, así el cambio es un fundido y no un corte a mitad de palabra. Todas
-        # con la misma letra: si la elegida fuera más gruesa, las palabras parecerían agrandarse al pasar.
+        # medida que la pastilla la cubre, así el cambio es un fundido y no un corte a mitad de palabra.
         elegida = QColor(C["texto"] if self.suave else C["acento"])
         p.setFont(self.letra)
         metricas = QFontMetrics(self.letra)
@@ -1005,8 +1002,15 @@ class Segmentos(QWidget):
                 lado = icono.size() / icono.devicePixelRatio()
                 p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
                 x += 28
-            p.drawText(QRectF(x, rect.top(), ancho_texto + 2, rect.height()),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
+            base_y = rect.center().y() + (metricas.ascent() - metricas.descent()) / 2
+            p.drawText(QPointF(x, base_y), texto)
+            if k > 0:
+                # La elegida, además, más firme: un contorno finito del mismo color que engorda los trazos de
+                # a poco. Las letras no cambian de lugar ni de ancho, así no hay lupa ni imagen doble.
+                trazo = QPainterPath()
+                trazo.addText(QPointF(x, base_y), self.letra, texto)
+                p.strokePath(trazo, QPen(p.pen().color(), 0.55 * k, Qt.PenStyle.SolidLine,
+                                         Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         if self.hasFocus() and self.foco_teclado:
             p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
