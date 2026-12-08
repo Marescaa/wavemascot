@@ -883,6 +883,9 @@ class Segmentos(QWidget):
 
     def mousePressEvent(self, evento) -> None:
         i = self.indice_en(evento.position())
+        if self.foco_teclado:  # al hacer clic, el contorno de Tab se va
+            self.foco_teclado = False
+            self.update()
         if 0 <= i < len(self.claves) and self.claves[i] not in self.desactivadas:
             self.presion.ir_a(1.0)
         self.tocar(i)
