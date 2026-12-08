@@ -76,6 +76,9 @@ SIN_VISTA = ("mascota", "isla", "proyectos", *DE_DATOS)  # donde no va la vista 
 PARTES = {"estilo": "Estilo", "color": "Color", "cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio",
           "imagen": "Imagen"}
 ANCHO_VISTA = 310  # la columna de la vista previa, con su margen
+# Desde este ancho entran todas las páginas al lado de la vista previa (medido en en/es/pt: con 1030 ya se
+# cortaba Avisos); más angosta, la vista previa se pliega y las opciones usan ese lugar.
+ANCHO_CON_VISTA = 1040
 VIDA_PROPIA = ("idle", "pasear", "chiquita")  # lo que prende "Vida propia" (la mirada va con la de la isla)
 NOMBRES_CONTENIDO = {"resumen": "Resumen del último mensaje", "duracion": "Duración de la tarea",
                      "proyecto": "Proyecto o carpeta", "chat": "Título del chat"}
@@ -1896,8 +1899,10 @@ class ScrollSuave(QScrollArea):
         barra.rangeChanged.connect(lambda _min, maximo: self.marcar_barra(maximo == 0))
         self.marcar_barra(True)
         self.rueda = Resorte(self, 0.0, 0.26, 1.0, al_paso=lambda v: barra.setValue(round(v)))
-        self.ultimo_gesto = 0.0  # la última vez que la persona desplazó (ruedita, touchpad o la barra)
+        self.ultimo_gesto = 0.0  # la última vez que la persona desplazó (ruedita, touchpad, barra o teclas)
         barra.sliderPressed.connect(self.al_agarrar_barra)
+        # Clic en la pista, RePág/AvPág, flechas: todo pasa por una "acción" de la barra (setValue no).
+        barra.actionTriggered.connect(lambda _accion: self.al_agarrar_barra())
 
     def marcar_barra(self, vacia: bool) -> None:
         barra = self.verticalScrollBar()
@@ -1908,7 +1913,8 @@ class ScrollSuave(QScrollArea):
 
     def al_agarrar_barra(self) -> None:
         self.ultimo_gesto = time.monotonic()
-        self.rueda.fijar(self.verticalScrollBar().value())
+        if self.rueda.moviendose:  # si la página venía siguiendo algo, manda la persona
+            self.rueda.fijar(self.verticalScrollBar().value())
 
     def wheelEvent(self, evento) -> None:
         self.ultimo_gesto = time.monotonic()
@@ -2327,6 +2333,19 @@ class Ajustes(QWidget):
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
         m.log(f"[ajustes] no molestar {'activado' if activo else 'apagado'}")
 
+    def acomodar_vista(self, animar: bool = True) -> None:
+        """La vista previa se va en las secciones que no la usan y también si la ventana es angosta (por
+        ejemplo, en media pantalla): así las opciones nunca quedan cortadas."""
+        clave = list(PAGINAS)[self.pagina]
+        self.columna_vista.plegar(clave in SIN_VISTA or self.width() < ANCHO_CON_VISTA, animar)
+
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        angosta = self.width() < ANCHO_CON_VISTA
+        if hasattr(self, "columna_vista") and angosta != getattr(self, "angosta", None):
+            self.angosta = angosta
+            self.acomodar_vista(animar=self.isVisible())
+
     def ir_a(self, i: int, animar: bool = True) -> None:
         """Cambia de sección: la marca de la barra se desliza, el título se funde y la página llega desde
         abajo si la nueva está más abajo en la lista (o desde arriba si está más arriba)."""
@@ -2339,7 +2358,7 @@ class Ajustes(QWidget):
         self.nav.elegir(i, animar)
         self.titulo.setText(t(PAGINAS[clave][0]), direccion, animar)
         self.paginas.mostrar(i, direccion, animar, None if paneles.VIDRIO else C["fondo"])
-        self.columna_vista.plegar(clave in SIN_VISTA, animar)
+        self.acomodar_vista(animar)
         if clave == "permisos" and self.estado_vista != "permiso":  # el cartel con Permitir y Denegar
             self.estado_previo = self.estado_vista
             self.ver_estado("permiso")
@@ -3738,7 +3757,7 @@ def identidad_en_barra() -> None:
             pass
 
 
-ANCHO_MINIMO = 1040  # el ancho más chico en que entran todas las páginas
+ANCHO_MINIMO = 800  # sin la vista previa (se pliega por debajo de ANCHO_CON_VISTA), todas las páginas entran
 
 
 def ejecutar_ventana() -> int:
@@ -3776,8 +3795,7 @@ def ejecutar_ventana() -> int:
         ventana = Ajustes()
         ventana.aparecio = anterior is not None  # rearmada: aparece de una, en el lugar de la anterior
         ventana.idioma_cambiado.connect(lambda idioma: (traducir_qt(app, idioma), abrir(ventana)))
-        # Más angosta, las opciones de Avisos y General ya no entran al lado de la vista previa (medido en
-        # en/es/pt: con 1030 se corta Avisos).
+        # Más angosta, ni sin la vista previa entran las opciones de todas las páginas.
         # (En una pantalla más chica que eso, no más ancha que la pantalla.)
         pantalla = app.primaryScreen()
         disponible = pantalla.availableGeometry().width() if pantalla else ANCHO_MINIMO

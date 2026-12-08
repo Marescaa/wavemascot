@@ -22,7 +22,7 @@ and the project uses [semantic versioning](https://semver.org/).
   - **Glass segmented controls**: every option bar (who alerts you, mode, theme, language, the Appearance tabs,
     the island's and Usage's) picks with a glass drop like the notice's that stretches like a liquid as it slides,
     instead of a solid pill. Each option is as wide as its text, so the Alerts page no longer gets cut off on the
-    right, and the window doesn't get narrower than the width where every page fits.
+    right. In a narrow window (half the screen, for example) the preview folds away so the options keep fitting.
   - Opening an "Advanced" fold no longer makes the page shake, and if it opens at the bottom the page scrolls along
     so you see what appeared (unless you scroll yourself).
 
