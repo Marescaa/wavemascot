@@ -85,11 +85,12 @@ def abrir_compania() -> None:
 
 
 def icono_mascota(color: str, grande: bool = False) -> QIcon:
-    """grande: también en tamaños de Dock (macOS), sin suavizar el pixel art."""
+    """grande: también en tamaños de Dock (macOS), con el margen de los íconos de Mac."""
     icono = QIcon()
     for escala in (1, 2, 3) + ((8, 16, 32) if grande else ()):
         pixmap = QPixmap()
-        pixmap.loadFromData(png(sprites.icono_bandeja(color, escala)))
+        imagen = sprites.icono_app(16 * escala, color) if grande and escala >= 8 else sprites.icono_bandeja(color, escala)
+        pixmap.loadFromData(png(imagen))
         icono.addPixmap(pixmap)
     return icono
 

@@ -8,6 +8,13 @@ and the project uses [semantic versioning](https://semver.org/).
 ### Changed
 
 - **README rebuilt around the Dynamic Island**, with new pictures of permission requests, the alert and the thin line.
+
+## [1.4.10] - 2026-12-08
+
+### Changed
+
+- **New logo**: Wave peeking out with its spark, drawn smooth instead of pixel art. It is the tray icon (in your
+  mascot's color), the shortcut and app icon, and the README logo.
 - **Settings, reorganized and lighter**: the sidebar is grouped like the app. Alerts, Permissions and Phone sit at
   the top, then the Dynamic Island, Usage and Projects under "Tool", and Appearance and How it appears under
   "Mascot". Rarely used options moved into an "Advanced" fold at the end of each section, and with that fold closed
@@ -343,6 +350,7 @@ First public release of WaveMascot.
 - `WaveMascot-Setup.exe` installer (PyInstaller, no Python or administrator rights needed) and a GitHub Actions
   workflow that publishes it on every `v*` tag.
 
+[1.4.10]: ../../releases/tag/v1.4.10
 [1.4.9]: ../../releases/tag/v1.4.9
 [1.4.8]: ../../releases/tag/v1.4.8
 [1.4.7]: ../../releases/tag/v1.4.7

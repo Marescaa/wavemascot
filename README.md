@@ -73,7 +73,7 @@ You can also answer from the mascot's card or from [your phone](#on-your-phone).
 ## It tells you when it's done
 
 Finished, needs you, error or usage limit: the island grows to two lines with the chat's name, and one click takes
-you to its terminal. It's off by default: turn it on in **Settings → Alerts**.
+you to its terminal. It's off by default: pick **Dynamic Island** or **Both** in **Settings → Alerts**.
 
 <p align="center">
   <img src="docs/capturas/en/isla-aviso.png" alt="The island saying a chat is done, with its duration and project" width="760">
@@ -150,9 +150,6 @@ troubleshooting.
 
 Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac), the gear on the island, or type
 **`/wavemascot`** in Claude Code. Everything saves on its own.
-
-> [!TIP]
-> The settings screens below are from the next version; in 1.4.9 some options sit in different sections.
 
 <p align="center">
   <img src="docs/capturas/en/ajustes-4-isla.png" alt="Dynamic Island settings with their options" width="820"><br>

@@ -11,6 +11,7 @@ al dibujar, así importar este módulo (por ejemplo desde el hook) es instantán
 """
 
 import io
+import functools
 import math
 import os
 import random
@@ -1468,29 +1469,69 @@ def miniatura(aspecto, recorte=(4, 14, 52, 56), escala=2) -> bytes:
 
 
 def icono_bandeja(color="terracota", escala=1):
-    """La mascota en 16x16 para el ícono junto al reloj (y el .ico del acceso directo)."""
+    """El logo de WaveMascot en 16*escala px: Wave asomada, con la chispa arriba a la derecha.
+    Es el ícono junto al reloj (con el color elegido), el .ico y el logo del README."""
     from PIL import Image
 
-    lz = Lienzo(color, lado=16)
-    lz.elipse((1, 5, 13, 15), CONT)
-    lz.elipse((2, 6, 12, 14), CUERPO)
-    lz.pxs([(3, 8), (4, 7)], BRILLO)
-    lz.pxs([(5, 9), (5, 10), (9, 9), (9, 10), (6, 12), (7, 13), (8, 12)], CONT)
-    lz.pxs([(7, 4), (7, 3)], CONT)
-    lz.pxs([(7, 0), (6, 1), (7, 1), (8, 1), (7, 2)], CHISPA)
-    img = lz.img.convert("RGBA")
-    return img.resize((16 * escala, 16 * escala), Image.NEAREST)
+    return _logo(color).resize((16 * escala,) * 2, Image.LANCZOS)
 
 
-def icono_app(lado: int):
-    """El ícono de WaveMascot.app (macOS): la misma mascota, con el margen de los íconos de Mac
-    (el dibujo ocupa ~81 % del lado) y agrandada sin suavizar."""
+@functools.lru_cache(maxsize=2)  # cada uno pesa 4 MB
+def _logo(color):
+    """El logo a 1024 px, dibujado liso (sin pixel art) para achicarlo desde ahí."""
+    from PIL import Image, ImageDraw
+
+    lado, vacio = 1024, (0, 0, 0, 0)
+    _, cuerpo, sombra, brillo = COLORES.get(color, COLORES["terracota"])
+    mezcla = lambda a, b, t: tuple(round(x + (y - x) * t) for x, y in zip(a, b))
+    # sobre el cuerpo oscuro la cara también va negra, más cerrada para que se distinga
+    tinta, luz = (8, 8, 10) if sum(cuerpo) < 250 else (62, 28, 22), (255, 246, 233)
+
+    def mascara(forma, *args):
+        m = Image.new("L", (lado, lado))
+        getattr(ImageDraw.Draw(m), forma)(*args, fill=255)
+        return m
+
+    def degrade(arriba, abajo, m):
+        tira = Image.new("RGBA", (1, lado))
+        tira.putdata([mezcla(arriba, abajo, y / (lado - 1)) + (255,) for y in range(lado)])
+        capa = Image.new("RGBA", (lado, lado), vacio)
+        capa.paste(tira.resize((lado, lado)), (0, 0), m)
+        return capa
+
+    def curva(d, p, ancho, relleno):
+        for i in range(201):
+            t = i / 200
+            x, y = (sum(c * v for c, v in zip(((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3), eje))
+                    for eje in zip(*p))
+            d.ellipse((x - ancho / 2, y - ancho / 2, x + ancho / 2, y + ancho / 2), fill=relleno)
+
+    fondo = mascara("rounded_rectangle", (24, 24, 999, 999), 230)
+    img = degrade((52, 42, 44), (26, 22, 24), fondo)
+    wave = degrade(mezcla(cuerpo, brillo, 0.3), mezcla(cuerpo, sombra, 0.7), mascara("ellipse", (110, 420, 914, 1220)))
+    d = ImageDraw.Draw(wave)
+    for x in (372, 652):
+        d.ellipse((x - 58, 610, x + 58, 774), fill=tinta)
+        d.ellipse((x - 14, 630, x + 38, 686), fill=luz)
+    curva(d, ((450, 825), (480, 880), (544, 880), (574, 825)), 38, tinta)
+    img.alpha_composite(Image.composite(wave, Image.new("RGBA", (lado, lado), vacio), fondo))
+
+    # la chispa: una estrella de cuatro puntas con los lados hundidos
+    punta = lambda v: abs(v) ** 3 * (1 if v >= 0 else -1)
+    angulos = (i / 200 * 2 * math.pi for i in range(200))
+    ImageDraw.Draw(img).polygon([(760 + 110 * punta(math.cos(a)), 250 + 110 * punta(math.sin(a))) for a in angulos],
+                                fill=(255, 205, 92))
+    return img
+
+
+def icono_app(lado: int, color="terracota"):
+    """El ícono de WaveMascot.app (macOS): el mismo logo, con el margen de los íconos de Mac."""
     from PIL import Image
 
-    escala = max(1, round(lado * 0.8125 / 16))
-    mascota = icono_bandeja(escala=escala)
+    logo = _logo(color)
+    dibujo = round(lado * 0.8125)
     lienzo = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
-    lienzo.paste(mascota, ((lado - mascota.width) // 2, (lado - mascota.height) // 2))
+    lienzo.paste(logo.resize((dibujo, dibujo), Image.LANCZOS), ((lado - dibujo) // 2,) * 2)
     return lienzo
 
 
@@ -1691,7 +1732,9 @@ def main():
         viejo.unlink()
     for clave, (_, generar) in SONIDOS.items():
         guardar_wav(generar(), assets / "sonidos" / f"{clave}.wav")
-    icono_bandeja(escala=3).save(assets / "icono.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+    chicos = [icono_bandeja(escala=n) for n in (1, 2, 3, 4, 8)]
+    icono_bandeja(escala=16).save(assets / "icono.ico", sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)],
+                                  append_images=chicos)
     icono_app(1024).save(assets / "icono.icns", append_images=[icono_app(n) for n in (32, 64, 128, 256, 512)])
     print("assets/sonidos/*.wav, assets/icono.ico y assets/icono.icns regenerados")
     for estado in ESTADOS:

@@ -73,7 +73,7 @@ También podés contestar desde el cartel de la mascota o desde [tu celular](#en
 ## Te avisa cuando termina
 
 Terminó, te necesita, error o límite de uso: la isla crece a dos renglones con el nombre del chat, y con un clic vas
-a su terminal. Viene apagado: prendelo en **Ajustes → Avisos**.
+a su terminal. Viene apagado: elegí **Dynamic Island** o **Las dos** en **Ajustes → Avisos**.
 
 <p align="center">
   <img src="docs/capturas/es/isla-aviso.png" alt="La isla avisando que un chat terminó, con cuánto tardó y el proyecto" width="760">
@@ -151,9 +151,6 @@ desinstalar y los problemas frecuentes.
 
 Hacé clic en el **ícono de Wave** (junto al reloj en Windows, en la barra de menús en Mac), en el engranaje de la
 isla, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo.
-
-> [!TIP]
-> Las pantallas de ajustes de abajo son de la próxima versión; en la 1.4.9 algunas opciones están en otras secciones.
 
 <p align="center">
   <img src="docs/capturas/es/ajustes-4-isla.png" alt="Ajustes de la Dynamic Island con sus opciones" width="820"><br>

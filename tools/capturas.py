@@ -378,12 +378,9 @@ def portada(aviso, celular, ruta):
 
 
 def logo():
-    """El logo del README: Wave quieta, recortada y agrandada sin suavizar (fondo transparente)."""
-    cuadro = cuadros_de(ASPECTOS["clasico"], "idle")[0][0]
-    cuadro = cuadro.crop(cuadro.getbbox())
-    cuadro = cuadro.resize((cuadro.width * 4, cuadro.height * 4), Image.NEAREST)
+    """El logo del README: el mismo del ícono de la app."""
     ruta = DOCS / "logo.png"
-    cuadro.save(ruta, optimize=True)
+    sprites.icono_bandeja(escala=26).save(ruta, optimize=True)
     print("  ", ruta.relative_to(RAIZ))
 
 

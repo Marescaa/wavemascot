@@ -1936,7 +1936,8 @@ class ScrollSuave(QScrollArea):
     def al_agarrar_barra(self) -> None:
         self.ultimo_gesto = time.monotonic()
         if self.rueda.moviendose:  # si la página venía siguiendo algo, manda la persona
-            self.rueda.fijar(self.verticalScrollBar().value())
+            # sliderPosition y no value: durante una acción ya apunta adonde pidió ir, y value todavía no.
+            self.rueda.fijar(self.verticalScrollBar().sliderPosition())
 
     def wheelEvent(self, evento) -> None:
         self.ultimo_gesto = time.monotonic()
