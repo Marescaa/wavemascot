@@ -73,7 +73,7 @@ class RenovacionDelLimite(unittest.TestCase):
         self.assertEqual(celular.call_args.args[2], "renovado")
         ventana.assert_not_called()
         aviso = isla.call_args.args[1]
-        self.assertEqual((aviso["estado"], aviso["sonido"]), ("renovado", "campana"))
+        self.assertEqual((aviso["estado"], aviso["sonido"]), ("renovado", "amanecer"))
 
     def test_apagado_en_los_ajustes_no_avisa(self):
         config = {**m.CONFIG_DEFECTO, "eventos": {**m.CONFIG_DEFECTO["eventos"], "Renovacion": False}}
@@ -127,6 +127,32 @@ class DondeLleganLosAvisos(unittest.TestCase):
         for valor, esperado in (("isla", "isla"), ("ambas", "ambas"), ("cualquiera", "mascota"), (3, "mascota")):
             ruta.write_text(json.dumps({"avisos_en": valor}), encoding="utf-8")
             self.assertEqual(m.cargar_config(ruta)["avisos_en"], esperado)
+
+
+class Sonidos(unittest.TestCase):
+    def test_los_sonidos_viejos_pasan_al_nuevo_mas_parecido(self):
+        ruta = Path(_CASA) / "config-sonidos.json"
+        ruta.write_text(json.dumps({"sonidos": {"listo": "marimba", "permiso": "pop", "pensando": "burbuja",
+                                                "limite": "ninguno", "error": "no-existe"}}), encoding="utf-8")
+        sonidos = m.cargar_config(ruta)["sonidos"]
+        self.assertEqual((sonidos["listo"], sonidos["permiso"], sonidos["pensando"], sonidos["limite"]),
+                         ("madera", "toque", "burbuja", "ninguno"))
+        self.assertEqual(sonidos["error"], m.CONFIG_DEFECTO["sonidos"]["error"])
+
+    def test_cada_sonido_tiene_su_archivo(self):
+        for nombre in {*m.sprites.SONIDOS, *m.CONFIG_DEFECTO["sonidos"].values(), *m.sprites.SONIDOS_VIEJOS.values()}:
+            if nombre != "ninguno":
+                self.assertTrue((m.SONIDOS / f"{nombre}.wav").is_file(), nombre)
+        self.assertEqual({p.stem for p in m.SONIDOS.glob("*.wav")}, set(m.sprites.SONIDOS))
+
+    def test_renovado_de_la_1_4_11_pasa_al_nuevo_por_defecto(self):
+        ruta = Path(_CASA) / "config-renovado.json"
+        viejo = {"listo": "arpegio", "permiso": "doble", "renovado": "campana"}
+        ruta.write_text(json.dumps({"sonidos": viejo}), encoding="utf-8")
+        self.assertEqual(m.cargar_config(ruta)["sonidos"]["renovado"], "amanecer")
+        nuevo = {"listo": "brillo", "renovado": "campana"}  # elegida después de actualizar: se respeta
+        ruta.write_text(json.dumps({"sonidos": nuevo}), encoding="utf-8")
+        self.assertEqual(m.cargar_config(ruta)["sonidos"]["renovado"], "campana")
 
 
 class Permiso(unittest.TestCase):
