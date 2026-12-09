@@ -3,6 +3,15 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **All new sounds**: the 17 old alert sounds are replaced by 14 new ones made from scratch, clean and short (one or
+  two notes of glass, marimba, electric piano or kalimba), at 44.1 kHz stereo with a light room and matched loudness,
+  so a bubble and a singing bowl sound equally loud. New defaults: Shine (done), Call (permission), Tap (subagent),
+  Pause (limit), Descent (error) and Sunrise (tokens back). If you had picked a sound, it moves to the closest new one.
+
 ## [1.4.11] - 2026-12-09
 
 ### Added

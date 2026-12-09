@@ -132,8 +132,8 @@ CONFIG_DEFECTO = {
     # Compañera: animaciones de reposo, ojos que siguen al cursor, esperar chiquita parada sobre la
     # barra de tareas y dar una caminatita de vez en cuando.
     "vida": {"idle": True, "mirada": True, "chiquita": True, "pasear": True},
-    "sonidos": {"listo": "arpegio", "permiso": "doble", "pensando": "ninguno", "subagente": "pop",
-                "limite": "grave", "error": "triste", "renovado": "campana"},
+    "sonidos": {"listo": "brillo", "permiso": "llamado", "pensando": "ninguno", "subagente": "toque",
+                "limite": "pausa", "error": "descenso", "renovado": "amanecer"},
     "tema": "oscuro",
     "idioma": idiomas.POR_DEFECTO,  # en, es o pt: la banderita de los ajustes
     # Avisos a Telegram (celular.py) por el bot oficial: la llave de esta instalación en el servidor y el
@@ -252,7 +252,13 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     for clave in ("desde", "hasta"):
         if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", config["no_molestar"][clave]):
             config["no_molestar"][clave] = CONFIG_DEFECTO["no_molestar"][clave]
+    # Los sonidos de antes de la 1.4.12 pasan al nuevo más parecido. Una config de entonces (con algún nombre
+    # viejo) traía además "campana" como el de Renovado por defecto: pasa al nuevo, Amanecer; después, la
+    # Campanita rehecha se puede elegir de nuevo y queda.
+    if any(sonido in sprites.SONIDOS_VIEJOS for sonido in config["sonidos"].values())             and config["sonidos"].get("renovado") == "campana":
+        config["sonidos"]["renovado"] = CONFIG_DEFECTO["sonidos"]["renovado"]
     for estado, sonido in config["sonidos"].items():
+        sonido = config["sonidos"][estado] = sprites.SONIDOS_VIEJOS.get(sonido, sonido)
         if sonido != "ninguno" and sonido not in sprites.SONIDOS:
             config["sonidos"][estado] = CONFIG_DEFECTO["sonidos"][estado]
     for clave in ("omitir_si_enfocada", "permisos_desde_mascota", "boton_enfocar"):
