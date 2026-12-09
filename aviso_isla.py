@@ -104,6 +104,9 @@ def pintar_icono_aviso(p: QPainter, c: QPointF, estado: str, color: QColor) -> N
         p.drawLine(c + QPointF(4.5, -4.5), c + QPointF(-4.5, 4.5))
     elif estado == "limite":
         pintar_luna(p, c + QPointF(-1, 0.5), color, 6.0)
+    elif estado == "renovado":  # una flecha que da la vuelta: se renovó
+        p.drawArc(QRectF(c.x() - 5.5, c.y() - 5.5, 11, 11), 40 * 16, 280 * 16)
+        p.drawPolyline([c + QPointF(2.5, -7), c + QPointF(5.2, -4.4), c + QPointF(1.6, -2.8)])
     else:  # (pensando u otro): tres puntitos
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color)

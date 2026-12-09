@@ -157,6 +157,9 @@ class Bandeja(QSystemTrayIcon):
         self.vigia.directoryChanged.connect(lambda _: QTimer.singleShot(200, self.actualizar))
         self.reloj = QTimer(self, interval=30_000, timeout=self.actualizar)  # vence el silencio
         self.reloj.start()
+        # Si se había agotado el límite de uso, avisa cuando se renueva (mira la hora: aguanta la suspensión).
+        self.timer_renovacion = QTimer(self, interval=20_000, timeout=self.revisar_renovacion)
+        self.timer_renovacion.start()
         self.color = None
         self.nueva = None
         self.barra = None
@@ -191,6 +194,15 @@ class Bandeja(QSystemTrayIcon):
         if os.name == "nt":
             ctypes.windll.user32.AllowSetForegroundWindow(-1)
         m.lanzar_desacoplado([str(DIR / "ajustes.py"), "--actualizar"])
+
+    def revisar_renovacion(self) -> None:
+        if m.renovacion_vencida():
+            try:
+                config = m.cargar_config()
+                idiomas.usar(config["idioma"])
+                m.avisar_renovacion(config)
+            except Exception:
+                m.log("error al avisar la renovación:\n" + traceback.format_exc())
 
     def actualizar(self) -> None:
         config = m.cargar_config()

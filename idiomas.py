@@ -101,6 +101,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Ir a la terminal": {"en": "Go to terminal", "pt": "Ir ao terminal"},
     "Denegado": {"en": "Denied", "pt": "Negado"},
     "Zzz… se terminó el límite de uso": {"en": "Zzz… out of usage for now", "pt": "Zzz… o limite de uso acabou"},
+    "¡Se renovaron tus tokens!": {"en": "Your tokens are back!", "pt": "Seus tokens voltaram!"},
     "Me despierto a las {hora}": {"en": "I'll wake up at {hora}", "pt": "Acordo às {hora}"},
     "Me despierto cuando me vuelvas a escribir": {"en": "I'll wake up when you write to me again",
                                                   "pt": "Acordo quando você me escrever de novo"},
@@ -146,6 +147,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Pensando": {"en": "Thinking", "pt": "Pensando"},
     "Subagente": {"en": "Subagent", "pt": "Subagente"},
     "Límite": {"en": "Limit", "pt": "Limite"},
+    "Renovado": {"en": "Renewed", "pt": "Renovado"},
     "Error": {"en": "Error", "pt": "Erro"},
     # pestaña Notificación
     "Esquina de la pantalla": {"en": "Screen corner", "pt": "Canto da tela"},
