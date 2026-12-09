@@ -1394,6 +1394,7 @@ def tiene_entrada(aspecto) -> bool:
 
 ESTADOS = {"listo": cuadros_listo, "permiso": cuadros_permiso, "error": cuadros_error, "caminar": cuadros_caminar,
            "pensando": cuadros_pensando, "subagente": cuadros_subagente, "limite": cuadros_limite,
+           "renovado": cuadros_listo,
            "idle": cuadros_idle, "idle_mirar": cuadros_idle_mirar, "idle_saltito": cuadros_idle_saltito,
            "idle_bostezo": cuadros_idle_bostezo, "idle_saludo": cuadros_idle_saludo,
            "entrada": cuadros_entrada, "salida": cuadros_salida}

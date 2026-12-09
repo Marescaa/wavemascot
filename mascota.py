@@ -52,6 +52,7 @@ CONFIG = CONFIG_DIR / "config.json"
 LOG = CONFIG_DIR / "mascota.log"  # junto a la config: la carpeta del programa puede no ser escribible
 IMAGENES = CONFIG_DIR / "imagenes"  # PNG/GIF propios subidos desde ajustes
 PEDIDOS = CONFIG_DIR / "permisos"    # los pedidos de permiso que muestra la Dynamic Island (pedidos.py)
+RENOVACION = CONFIG_DIR / "renovacion"  # a qué hora (epoch) se renueva el límite de uso que se agotó
 AVISOS = CONFIG_DIR / "avisos"       # los avisos comunes que van a la Dynamic Island (pedidos.py)
 SESIONES = CONFIG_DIR / "sesiones"  # cuándo empezó la tarea de cada sesión (para la duración)
 INDEFINIDO = 4_102_444_800  # 1/1/2100: "silenciada hasta que la reactive" (el botón No molestar)
@@ -77,6 +78,7 @@ ESTADOS = {
     "pensando": {"mensaje": "Pensando…", "acento": "#A99CF5"},
     "subagente": {"mensaje": "Terminó un subagente", "acento": "#5BC0F8"},
     "limite": {"mensaje": "Llegué al límite de uso", "acento": "#FFA94D"},
+    "renovado": {"mensaje": "¡Se renovaron tus tokens!", "acento": "#2DD4BF"},
     "idle": {"mensaje": "", "acento": "#B3A39A"},  # la compañera descansando
 }
 ALIAS = {
@@ -88,7 +90,8 @@ ALIAS = {
 TEMAS = ("oscuro", "claro", "acento")
 MODOS = ("aviso", "compania")
 AVISOS_EN = ("mascota", "isla", "ambas")
-EVENTOS = ("Stop", "Notification", "UserPromptSubmit", "SubagentStop", "StopFailure")
+# ("Renovacion" no es un hook de Claude Code: lo dispara la bandeja cuando se renueva el límite de uso.)
+EVENTOS = ("Stop", "Notification", "UserPromptSubmit", "SubagentStop", "StopFailure", "Renovacion")
 NO_SE_APRUEBAN = ("AskUserQuestion", "ExitPlanMode")  # no son permisos de verdad: los responde la terminal
 # Lo más que el hook PermissionRequest espera tu respuesta en Telegram: Claude Code lo corta a los 600 s
 # (el timeout que pone el instalador), así que queda margen para devolver la decisión.
@@ -99,7 +102,8 @@ PIXEL_ASSET = sprites.ESCALA  # cada pixel de arte ocupa 4x4 en los GIF dibujado
 LADO_ARTE = sprites.LADO       # lado de la grilla de la mascota, en píxeles de arte
 TAMANOS = (2, 5)  # px lógicos por pixel de arte: de chica a enorme
 EVENTO_POR_ESTADO = {"listo": "Stop", "permiso": "Notification", "pensando": "UserPromptSubmit",
-                     "subagente": "SubagentStop", "limite": "StopFailure", "error": "StopFailure"}
+                     "subagente": "SubagentStop", "limite": "StopFailure", "error": "StopFailure",
+                     "renovado": "Renovacion"}
 CONFIG_DEFECTO = {
     "esquina": "arriba-derecha",
     "duracion": 5,
@@ -129,14 +133,14 @@ CONFIG_DEFECTO = {
     # barra de tareas y dar una caminatita de vez en cuando.
     "vida": {"idle": True, "mirada": True, "chiquita": True, "pasear": True},
     "sonidos": {"listo": "arpegio", "permiso": "doble", "pensando": "ninguno", "subagente": "pop",
-                "limite": "grave", "error": "triste"},
+                "limite": "grave", "error": "triste", "renovado": "campana"},
     "tema": "oscuro",
     "idioma": idiomas.POR_DEFECTO,  # en, es o pt: la banderita de los ajustes
     # Avisos a Telegram (celular.py) por el bot oficial: la llave de esta instalación en el servidor y el
     # nombre de quien la vinculó en Telegram.
     "celular": {"activo": False, "llave": "", "conectado": False, "nombre": "", "solo_ausente": True, "minutos": 3,
                 "gif": True, "estados": {"listo": True, "permiso": True, "subagente": False, "limite": True,
-                                         "error": True},
+                                         "error": True, "renovado": True},
                 # Permitir / Denegar desde Telegram, y cuántos segundos se espera tu respuesta.
                 "permisos": True, "espera_permisos": 240},
     # Buscar versiones nuevas (actualizacion.py); "ignorada": la versión a la que le dijiste "Ahora no".
@@ -342,6 +346,41 @@ def normalizar_estado(valor: str) -> str:
     return v
 
 
+def avisar_renovacion(config: dict) -> None:
+    """"Se renovaron tus tokens", en la pantalla y en Telegram. Sigue los interruptores del aviso de
+    evento; no se calla porque la terminal tenga el foco."""
+    evento = {"hook_event_name": "Renovacion"}
+    mensaje = t("¡Se renovaron tus tokens!")
+    sonido = config["sonidos"].get("renovado", "ninguno") if config["sonido"] else ""
+    motivo_celular = motivo_para_no_mandar_al_celular(config, evento, "renovado", ventanas.segundos_inactivo())
+    if not motivo_celular:
+        mandar_al_celular({"estado": "renovado", "sesion": "renovacion", "mensaje": mensaje, "resumen": "",
+                           "meta": "", "aspecto": config["aspecto"], "imagen": config["imagen"],
+                           "gif": config["celular"]["gif"]})
+    motivo = motivo_para_no_avisar(config, evento, "renovado", None, 0)
+    if motivo:
+        log(f"renovación del límite: no se avisa porque {motivo}")
+        return
+    aviso = {"estado": "renovado", "mensaje": mensaje, "resumen": "", "meta": "", "duracion": config["duracion"],
+             "esquina": config["esquina"], "sonido": sonido, "ventana": 0, "sesion": "", **apariencia(config)}
+    import pedidos
+    lista = config["avisos_en"] != "mascota" and config["barra"]["activa"] and pedidos.isla_viva(AVISOS)
+    a_mascota, a_isla = destinos_aviso(config, lista)
+    if a_isla:
+        try:
+            pedidos.anotar_aviso(AVISOS, {"estado": "renovado", "mensaje": mensaje, "sesion": "",
+                                          "titulo": "Claude Code", "detalle": "", "ventana": 0,
+                                          "segundos": config["duracion"], "sonido": "" if a_mascota else sonido})
+        except OSError as e:
+            log(f"no se pudo dejar el aviso para la isla ({e}): va a la mascota")
+            a_mascota = True
+    if a_mascota:
+        lanzar_ventana(aviso)
+    elif aviso["modo"] == "compania":
+        lanzar_ventana({**aviso, "mensaje": "", "sonido": ""})
+    log("renovación del límite: avisado")
+
+
 def parsear(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Mascota de escritorio para los avisos de Claude Code.")
     p.add_argument("--estado", type=normalizar_estado, default="listo", help="listo | permiso | error")
@@ -460,6 +499,16 @@ def hora_de_reinicio(texto: str, ahora: datetime | None = None) -> float | None:
     m = re.search(r"\|(\d{10})\b", texto or "")
     if m:
         return float(m.group(1))
+    # El límite semanal trae la fecha ("resets Apr 23, 4pm"): sin esto el día se leería como la hora.
+    fecha = re.search(r"resets?\s+(?:on\s+)?(?:[a-z]{3,9},?\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+                      r"\s+(\d{1,2})\b(?:\s*,|\s+at\b)?\s*", texto or "", re.I)
+    if not fecha and re.search(r"resets?\s+(?:in\b|on\b|\d{1,2}\s+[a-z]{3,}\b)", texto or "", re.I):
+        return None  # una forma de fecha que no entiendo ("in 3 hours", "10 Dec"): mejor no avisar que avisar mal
+    if fecha:
+        resto = texto[fecha.end():]
+        if not re.match(r"\d", resto):  # fecha sin hora: no se sabe cuándo
+            return None
+        texto = "resets " + resto
     m = re.search(r"(?:resets?|reinicia|renueva)\D{0,12}?(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?", texto or "", re.I)
     if not m:
         return None
@@ -472,9 +521,40 @@ def hora_de_reinicio(texto: str, ahora: datetime | None = None) -> float | None:
     if hora > 23 or minuto > 59:
         return None
     reinicio = ahora.replace(hour=hora, minute=minuto, second=0, microsecond=0)
-    if reinicio <= ahora:  # "3pm" ya pasó hoy: es mañana
+    if fecha:
+        meses = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+        try:
+            reinicio = reinicio.replace(month=meses.index(fecha.group(1).lower()) + 1, day=int(fecha.group(2)))
+            if reinicio < ahora - timedelta(days=1):  # "Jan 2" visto en diciembre (si pasó hace minutos, ya venció)
+                reinicio = reinicio.replace(year=reinicio.year + 1)
+        except ValueError:
+            return None
+    elif reinicio <= ahora:  # "3pm" ya pasó hoy: es mañana
         reinicio += timedelta(days=1)
     return reinicio.timestamp()
+
+
+def anotar_renovacion(momento: float) -> None:
+    """Deja anotado cuándo avisar que se renovó el límite; el ícono de la bandeja lo mira cada tanto."""
+    try:
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        RENOVACION.write_text(str(momento), encoding="utf-8")
+    except OSError as e:
+        log(f"no se pudo anotar la renovación del límite: {e}")
+
+
+def renovacion_vencida(ahora: float | None = None) -> bool:
+    """¿Ya se renovó el límite anotado y falta avisarlo? Lo borra al verlo: avisa una sola vez. Si pasó
+    hace más de 6 horas (la compu estaba apagada) se descarta sin avisar."""
+    ahora = ahora or time.time()
+    try:
+        momento = float(RENOVACION.read_text(encoding="utf-8"))
+        if ahora < momento:
+            return False
+        RENOVACION.unlink()
+    except (OSError, ValueError):
+        return False
+    return ahora - momento < 6 * 3600
 
 
 # Lo que no se ve pero cambia lo que se aprueba: marcas que dan vuelta o reordenan el texto (U+061C, U+200E/F,
@@ -1556,7 +1636,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.timer_despertar.stop()
             if estado == "limite" and self.compania and self.despertar:
                 faltan = self.despertar - time.time()
-                self.timer_despertar.start(int(min(max(faltan, 1), 86_400) * 1000))
+                self.timer_despertar.start(int(min(max(faltan, 1), 7 * 86_400) * 1000))
 
         def cargar(self, estado: str, mirada=None, chico: bool = False) -> list:
             """Cuadros del estado; chico = un tamaño menos (la compañera en reposo), nítido igual."""
@@ -1782,7 +1862,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.hacer_extra("idle_bostezo")
 
         def contar_que_duerme(self) -> None:
-            hasta = (t("Me despierto a las {hora}", hora=f"{datetime.fromtimestamp(self.despertar):%H:%M}")
+            hasta = (t("Me despierto a las {hora}", hora=datetime.fromtimestamp(self.despertar).strftime(
+                         "%H:%M" if self.despertar - time.time() < 20 * 3600 else "%d/%m %H:%M"))
                      if self.despertar else t("Me despierto cuando me vuelvas a escribir"))
             self.mensaje = t("Zzz… se terminó el límite de uso")
             self.cartel.medir(self.mensaje, hasta, "")
@@ -2299,6 +2380,17 @@ def main() -> int:
         if nombre == "StopFailure":
             estado = "limite" if evento.get("error") == "rate_limit" else "error"
         anfitriona = ventanas.ventana_anfitriona() if evento else 0
+        reinicio = None
+        if estado == "limite":  # se anota antes de decidir si se avisa: la renovación se avisa igual
+            texto = " ".join(str(evento.get(c) or "") for c in ("last_assistant_message", "error_details"))
+            reinicio = hora_de_reinicio(texto)
+            if not reinicio:  # del transcript solo vale el aviso de límite, no cualquier respuesta de Claude
+                texto = ultimo_mensaje_del_transcript(evento.get("transcript_path"))
+                if re.search(r"hit your [\w -]{0,20}limit|usage limit reached", texto, re.I):
+                    reinicio = hora_de_reinicio(texto)
+            if reinicio and nombre == "StopFailure":
+                anotar_renovacion(reinicio)
+                log(f"límite de uso: se renueva {datetime.fromtimestamp(reinicio):%d/%m %H:%M}")
         if nombre == "UserPromptSubmit":
             registrar_inicio(evento, anfitriona)
         if args.compania:
@@ -2391,8 +2483,7 @@ def main() -> int:
             **apariencia(config),
         }
         if estado == "limite":  # la compañera duerme hasta que se renueve el límite
-            aviso["despertar"] = hora_de_reinicio(" ".join(str(evento.get(c) or "") for c in
-                                                           ("last_assistant_message", "error_details")))
+            aviso["despertar"] = reinicio
         log(f"evento={nombre} estado={estado} mensaje={aviso['mensaje']!r} resumen={aviso['resumen'][:60]!r} "
             f"meta={aviso['meta']!r} aspecto={aviso['imagen'] or '-'.join(v for v in aviso['aspecto'].values() if isinstance(v, str))} "
             f"modo={aviso['modo']} tema={aviso['tema']} sonido={sonido or 'no'}"

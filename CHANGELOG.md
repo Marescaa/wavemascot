@@ -5,6 +5,12 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **"Your tokens are back" alert**: after you hit the usage limit, WaveMascot tells you when it resets. It is one
+  more row in Settings → Alerts, with its own on/off switch, sound and Telegram switch, a teal color, and it shows
+  on the Dynamic Island, on the mascot and on Telegram like the others. It needs the tray icon running.
+
 ### Changed
 
 - **README rebuilt around the Dynamic Island**, with new pictures of permission requests, the alert and the thin line.

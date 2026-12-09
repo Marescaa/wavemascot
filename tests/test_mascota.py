@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 from unittest import mock
@@ -16,6 +17,91 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 _CASA = tempfile.mkdtemp(prefix="wavemascot-pruebas-")
 with mock.patch.dict(os.environ, {"HOME": _CASA, "USERPROFILE": _CASA}):  # nada de tocar tu ~/.wavemascot
     import mascota as m  # noqa: E402
+
+
+class RenovacionDelLimite(unittest.TestCase):
+    def hora(self, texto, ahora=datetime(2026, 12, 8, 14, 26)):
+        momento = m.hora_de_reinicio(texto, ahora)
+        return momento and datetime.fromtimestamp(momento)
+
+    def test_mensajes_reales(self):
+        self.assertEqual(self.hora("You've hit your 5-hour limit · resets 4:30pm (America/Buenos_Aires)"),
+                         datetime(2026, 12, 8, 16, 30))
+        self.assertEqual(self.hora("You've hit your session limit · resets 10pm (America/Buenos_Aires)"),
+                         datetime(2026, 12, 8, 22))
+        self.assertEqual(self.hora("You've hit your limit · resets 1am"), datetime(2026, 12, 9, 1))
+
+    def test_limite_semanal_con_fecha(self):
+        self.assertEqual(self.hora("You've hit your limit · resets Dec 10, 4pm"), datetime(2026, 12, 10, 16))
+        self.assertEqual(self.hora("resets Jan 2 at 9am"), datetime(2027, 1, 2, 9))
+        for texto in ("Resets Dec 10, 4pm", "resets Dec 10,4pm", "resets Wed, Dec 10, 4pm"):
+            self.assertEqual(self.hora(texto), datetime(2026, 12, 10, 16), texto)
+        self.assertIsNone(self.hora("resets Dec 10"))
+
+    def test_sin_texto_en_el_evento_sale_del_transcript(self):
+        evento = {"hook_event_name": "StopFailure", "error": "rate_limit"}
+        aviso = "You've hit your 5-hour limit · resets 4:30pm (America/Argentina/Buenos_Aires)"
+        with mock.patch.object(m, "leer_evento", return_value=evento), \
+                mock.patch.object(m, "ultimo_mensaje_del_transcript", return_value=aviso), \
+                mock.patch.object(m, "motivo_para_no_avisar", return_value="la terminal tiene el foco"), \
+                mock.patch.object(m.ventanas, "ventana_anfitriona", return_value=0), \
+                mock.patch.object(m.sys, "argv", ["mascota.py"]):
+            m.main()
+        momento = datetime.fromtimestamp(float(m.RENOVACION.read_text()))
+        m.RENOVACION.unlink()
+        self.assertEqual((momento.hour, momento.minute), (16, 30))
+
+    def test_una_respuesta_cualquiera_no_anota_nada(self):
+        evento = {"hook_event_name": "StopFailure", "error": "rate_limit"}
+        with mock.patch.object(m, "leer_evento", return_value=evento), \
+                mock.patch.object(m, "ultimo_mensaje_del_transcript", return_value="It resets 5 times per loop."), \
+                mock.patch.object(m, "motivo_para_no_avisar", return_value="la terminal tiene el foco"), \
+                mock.patch.object(m.ventanas, "ventana_anfitriona", return_value=0), \
+                mock.patch.object(m.sys, "argv", ["mascota.py"]):
+            m.main()
+        self.assertFalse(m.RENOVACION.exists())
+
+    def test_el_aviso_es_un_evento_mas(self):
+        config = {**m.CONFIG_DEFECTO, "avisos_en": "isla", "sonido": True}
+        config["barra"] = {**m.CONFIG_DEFECTO["barra"], "activa": True}
+        self.assertEqual(m.EVENTO_POR_ESTADO["renovado"], "Renovacion")
+        self.assertIn("renovado", config["sonidos"])
+        self.assertIn("renovado", config["celular"]["estados"])
+        with mock.patch.object(m, "motivo_para_no_avisar", return_value="") as motivo,                 mock.patch.object(m, "motivo_para_no_mandar_al_celular", return_value="no") as celular,                 mock.patch.object(m, "lanzar_ventana") as ventana,                 mock.patch("pedidos.isla_viva", return_value=True),                 mock.patch("pedidos.anotar_aviso") as isla:
+            m.avisar_renovacion(config)
+        self.assertEqual(motivo.call_args.args[2], "renovado")
+        self.assertEqual(celular.call_args.args[2], "renovado")
+        ventana.assert_not_called()
+        aviso = isla.call_args.args[1]
+        self.assertEqual((aviso["estado"], aviso["sonido"]), ("renovado", "campana"))
+
+    def test_apagado_en_los_ajustes_no_avisa(self):
+        config = {**m.CONFIG_DEFECTO, "eventos": {**m.CONFIG_DEFECTO["eventos"], "Renovacion": False}}
+        self.assertIn("Renovacion", m.motivo_para_no_avisar(config, {"hook_event_name": "Renovacion"}, "renovado", None, 0))
+
+    def test_avisa_una_sola_vez(self):
+        m.anotar_renovacion(1000.0)
+        self.assertFalse(m.renovacion_vencida(999))
+        self.assertTrue(m.renovacion_vencida(1001))
+        self.assertFalse(m.renovacion_vencida(1002))
+
+    def test_si_paso_hace_mucho_no_avisa(self):
+        m.anotar_renovacion(1000.0)
+        self.assertFalse(m.renovacion_vencida(1000 + 7 * 3600))
+        self.assertFalse(m.RENOVACION.exists())
+
+    def test_se_anota_aunque_el_aviso_se_calle(self):
+        evento = {"hook_event_name": "StopFailure", "error": "rate_limit",
+                  "last_assistant_message": "You've hit your 5-hour limit · resets 4:30pm"}
+        with mock.patch.object(m, "leer_evento", return_value=evento), \
+                mock.patch.object(m, "motivo_para_no_avisar", return_value="la terminal tiene el foco"), \
+                mock.patch.object(m, "lanzar_ventana") as ventana, \
+                mock.patch.object(m.ventanas, "ventana_anfitriona", return_value=0), \
+                mock.patch.object(m.sys, "argv", ["mascota.py"]):
+            m.main()
+        ventana.assert_not_called()
+        self.assertTrue(m.RENOVACION.exists())
+        m.RENOVACION.unlink()
 
 
 class DondeLleganLosAvisos(unittest.TestCase):

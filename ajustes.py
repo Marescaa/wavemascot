@@ -60,9 +60,9 @@ from animacion import Resorte, Velo, mezcla, reducir_movimiento  # noqa: E402
 
 CANAL_AJUSTES = m.CANAL + "-ajustes"
 NOMBRES_ESTADO = {"listo": "Listo", "permiso": "Permiso", "pensando": "Pensando", "subagente": "Subagente",
-                  "limite": "Límite", "error": "Error"}
-ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "error")
-ESTADOS_CELULAR = ("listo", "permiso", "subagente", "limite", "error")  # "pensando" no llega al celular
+                  "limite": "Límite", "renovado": "Renovado", "error": "Error"}
+ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "renovado", "error")
+ESTADOS_CELULAR = ("listo", "permiso", "subagente", "limite", "renovado", "error")  # "pensando" no llega al celular
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
 # Las secciones, agrupadas como los módulos: arriba lo que comparten (avisos, permisos, celular), después la
 # Herramienta (isla, uso, proyectos) y la Mascota (cómo se ve y cómo aparece); General va abajo de todo.
@@ -87,11 +87,13 @@ NOMBRES_ESQUINA = {"arriba-derecha": "Arriba a la derecha", "arriba-izquierda": 
 NOMBRES_TAMANO = {2: "Chica", 3: "Mediana", 4: "Grande", 5: "Enorme"}
 # Lo que mostraría cada aviso sin plantilla, y valores de ejemplo para la vista previa.
 AUTOMATICO = {"listo": "¡Listo! Terminé", "permiso": "Necesito permiso para usar Bash", "error": "Error de la API",
-              "pensando": "Pensando…", "subagente": "Terminó el subagente Explore", "limite": "Llegué al límite de uso"}
+              "pensando": "Pensando…", "subagente": "Terminó el subagente Explore", "limite": "Llegué al límite de uso",
+              "renovado": "¡Se renovaron tus tokens!"}
 EJEMPLO = {"proyecto": "mi-proyecto", "chat": "Título del chat"}
 RESUMEN_EJEMPLO = {"listo": "Agregué la validación y los tests pasan.", "permiso": "npm install --save-dev vitest",
                    "pensando": "Arreglá el bug del login", "subagente": "Encontré 3 archivos que usan el hook.",
                    "limite": "Claude usage limit reached. Your limit will reset at 3pm.",
+                   "renovado": "",  # como el aviso real (bandeja.revisar_renovacion): solo el mensaje
                    "error": "API Error: 500 Internal server error"}
 # Recortes (en píxeles de arte) de las miniaturas de cada parte del vestuario.
 RECORTES = {"cabeza": (12, 18, 44, 42), "ropa": (10, 30, 46, 55), "accesorio": (12, 25, 44, 43),
@@ -3287,10 +3289,15 @@ class Ajustes(QWidget):
                  t(EJEMPLO["proyecto"]) if c["contenido"]["proyecto"] else "",
                  t(EJEMPLO["chat"]) if c["contenido"]["chat"] else ""]
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
-        if c["boton_enfocar"]:
+        if c["boton_enfocar"] and estado != "renovado":  # la renovación no es de ninguna sesión
             botones.append("enfocar")
+        if estado == "renovado":
+            datos = ["", "", ""]
         aviso_isla = None
-        if c["avisos_en"] != "mascota":  # como lo arma el hook (mascota.main): el chat o el proyecto, y abajo
+        if estado == "renovado" and c["avisos_en"] != "mascota":
+            aviso_isla = {"estado": estado, "mensaje": self.mensaje_de_ejemplo()[:120], "ventana": 0,
+                          "titulo": "Claude Code", "detalle": ""}
+        elif c["avisos_en"] != "mascota":  # como lo arma el hook (mascota.main): el chat o el proyecto, y abajo
             chat, proyecto = t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])  # el mensaje, cuánto duró y el proyecto
             aviso_isla = {"estado": estado, "mensaje": self.mensaje_de_ejemplo()[:120], "ventana": 1,
                           "titulo": chat if c["contenido"]["chat"] else proyecto,
