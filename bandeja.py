@@ -166,6 +166,11 @@ class Bandeja(QSystemTrayIcon):
         self.iniciada = False  # al abrir la app la isla se prende sola: ahí no se avisa nada
         self.actualizar()
         self.iniciada = True
+        # El mensaje en vivo de Telegram (envivo.py): comparte con la isla el Lector de las sesiones.
+        import envivo
+        self.envivo = envivo.EnVivo()
+        self.envivo.start()
+        QApplication.instance().aboutToQuit.connect(self.envivo.parar.set)
         # Versiones nuevas: un rato después de arrancar (no compite con el inicio de Windows) y cada 3 horas.
         self.version_nueva.connect(self.al_encontrar_version)
         self.timer_version = QTimer(self, interval=3 * 3600 * 1000, timeout=self.buscar_version)

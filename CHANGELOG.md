@@ -3,6 +3,22 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Live message on Telegram**: while you're away, one pinned message keeps updating, silently, with how each session
+  is going (what it's doing, how many tasks of its list it finished, how long it has been working and how long is
+  left), like the Dynamic Island on your phone. When you come back it freezes with "You're back at the computer", and
+  the next time you leave a new one replaces it. On by default; switch it off in Settings → Phone → Live message.
+
+### Changed
+
+- **Shorter Telegram alerts with Wave stickers**: each alert is now one line with the project and time, and the
+  summary folded (tap to open it). Instead of the big pixel-art GIF, Wave comes as a small animated sticker in the
+  new smooth style and in your mascot's color: happy when something finishes, sad when it fails, asleep at the usage
+  limit. Permission requests stay text only. Your own image (Appearance), if you picked one, still goes as before.
+
 ## [1.4.11] - 2026-12-09
 
 ### Added

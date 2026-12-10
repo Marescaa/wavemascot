@@ -71,8 +71,9 @@ Heads, clothes and accessories work with every style.
 
 ## On your phone
 
-Notices reach Telegram with Wave animated, and permission requests come with **Allow** and **Deny**. Free for
-everyone.
+While you're away, a pinned **live message** at the top of the chat keeps updating with how each session is going.
+Notices are short, with an animated Wave sticker when something finishes or fails, and permission requests come
+with **Allow** and **Deny**. Free for everyone.
 
 <img src="capturas/en/telegram.gif" width="320" alt="Telegram chat: a notice with Wave animated and a permission approved">
 

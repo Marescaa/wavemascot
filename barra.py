@@ -173,8 +173,12 @@ class Lector(threading.Thread):
         self.parar = threading.Event()
         self.analisis = estadisticas.Analisis(monitor.carpeta, m.CONFIG_DIR / "cache" / "uso.json")
         self.analisis.cancelado = self.parar.is_set
+        self.antes: Lector | None = None  # el compartido que se paró justo antes: este arranca cuando él termina
 
     def run(self) -> None:
+        if self.antes is not None:  # nunca dos a la vez guardando el historial (y sin trabar la isla esperando)
+            self.antes.join()
+            self.antes = None
         self.monitor.cancelado = self.parar.is_set
         try:
             self.monitor.aprender_del_pasado()
@@ -201,6 +205,36 @@ class Lector(threading.Thread):
                     m.log(f"[barra] error leyendo el uso: {e}")
             vuelta += 1
             self.parar.wait(1.5)
+
+
+# Un solo Lector por proceso: lo comparten la isla y el mensaje en vivo de Telegram (envivo.py). Dos a la vez
+# se pisarían el historial de duraciones (cada Estimador guarda el suyo entero en duraciones.json).
+_candado = threading.Lock()
+_compartido: Lector | None = None
+_usos = 0
+_anterior: Lector | None = None  # el último que se paró: el próximo arranca cuando él termina
+
+
+def tomar_lector() -> Lector:
+    global _compartido, _usos, _anterior
+    with _candado:
+        if _compartido is None:
+            _compartido = Lector(seguimiento.Monitor(HISTORIAL))
+            _compartido.antes, _anterior = _anterior, None  # espera al que se paró, en su propio hilo
+            _compartido.start()
+        _usos += 1
+        return _compartido
+
+
+def soltar_lector(lector: Lector) -> None:
+    global _compartido, _usos, _anterior
+    with _candado:
+        if lector is not _compartido:
+            return
+        _usos -= 1
+        if _usos <= 0:
+            lector.parar.set()
+            _anterior, _compartido, _usos = lector, None, 0
 
 
 FLOTANTE = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
@@ -260,8 +294,10 @@ class Barra(QWidget):
         # (30 px de más abajo: el rebote y la sombra de la isla más alta no se cortan)
         self.resize(ANCHO_ABIERTA + 2 * MARGEN, ARRIBA + CABECERA + MAX_FILAS * FILA + PIE + USO + 14 + MARGEN + 30)
 
-        self.lector = Lector(monitor or seguimiento.Monitor(HISTORIAL))
-        if leer:
+        # El de todos (tomar_lector), salvo en pruebas y capturas, que traen su propio Monitor o no leen.
+        self.compartido = monitor is None and leer
+        self.lector = tomar_lector() if self.compartido else Lector(monitor or seguimiento.Monitor(HISTORIAL))
+        if leer and not self.compartido:
             self.lector.start()
         self.sesiones: list[dict] = []        # las que se muestran (sin las quitadas con la ×)
         self.crudas: list[dict] = []          # todas las que leyó el Lector
@@ -430,7 +466,10 @@ class Barra(QWidget):
 
     def apagar(self) -> None:
         self.cerrar()
-        self.lector.parar.set()
+        if self.compartido:
+            soltar_lector(self.lector)
+        else:
+            self.lector.parar.set()
         if self.vidrio:
             self.vidrio.deleteLater()
             self.vidrio = None

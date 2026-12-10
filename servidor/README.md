@@ -11,6 +11,7 @@ npx wrangler login
 npx wrangler kv namespace create DATOS     # poné el id en wrangler.toml (una sola vez)
 npx wrangler secret put BOT_TOKEN          # el token de @BotFather (una sola vez, o al cambiarlo)
 python generar_imagenes.py                 # GIF y foto de perfil de Wave (necesita ffmpeg)
+python stickers.py                         # stickers de Wave para los avisos (necesita ffmpeg con libvpx-vp9)
 npx wrangler deploy
 curl https://wavemascot.wavemascot.workers.dev/setup   # webhook, descripción, comandos y foto
 ```
@@ -31,3 +32,13 @@ ya no hace falta ningún plan. Después de deployar, abrir `/setup` para que el 
 Con un `.dev.vars` (no se sube al repo) que tenga `BOT_TOKEN="falso"` y `TELEGRAM_FALSO="1"`:
 `npx wrangler dev --local --port 8799`. Con `TELEGRAM_FALSO` no sale nada a Telegram: lo que mandaría el bot queda en
 el log de wrangler.
+
+## Mensaje en vivo y stickers
+
+- `POST /v1/envivo` `{texto, id?, anterior?}`: con `id` edita ese mensaje (en silencio); sin `id`, o si Telegram ya no
+  deja editarlo, manda uno nuevo en silencio, lo fija y borra `anterior`. El id lo recuerda la app
+  (`celular-envivo.json`), así no se gasta ninguna escritura de KV: el plan gratis permite 1.000 por día.
+- `POST /v1/aviso` acepta `sticker: "<color>-<estado>"` (listo, error o limite): el sticker va primero, en silencio, y
+  el texto atrás. Los stickers de video no se pueden mandar por enlace: el Worker sube el `.webm` de
+  `publico/stickers` la primera vez y guarda el `file_id` en `stk:<nombre>`.
+- Para probar que se rehace un mensaje en vivo que ya no se puede editar: `TELEGRAM_FALSO="editar-falla"`.
