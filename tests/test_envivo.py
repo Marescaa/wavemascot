@@ -288,6 +288,26 @@ class Hilo(unittest.TestCase):
         self.hilo.vuelta()
         self.assertEqual(len(self.enviados), 2)
 
+    def test_una_herramienta_larga_no_pasa_a_terminada(self):
+        self.hilo.vuelta()                                   # trabajando con Bash
+        cuantos = len(self.enviados)
+        self.ahora += 31 * 60
+        self.lector.foto = (self.ahora, [])                  # un build que no escribe nada: el Monitor la suelta
+        self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), cuantos)        # ni "terminó" ni mensaje vacío
+
+    def test_al_volver_a_vincular_no_queda_la_pausa(self):
+        self.respuestas = [celular.ErrorCelular("el chat bloqueó al bot", 409, {"conectado": False})]
+        self.hilo.vuelta()
+        self.config["celular"]["conectado"] = False          # ajustes: registro nuevo
+        self.config["celular"]["llave"] = "y" * 40
+        self.ahora += 5
+        self.hilo.vuelta()
+        self.config["celular"]["conectado"] = True           # y lo vinculaste
+        self.ahora += 60
+        self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), 2)
+
     def test_se_acuerda_del_anterior_entre_reinicios(self):
         self.hilo.vuelta()
         self.assertEqual(envivo.EnVivo().anterior, 50)       # aunque sea viejo: desfijarlo se puede siempre

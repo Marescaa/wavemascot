@@ -139,6 +139,7 @@ class EnVivo(threading.Thread):
         self.enviado = 0.0
         self.ocupadas: set[str] = set()  # las sesiones trabajando en el último envío
         self.pausa_hasta = 0.0
+        self.llave: str | None = None     # con otra llave (volviste a vincular) no vale la pausa de la anterior
         guardado = _leer(ARCHIVO)
         if isinstance(guardado.get("id"), int):
             self.anterior = guardado["id"]
@@ -188,11 +189,14 @@ class EnVivo(threading.Thread):
         config = m.cargar_config()
         cel = config["celular"]
         conectado = bool(cel["llave"] and cel["conectado"])  # el chat sigue vinculado: se puede editar
+        if cel["llave"] != self.llave:
+            self.llave, self.pausa_hasta = cel["llave"], 0.0
         if not (conectado and cel["activo"] and cel["en_vivo"]):
             if conectado:  # apagaste Telegram o el mensaje en vivo en los ajustes: queda congelado
                 self.congelar(cel["llave"], "⏸ " + t("En pausa"))
             else:          # desconectado: ya no se puede editar, y el próximo chat puede ser otro
                 self.id, self.anterior, self.ultimo, self.ocupadas = None, None, "", set()
+                self.pausa_hasta, self.mostradas = 0.0, []
                 _borrar(ARCHIVO)
             self.soltar()
             self.desde = None
@@ -231,10 +235,12 @@ class EnVivo(threading.Thread):
         """Las que importan: las que trabajan o piden permiso, y las que se movieron desde que te fuiste."""
         desde = self.desde if self.desde is not None else ahora
         elegidas = [s for s in sesiones if ocupada(s, pidiendo) or (s.get("ultima") or 0) >= desde - 60]
-        # las que ya estaban en el mensaje y el Lector dejó de listar (30 min quietas) quedan como terminadas
+        # las que ya estaban en el mensaje y el Lector dejó de listar (30 min sin escribir nada) quedan como se
+        # vieron la última vez: una terminada sigue terminada, y una con una herramienta larga (un build) sigue
+        # trabajando, sin decir que terminó
         if self.id:
             vistas = {s.get("id") for s in elegidas}
-            elegidas += [{**s, "trabajando": False, "agentes": 0} for s in self.mostradas if s.get("id") not in vistas]
+            elegidas += [s for s in self.mostradas if s.get("id") not in vistas]
         return elegidas
 
     def run(self) -> None:
