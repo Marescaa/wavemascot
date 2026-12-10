@@ -1512,189 +1512,316 @@ def icono_app(lado: int, color="terracota"):
 
 # --- sonidos -------------------------------------------------------------------
 
-TASA = 22050
+TASA = 44100  # 44,1 kHz: el "aire" del vidrio vive arriba de los 11 kHz que dejaban afuera los 22 kHz de antes
 
 
-def nota(muestras, inicio, frec, dur, vol=1.0, frec_fin=None):
-    """Suma una nota suave: seno con un poco de armónicos y caída rápida."""
-    i0, n, fase = int(inicio * TASA), int(dur * TASA), 0.0
-    for i in range(min(n, len(muestras) - i0)):
-        f = frec if frec_fin is None else frec + (frec_fin - frec) * i / n
-        fase += 2 * math.pi * f / TASA
-        envolvente = min(1.0, i / (0.004 * TASA)) * (1 - i / n) ** 2.2
-        muestras[i0 + i] += vol * envolvente * (math.sin(fase) + 0.3 * math.sin(2 * fase)
-                                                 + 0.12 * math.sin(3 * fase))
+def midi(n):
+    """La frecuencia de una nota MIDI (69 = La 440)."""
+    return 440.0 * 2 ** ((n - 69) / 12)
 
 
-def sonido_arpegio():
-    m = [0.0] * int(0.6 * TASA)
-    for k, (frec, t) in enumerate([(1046.5, 0), (1318.5, 0.07), (1568.0, 0.14), (2093.0, 0.21)]):
-        nota(m, t, frec, 0.35 if k == 3 else 0.16, vol=1.0 if k == 3 else 0.8)
-    return m
+def _cerrar(muestras, segundos=0.02):
+    """Los últimos milisegundos bajan a cero: cortar una nota a mitad de onda hace clic."""
+    cola = min(len(muestras), int(segundos * TASA))
+    for k in range(cola):
+        muestras[len(muestras) - 1 - k] *= k / cola
+    return muestras
 
 
-def sonido_doble():
-    m = [0.0] * int(0.5 * TASA)
-    nota(m, 0, 880.0, 0.2)
-    nota(m, 0.13, 1318.5, 0.32)
-    return m
+def mazo(frec, dur, parciales=((1, 1.0, 1.0),), tau=0.3, ataque=0.002, golpe=0.0, frec_fin=None, glide=0.05):
+    """Una nota percutida. parciales: (múltiplo de la frecuencia, volumen, tau relativo); cada uno se apaga a
+    su ritmo, los agudos antes, como una barra de madera o una campana de verdad (los múltiplos no enteros
+    suenan a metal o vidrio). tau: segundos en que la nota cae a un tercio. golpe: el chasquido del mazo.
+    frec_fin: barrido de frecuencia (exponencial) durante glide segundos."""
+    n = int(dur * TASA)
+    salida = [0.0] * n
+    techo = frec * max(1.0, (frec_fin or frec) / frec)
+    na, ng = max(1, int(ataque * TASA)), max(1, int(glide * TASA))
+    for multiplo, v, tau_rel in parciales:
+        if techo * multiplo >= TASA / 2 * 0.9:  # pasaría de la mitad de la tasa: sonaría como otro tono
+            continue
+        caida, amp, fase = math.exp(-1 / (tau * tau_rel * TASA)), v, 0.0
+        for i in range(n):
+            f = frec if frec_fin is None else frec * (frec_fin / frec) ** min(1.0, i / ng)
+            fase += 2 * math.pi * f * multiplo / TASA
+            salida[i] += amp * math.sin(fase) * (i / na if i < na else 1.0)
+            amp *= caida
+    if golpe:  # unos milisegundos de ruido suavizado: el mazo que toca la barra
+        azar, filtrado, largo = random.Random(int(frec * 1000)), 0.0, int(0.006 * TASA)
+        for i in range(min(largo, n)):
+            filtrado += 0.3 * (azar.uniform(-1, 1) - filtrado)
+            salida[i] += golpe * filtrado * (1 - i / largo)
+    return _cerrar(salida)
 
 
-def sonido_triste():
-    m = [0.0] * int(0.75 * TASA)
-    nota(m, 0, 784.0, 0.18, 0.9)
-    nota(m, 0.15, 659.3, 0.18, 0.9)
-    nota(m, 0.30, 523.3, 0.4, 1.0, frec_fin=494.0)
-    return m
+def fm(frec, dur, tau=0.4, razon=1.0, indice=1.4, tau_indice=0.15, ataque=0.003, tine=0.0):
+    """Síntesis FM: una senoide modulada por otra. El índice cae rápido, así la nota arranca brillante y
+    queda redonda, como un piano eléctrico; tine suma la lengüeta aguda del ataque."""
+    n, w = int(dur * TASA), 2 * math.pi * frec / TASA
+    na = max(1, int(ataque * TASA))
+    tine = tine if frec * 14 < TASA / 2 * 0.9 else 0.0
+    salida = [0.0] * n
+    for i in range(n):
+        t = i / TASA
+        x = math.sin(w * i + indice * math.exp(-t / tau_indice) * math.sin(w * razon * i))
+        if tine:
+            x += tine * math.exp(-t / 0.04) * math.sin(w * 14 * i)
+        salida[i] = x * math.exp(-t / tau) * (i / na if i < na else 1.0)
+    return _cerrar(salida)
 
 
-def sonido_pop():
-    m = [0.0] * int(0.18 * TASA)
-    nota(m, 0, 520.0, 0.16, frec_fin=1250.0)
-    return m
+class Pista:
+    """Un sonido en estéreo: cada nota se suma con su paneo y al final pasa por una sala chica (terminar)."""
+
+    def __init__(self, dur):
+        n = int(dur * TASA)
+        self.izq, self.der = [0.0] * n, [0.0] * n
+
+    def sumar(self, inicio, muestras, vol=1.0, pan=0.0):
+        """pan: -1 izquierda, 0 centro, 1 derecha (a potencia constante)."""
+        angulo = (pan + 1) * math.pi / 4
+        gi, gd = vol * math.cos(angulo) * math.sqrt(2), vol * math.sin(angulo) * math.sqrt(2)
+        i0 = int(inicio * TASA)
+        for i, x in enumerate(muestras[:len(self.izq) - i0]):
+            self.izq[i0 + i] += gi * x
+            self.der[i0 + i] += gd * x
 
 
-def sonido_campana():
-    m = [0.0] * int(1.0 * TASA)
-    nota(m, 0, 1567.98, 0.9)
-    nota(m, 0, 3135.96, 0.5, vol=0.25)
-    return m
+def _sala(entrada, separar, realim, amortiguar):
+    """Reverberación tipo Freeverb: peines en paralelo (las reflexiones, cada vez más opacas) y pasatodos en
+    serie (las vuelven densas). separar corre los largos unas muestras: así cada oído oye otra sala."""
+    salida = [0.0] * len(entrada)
+    for largo in (1116, 1188, 1277, 1356, 1422, 1491):
+        buf, j, filtro = [0.0] * (largo + separar), 0, 0.0
+        tope = len(buf)
+        for i, x in enumerate(entrada):
+            y = buf[j]
+            filtro = y * (1 - amortiguar) + filtro * amortiguar
+            buf[j] = x + filtro * realim
+            j = j + 1 if j + 1 < tope else 0
+            salida[i] += y
+    for largo in (556, 441, 341):
+        buf, j = [0.0] * (largo + separar), 0
+        tope = len(buf)
+        for i, x in enumerate(salida):
+            y = buf[j]
+            buf[j] = x + y * 0.5
+            salida[i] = y - x
+            j = j + 1 if j + 1 < tope else 0
+    return salida
+
+
+def _rms(muestras):
+    return math.sqrt(sum(x * x for x in muestras) / max(1, len(muestras)))
+
+
+def terminar(pista, sala=0.2, tamano=0.5, opaca=0.35):
+    """Le suma la sala a la pista: sala es cuánto se oye (relativo al sonido seco), tamano cuánto dura la cola
+    y opaca cuánto se apagan los agudos en cada reflexión. Devuelve (izquierda, derecha)."""
+    seco = [(a + b) / 2 for a, b in zip(pista.izq, pista.der)]
+    realim = 0.7 + 0.28 * tamano
+    hi, hd = _sala(seco, 0, realim, opaca), _sala(seco, 23, realim, opaca)
+    g = sala * _rms(seco) / max(_rms(hi), _rms(hd), 1e-9)
+    return [a + g * h for a, h in zip(pista.izq, hi)], [b + g * h for b, h in zip(pista.der, hd)]
+
+
+# Timbres: (múltiplo, volumen, tau relativo). Pocos parciales a propósito: un aviso se oye mil veces al día y
+# tiene que ser limpio, una o dos notas claras y nada más.
+VIDRIO = ((1, 1.0, 1.0), (2.76, 0.1, 0.3))
+MARIMBA = ((1, 1.0, 1.0), (4.0, 0.16, 0.2))
+KALIMBA = ((1, 1.0, 1.0), (5.9, 0.1, 0.15))
+CAMPANA = ((1, 1.0, 1.0), (2.0, 0.22, 0.5), (2.74, 0.08, 0.3))
+CUENCO = ((1, 1.0, 1.0), (2.71, 0.3, 0.6))
+APAGADO = ((1, 1.0, 1.0), (4.0, 0.06, 0.2))  # un mazo blando, sin brillo
+
+
+def sonido_brillo():
+    """Dos notas de vidrio que suben una quinta (Mi, Si)."""
+    p = Pista(0.9)
+    p.sumar(0, mazo(midi(88), 0.3, VIDRIO, tau=0.09), vol=0.8)
+    p.sumar(0.09, mazo(midi(95), 0.7, VIDRIO, tau=0.2))
+    return terminar(p, sala=0.1, tamano=0.35)
+
+
+def sonido_llamado():
+    """Dos notas de piano eléctrico que suben una quinta (La, Mi): "che, mirá"."""
+    p = Pista(0.9)
+    p.sumar(0, fm(midi(81), 0.3, tau=0.1, indice=0.9, tau_indice=0.06), vol=0.85)
+    p.sumar(0.12, fm(midi(88), 0.7, tau=0.2, indice=0.9, tau_indice=0.08))
+    return terminar(p, sala=0.1, tamano=0.35)
+
+
+def sonido_toque():
+    """Un toquecito corto y redondo."""
+    p = Pista(0.25)
+    p.sumar(0, mazo(1300, 0.12, tau=0.03, frec_fin=950, glide=0.02))
+    return terminar(p, sala=0.06, tamano=0.2)
+
+
+def sonido_pausa():
+    """Dos notas graves y tibias que bajan (Sol, Re): "hasta acá"."""
+    p = Pista(1.5)
+    p.sumar(0, fm(midi(67), 0.4, tau=0.14, indice=0.8, tau_indice=0.08), vol=0.9)
+    p.sumar(0.15, fm(midi(62), 1.3, tau=0.3, indice=0.7, tau_indice=0.1))
+    return terminar(p, sala=0.12, tamano=0.4)
+
+
+def sonido_descenso():
+    """Una tercera menor que baja con mazo blando (Re, Si): algo salió mal, sin dramatismo."""
+    p = Pista(1.3)
+    p.sumar(0, mazo(midi(86), 0.35, APAGADO, tau=0.1), vol=0.85)
+    p.sumar(0.14, mazo(midi(83), 1.1, APAGADO, tau=0.24))
+    return terminar(p, sala=0.12, tamano=0.4)
+
+
+def sonido_amanecer():
+    """Tres notas de vidrio que suben (La, Re, Fa#): algo vuelve a empezar."""
+    p = Pista(1.2)
+    for k, (n, t) in enumerate(((81, 0.0), (86, 0.09), (90, 0.18))):
+        p.sumar(t, mazo(midi(n), 0.9 if k == 2 else 0.3, VIDRIO, tau=0.3 if k == 2 else 0.09),
+                vol=1.0 if k == 2 else 0.75)
+    return terminar(p, sala=0.14, tamano=0.45)
+
+
+def sonido_madera():
+    """Dos golpes de marimba, el segundo una quinta arriba (Sol, Re)."""
+    p = Pista(0.8)
+    p.sumar(0, mazo(midi(79), 0.3, MARIMBA, tau=0.08, golpe=0.08), vol=0.85)
+    p.sumar(0.085, mazo(midi(86), 0.6, MARIMBA, tau=0.15, golpe=0.08))
+    return terminar(p, sala=0.08, tamano=0.3)
+
+
+def sonido_acorde():
+    """Tres notas de piano eléctrico rasgueadas (Do, Mi, Sol)."""
+    p = Pista(1.4)
+    for k, n in enumerate((72, 76, 79)):
+        p.sumar(k * 0.03, fm(midi(n), 1.2, tau=0.4, indice=0.9, tau_indice=0.12), vol=0.7)
+    return terminar(p, sala=0.14, tamano=0.45)
+
+
+def sonido_destello():
+    """Una sola copa de vidrio, aguda."""
+    p = Pista(1.0)
+    p.sumar(0, mazo(midi(96), 0.9, VIDRIO, tau=0.28))
+    return terminar(p, sala=0.12, tamano=0.4)
 
 
 def sonido_burbuja():
-    m = [0.0] * int(0.45 * TASA)
-    for i, frec in enumerate((700.0, 950.0, 1250.0)):
-        nota(m, i * 0.09, frec, 0.12, frec_fin=frec * 1.6)
-    return m
+    """Una burbuja que sube."""
+    p = Pista(0.3)
+    p.sumar(0, mazo(500, 0.14, tau=0.045, frec_fin=1400, glide=0.07))
+    return terminar(p, sala=0.08, tamano=0.25)
 
 
-def sonido_suave():
-    m = [0.0] * int(0.7 * TASA)
-    nota(m, 0, 659.25, 0.6, vol=0.8)
-    nota(m, 0.12, 987.77, 0.55, vol=0.6)
-    return m
+def sonido_campana():
+    """Una campana chica y suave (La)."""
+    p = Pista(1.6)
+    p.sumar(0, mazo(midi(81), 1.5, CAMPANA, tau=0.5))
+    return terminar(p, sala=0.12, tamano=0.45)
 
 
-def sonido_grave():
-    m = [0.0] * int(0.8 * TASA)
-    nota(m, 0, 330.0, 0.35)
-    nota(m, 0.28, 247.0, 0.5, frec_fin=220.0)
-    return m
+def sonido_blip():
+    """Dos pulsos sintéticos cortos (Do#, Sol#)."""
+    p = Pista(0.45)
+    pulso = ((1, 1.0, 1.0), (3, 0.15, 0.5))
+    p.sumar(0, mazo(midi(85), 0.12, pulso, tau=0.035), vol=0.85)
+    p.sumar(0.1, mazo(midi(92), 0.2, pulso, tau=0.05))
+    return terminar(p, sala=0.06, tamano=0.2)
 
 
-def tono(muestras, inicio, frec, dur, vol=1.0, parciales=((1, 1.0),), ataque=0.004, caida=2.2, frec_fin=None):
-    """Una nota con sus parciales (múltiplo de la frecuencia, volumen): los que no son enteros suenan a
-    metal o vidrio. ataque: segundos hasta el máximo; caida: cuánto más rápido se apaga (más = más seco)."""
-    i0, n = int(inicio * TASA), int(dur * TASA)
-    techo = max(frec, frec_fin or frec)
-    # Lo que pasa de la mitad de la tasa de muestreo no se puede grabar: sonaría como otro tono, más grave.
-    parciales = [(multiplo, v) for multiplo, v in parciales if techo * multiplo < TASA / 2 * 0.95] or [(1, 1.0)]
-    fases = [0.0] * len(parciales)
-    for i in range(min(n, len(muestras) - i0)):
-        f = frec if frec_fin is None else frec * (frec_fin / frec) ** (i / n)  # barrido exponencial (suena parejo)
-        envolvente = min(1.0, i / max(1.0, ataque * TASA)) * (1 - i / n) ** caida
-        valor = 0.0
-        for j, (multiplo, v) in enumerate(parciales):
-            fases[j] += 2 * math.pi * f * multiplo / TASA
-            valor += v * math.sin(fases[j])
-        muestras[i0 + i] += vol * envolvente * valor
-
-
-def sonido_cristal():
-    m = [0.0] * int(1.3 * TASA)
-    vidrio = ((1, 1.0), (2.76, 0.32), (5.4, 0.12), (8.93, 0.05))  # parciales de una copa
-    tono(m, 0, 1760.0, 1.25, parciales=vidrio, caida=3.0)
-    tono(m, 0.004, 1764.0, 1.2, vol=0.5, parciales=vidrio, caida=3.2)  # un poquito desafinada: brilla
-    return m
-
-
-def sonido_marimba():
-    m = [0.0] * int(0.75 * TASA)
-    madera = ((1, 1.0), (3.93, 0.22), (9.2, 0.04))  # la barra de una marimba
-    for k, (frec, t) in enumerate(((523.25, 0), (659.25, 0.09), (783.99, 0.18))):
-        tono(m, t, frec, 0.5 if k == 2 else 0.3, vol=1.0 if k == 2 else 0.8, parciales=madera, caida=4.0)
-    return m
-
-
-def sonido_gota():
-    m = [0.0] * int(0.3 * TASA)
-    tono(m, 0, 620.0, 0.11, parciales=((1, 1.0), (2, 0.08)), caida=1.4, frec_fin=1900.0)
-    tono(m, 0.1, 1500.0, 0.16, vol=0.18, caida=3.0, frec_fin=1700.0)  # el eco del agua
-    return m
-
-
-def sonido_fanfarria():
-    m = [0.0] * int(0.95 * TASA)
-    bronce = ((1, 1.0), (2, 0.45), (3, 0.25), (4, 0.12))
-    for frec, t, d in ((783.99, 0, 0.1), (783.99, 0.11, 0.1), (1046.5, 0.22, 0.6)):
-        tono(m, t, frec, d, vol=0.8, parciales=bronce, ataque=0.012, caida=1.6)
-    for frec in (1318.5, 1568.0):  # el acorde del final
-        tono(m, 0.22, frec, 0.6, vol=0.45, parciales=bronce, ataque=0.012, caida=1.8)
-    return m
-
-
-def sonido_ding_dong():
-    m = [0.0] * int(1.4 * TASA)
-    timbre = ((1, 1.0), (2.0, 0.3), (3.01, 0.1))
-    tono(m, 0, 659.25, 0.75, parciales=timbre, caida=2.0)
-    tono(m, 0.45, 523.25, 0.95, parciales=timbre, caida=2.0)
-    return m
-
-
-def sonido_pajarito():
-    m = [0.0] * int(0.5 * TASA)
-    for t in (0, 0.16):
-        tono(m, t, 2600.0, 0.055, vol=0.9, caida=0.8, frec_fin=3900.0)
-        tono(m, t + 0.055, 3900.0, 0.06, vol=0.7, caida=1.6, frec_fin=3100.0)
-    return m
-
-
-def sonido_retro():
-    m = [0.0] * int(0.5 * TASA)
-    cuadrada = ((1, 1.0), (3, 1 / 3), (5, 1 / 5), (7, 1 / 7))  # casi una onda cuadrada: suena a 8 bits
-    for k, frec in enumerate((1046.5, 1318.5, 1568.0, 2093.0)):
-        tono(m, k * 0.06, frec, 0.07 if k < 3 else 0.26, vol=0.55, parciales=cuadrada, ataque=0.001,
-             caida=0.6 if k < 3 else 1.8)
-    return m
-
-
-def sonido_toc_toc():
-    import random
-    azar = random.Random(7)  # siempre el mismo golpe
-    m = [0.0] * int(0.45 * TASA)
-    for t in (0, 0.17):
-        tono(m, t, 210.0, 0.09, parciales=((1, 1.0), (2.3, 0.35)), ataque=0.001, caida=3.5, frec_fin=150.0)
-        i0 = int(t * TASA)
-        for i in range(int(0.012 * TASA)):  # el chasquido de los nudillos contra la madera
-            m[i0 + i] += 0.35 * (azar.random() * 2 - 1) * (1 - i / (0.012 * TASA)) ** 2
-    return m
+def sonido_eco():
+    """Dos notas de kalimba (Re, La) y un solo eco bajito."""
+    p = Pista(1.0)
+    for retraso, vol in ((0, 1.0), (0.24, 0.25)):
+        p.sumar(retraso, mazo(midi(86), 0.3, KALIMBA, tau=0.09), vol=0.8 * vol, pan=-0.4 if retraso else 0)
+        p.sumar(retraso + 0.09, mazo(midi(93), 0.5, KALIMBA, tau=0.15), vol=vol, pan=0.4 if retraso else 0)
+    return terminar(p, sala=0.08, tamano=0.3)
 
 
 def sonido_cuenco():
-    m = [0.0] * int(2.0 * TASA)
-    cuenco = ((1, 1.0), (2.71, 0.45), (5.03, 0.2), (8.1, 0.07))  # los parciales de un cuenco tibetano
-    tono(m, 0, 392.0, 1.95, parciales=cuenco, ataque=0.03, caida=1.6)
-    tono(m, 0, 394.5, 1.9, vol=0.6, parciales=cuenco, ataque=0.05, caida=1.7)  # el batido lento del metal
-    return m
+    """Un cuenco tibetano: entra despacio y queda vibrando."""
+    p = Pista(2.4)
+    p.sumar(0, mazo(midi(69), 2.3, CUENCO, tau=0.8, ataque=0.015))
+    return terminar(p, sala=0.14, tamano=0.5)
 
 
-# Sonidos para elegir en ajustes: id -> (nombre visible, generador).
-SONIDOS = {"arpegio": ("Arpegio", sonido_arpegio), "doble": ("Doble tono", sonido_doble),
-           "pop": ("Pop", sonido_pop), "campana": ("Campanita", sonido_campana),
-           "burbuja": ("Burbujas", sonido_burbuja), "suave": ("Suave", sonido_suave),
-           "triste": ("Triste", sonido_triste), "grave": ("Grave", sonido_grave),
-           "cristal": ("Cristal", sonido_cristal), "marimba": ("Marimba", sonido_marimba),
-           "gota": ("Gota", sonido_gota), "fanfarria": ("Fanfarria", sonido_fanfarria),
-           "ding_dong": ("Ding dong", sonido_ding_dong), "pajarito": ("Pajarito", sonido_pajarito),
-           "retro": ("Retro", sonido_retro), "toc_toc": ("Toc toc", sonido_toc_toc),
-           "cuenco": ("Cuenco", sonido_cuenco)}
+SONIDOS = {"brillo": ("Brillo", sonido_brillo), "llamado": ("Llamado", sonido_llamado),
+           "toque": ("Toque", sonido_toque), "pausa": ("Pausa", sonido_pausa),
+           "descenso": ("Descenso", sonido_descenso), "amanecer": ("Amanecer", sonido_amanecer),
+           "madera": ("Madera", sonido_madera), "acorde": ("Acorde abierto", sonido_acorde),
+           "destello": ("Destello", sonido_destello), "burbuja": ("Burbuja", sonido_burbuja),
+           "campana": ("Campanita", sonido_campana), "blip": ("Blip", sonido_blip),
+           "eco": ("Eco", sonido_eco), "cuenco": ("Cuenco", sonido_cuenco)}
+# Los sonidos de antes de la 1.4.12 y el nuevo que más se les parece: así nadie pierde lo que eligió.
+SONIDOS_VIEJOS = {"arpegio": "brillo", "doble": "llamado", "pop": "toque", "suave": "acorde", "triste": "descenso",
+                  "grave": "pausa", "cristal": "destello", "marimba": "madera", "gota": "burbuja",
+                  "fanfarria": "amanecer", "ding_dong": "campana", "pajarito": "eco", "retro": "blip",
+                  "toc_toc": "toque"}
 
 
-def guardar_wav(muestras, ruta):
-    pico = max(abs(x) for x in muestras) or 1.0
-    datos = b"".join(struct.pack("<h", int(32767 * 0.6 * x / pico)) for x in muestras)
+def _como_oye(izq, der):
+    """La mezcla mono filtrada como la oye el oído (ponderación K de ITU BS.1770: un estante de +4 dB arriba de
+    1,5 kHz y sin graves de 100 Hz para abajo), para medir el volumen: a igual energía, un vidrio agudo
+    suena más fuerte que una nota grave."""
+    def biquad(x, b0, b1, b2, a1, a2):
+        y, x1, x2, y1, y2 = [0.0] * len(x), 0.0, 0.0, 0.0, 0.0
+        for i, v in enumerate(x):
+            y[i] = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            x2, x1, y2, y1 = x1, v, y1, y[i]
+        return y
+
+    def normalizar(b0, b1, b2, a0, a1, a2):
+        return b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
+
+    w, ganancia = 2 * math.pi * 1500 / TASA, 10 ** (4 / 40)
+    alfa, c = math.sin(w) / (2 * 0.707), math.cos(w)
+    raiz = 2 * math.sqrt(ganancia) * alfa
+    estante = normalizar(ganancia * ((ganancia + 1) + (ganancia - 1) * c + raiz),
+                         -2 * ganancia * ((ganancia - 1) + (ganancia + 1) * c),
+                         ganancia * ((ganancia + 1) + (ganancia - 1) * c - raiz),
+                         (ganancia + 1) - (ganancia - 1) * c + raiz, 2 * ((ganancia - 1) - (ganancia + 1) * c),
+                         (ganancia + 1) - (ganancia - 1) * c - raiz)
+    w = 2 * math.pi * 100 / TASA
+    alfa, c = math.sin(w) / (2 * 0.5), math.cos(w)
+    sin_graves = normalizar((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + alfa, -2 * c, 1 - alfa)
+    return biquad(biquad([(a + b) / 2 for a, b in zip(izq, der)], *estante), *sin_graves)
+
+
+VOLUMEN_OBJETIVO = 0.2  # RMS de los 200 ms más fuertes: así una gota y un cuenco suenan igual de fuerte
+
+
+def guardar_wav(sonido, ruta):
+    """Guarda (izquierda, derecha) en WAV de 16 bits: corta el silencio del final, suaviza punta y cola,
+    empareja el volumen con los demás sonidos y redondea los picos sin recortarlos."""
+    izq, der = list(sonido[0]), list(sonido[1])
+    pico = max(max(map(abs, izq)), max(map(abs, der))) or 1.0
+    fin = len(izq)
+    while fin > 1 and abs(izq[fin - 1]) < pico * 0.002 and abs(der[fin - 1]) < pico * 0.002:
+        fin -= 1
+    fin = min(len(izq), fin + int(0.01 * TASA))
+    izq, der = izq[:fin], der[:fin]
+    entrada, salida = int(0.002 * TASA), min(fin // 4, int(0.08 * TASA))
+    for k in range(entrada):
+        izq[k] *= k / entrada
+        der[k] *= k / entrada
+    for k in range(salida):
+        izq[fin - 1 - k] *= (k / salida) ** 2
+        der[fin - 1 - k] *= (k / salida) ** 2
+    ventana, paso = min(fin, int(0.2 * TASA)), int(0.01 * TASA)
+    acumulado = [0.0]
+    for x in _como_oye(izq, der):
+        acumulado.append(acumulado[-1] + x * x)
+    fuerte = max(math.sqrt((acumulado[i + ventana] - acumulado[i]) / ventana)
+                 for i in range(0, fin - ventana + 1, paso))
+    g = VOLUMEN_OBJETIVO / (fuerte or 1.0)
+
+    def limitar(x):  # hasta 0,7 pasa igual; arriba se curva suave hacia 0,98
+        x *= g
+        return x if abs(x) < 0.7 else math.copysign(0.7 + 0.28 * math.tanh((abs(x) - 0.7) / 0.28), x)
+
+    datos = b"".join(struct.pack("<hh", int(32767 * limitar(a)), int(32767 * limitar(b))) for a, b in zip(izq, der))
     with wave.open(str(ruta), "wb") as w:
-        w.setnchannels(1)
+        w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(TASA)
         w.writeframes(datos)

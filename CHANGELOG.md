@@ -18,6 +18,10 @@ and the project uses [semantic versioning](https://semver.org/).
   summary folded (tap to open it). Instead of the big pixel-art GIF, Wave comes as a small animated sticker in the
   new smooth style and in your mascot's color: happy when something finishes, sad when it fails, asleep at the usage
   limit. Permission requests stay text only. Your own image (Appearance), if you picked one, still goes as before.
+- **All new sounds**: the 17 old alert sounds are replaced by 14 new ones made from scratch, clean and short (one or
+  two notes of glass, marimba, electric piano or kalimba), at 44.1 kHz stereo with a light room and matched loudness,
+  so a bubble and a singing bowl sound equally loud. New defaults: Shine (done), Call (permission), Tap (subagent),
+  Pause (limit), Descent (error) and Sunrise (tokens back). If you had picked a sound, it moves to the closest new one.
 
 ## [1.4.11] - 2026-12-09
 
