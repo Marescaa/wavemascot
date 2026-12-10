@@ -84,23 +84,41 @@ class CuandoSeManda(unittest.TestCase):
 
 class Mensaje(unittest.TestCase):
     def test_html_escapado_y_partes_opcionales(self):
-        texto = celular.texto({"mensaje": "¡Listo! <b>", "resumen": "a & b", "meta": "proy · 2 min"})
-        self.assertEqual(texto, "<b>¡Listo! &lt;b&gt;</b>\na &amp; b\n<i>proy · 2 min</i>")
+        texto = celular.texto({"estado": "listo", "mensaje": "¡Listo! <b>", "resumen": "a & b", "meta": "proy · 2 min"})
+        self.assertEqual(texto, "✅ <b>¡Listo! &lt;b&gt;</b>\n<i>proy · 2 min</i>\n"
+                                "<blockquote expandable>a &amp; b</blockquote>")
         self.assertEqual(celular.texto({"mensaje": "Hola"}), "<b>Hola</b>")
 
-    def test_largo_maximo_de_telegram(self):
-        self.assertLessEqual(len(celular.texto({"mensaje": "x", "resumen": "y" * 5000})), 1024)
+    def test_entra_debajo_de_una_imagen(self):
+        texto = celular.texto({"estado": "error", "mensaje": "x" * 120, "meta": "m" * 120, "resumen": "<&>" * 2000})
+        self.assertLessEqual(len(texto), 1024)  # lo máximo que Telegram acepta debajo de una foto
+        self.assertTrue(texto.endswith("</blockquote>"))  # el recorte nunca rompe el HTML
+        self.assertGreater(len(texto), 900)                # y aprovecha el lugar
 
-    def test_gif_con_fondo_y_mas_grande(self):
-        from PIL import Image
+    def test_casos_extremos_no_se_cuelgan_ni_se_pasan(self):
+        for raro in ("&", "'", "🔋", "a"):
+            texto = celular.texto({"estado": "renovado", "mensaje": raro * 500, "meta": raro * 500, "resumen": raro * 5000})
+            self.assertLessEqual(celular.largo(texto), 1024, raro)
+            self.assertNotIn("&am</", texto)
 
-        with mock.patch.object(sprites, "CACHE", Path(tempfile.mkdtemp())):
-            ruta = sprites.gif_celular(sprites.ASPECTO_DEFECTO, "listo")
-            with Image.open(ruta) as img:
-                self.assertEqual(img.size, (sprites.LADO * 6, sprites.LADO * 6))
-                self.assertGreater(img.n_frames, 1)
-                self.assertNotIn("transparency", img.info)
-                self.assertEqual(img.convert("RGB").getpixel((0, 0)), celular.FONDO)
+    def test_sticker_solo_al_terminar_o_si_sale_mal(self):
+        aspecto = {"color": "menta"}
+        self.assertEqual(celular.sticker({"estado": "listo", "aspecto": aspecto}), "menta-listo")
+        self.assertEqual(celular.sticker({"estado": "renovado", "aspecto": aspecto}), "menta-listo")
+        self.assertEqual(celular.sticker({"estado": "error", "aspecto": aspecto}), "menta-error")
+        self.assertEqual(celular.sticker({"estado": "limite", "aspecto": aspecto}), "menta-limite")
+        self.assertEqual(celular.sticker({"estado": "listo", "aspecto": {"color": "inventado"}}), "terracota-listo")
+        for estado in ("permiso", "subagente"):
+            self.assertEqual(celular.sticker({"estado": estado, "aspecto": aspecto}), "")
+        self.assertEqual(celular.sticker({"estado": "listo", "aspecto": aspecto, "gif": False}), "")
+
+    def test_hay_sticker_para_cada_color(self):
+        carpeta = Path(__file__).resolve().parent.parent / "servidor" / "publico" / "stickers"
+        for color in sprites.COLORES:
+            for estado in set(celular.STICKER.values()):
+                archivo = carpeta / f"{color}-{estado}.webm"
+                self.assertTrue(archivo.is_file(), archivo.name)
+                self.assertLessEqual(archivo.stat().st_size, 256 * 1024, archivo.name)  # límite de Telegram
 
 
 class Envio(unittest.TestCase):
@@ -113,25 +131,49 @@ class Envio(unittest.TestCase):
             return respuestas.pop(0)
         return pedir, llamadas
 
-    def test_gif_por_clave_y_se_sube_solo_si_falta(self):
+    def test_checkpoint_con_sticker(self):
+        pedir, llamadas = self.falso([{"ok": True}])
+        with mock.patch.object(celular, "pedir", pedir):
+            celular.enviar(LLAVE, {"estado": "listo", "mensaje": "Listo", "aspecto": {"color": "rosa"}})
+        self.assertEqual(llamadas[0]["ruta"], "/v1/aviso")
+        self.assertEqual(llamadas[0]["datos"], {"texto": "✅ <b>Listo</b>", "sticker": "rosa-listo"})
+        self.assertEqual(llamadas[0]["llave"], LLAVE)
+
+    def test_imagen_propia_por_clave_y_se_sube_solo_si_falta(self):
+        carpeta = Path(tempfile.mkdtemp())
+        (carpeta / "mia.png").write_bytes(b"png falso")
         pedir, llamadas = self.falso([{"ok": False, "falta_gif": True}, {"ok": True}, {"ok": True}])
-        with mock.patch.object(celular, "pedir", pedir), mock.patch.object(sprites, "CACHE", Path(tempfile.mkdtemp())):
-            aviso = {"estado": "listo", "mensaje": "Listo", "aspecto": {}}
-            celular.enviar(LLAVE, aviso)  # el servidor no lo tenía: segunda llamada con el archivo
+        with mock.patch.object(celular, "pedir", pedir), mock.patch.object(m, "IMAGENES", carpeta):
+            aviso = {"estado": "listo", "mensaje": "Listo", "imagen": "mia.png"}
+            celular.enviar(LLAVE, aviso)  # el servidor no la tenía: segunda llamada con el archivo
             celular.enviar(LLAVE, aviso)  # ahora sí: solo la clave
         self.assertEqual([c["ruta"] for c in llamadas], ["/v1/aviso"] * 3)
         self.assertIsNone(llamadas[0]["archivo"])
         self.assertEqual(llamadas[1]["archivo"][0], "archivo")
         self.assertIsNone(llamadas[2]["archivo"])
-        self.assertEqual(llamadas[0]["datos"]["tipo"], "animation")
-        self.assertTrue(llamadas[0]["datos"]["gif"].endswith("/celular-listo-1c1513-6"))
-        self.assertEqual(llamadas[0]["llave"], LLAVE)
+        self.assertEqual(llamadas[0]["datos"]["tipo"], "photo")
+        self.assertTrue(llamadas[0]["datos"]["gif"].startswith("propia/"))
+        self.assertNotIn("sticker", llamadas[0]["datos"])  # con imagen propia no va el sticker
 
-    def test_sin_gif_va_solo_texto(self):
-        pedir, llamadas = self.falso([{"ok": True}])
+    def test_sin_imagenes_va_solo_texto(self):
+        pedir, llamadas = self.falso([{"ok": True}, {"ok": True}])
         with mock.patch.object(celular, "pedir", pedir):
             celular.enviar(LLAVE, {"estado": "listo", "mensaje": "Listo", "gif": False})
-        self.assertEqual(llamadas[0]["datos"], {"texto": "<b>Listo</b>"})
+            celular.enviar(LLAVE, {"estado": "permiso", "mensaje": "Permiso"})  # los permisos no llevan sticker
+        self.assertEqual(llamadas[0]["datos"], {"texto": "✅ <b>Listo</b>"})
+        self.assertEqual(llamadas[1]["datos"], {"texto": "✋ <b>Permiso</b>"})
+
+    def test_mensaje_en_vivo(self):
+        pedir, llamadas = self.falso([{"ok": True, "id": 7, "nuevo": True}, {"ok": True, "id": 7}])
+        with mock.patch.object(celular, "pedir", pedir):
+            self.assertEqual(celular.en_vivo(LLAVE, "hola", None, 3)["id"], 7)
+            celular.en_vivo(LLAVE, "chau", 7)
+        self.assertEqual(llamadas[0]["datos"], {"texto": "hola", "anterior": 3})
+        self.assertEqual(llamadas[1]["datos"], {"texto": "chau", "id": 7})
+        self.assertEqual({c["ruta"] for c in llamadas}, {"/v1/envivo"})
+        pedir, _ = self.falso([{"ok": False, "error": "muy seguido", "espera": 12}])
+        with mock.patch.object(celular, "pedir", pedir), self.assertRaises(celular.ErrorCelular):
+            celular.en_vivo(LLAVE, "x", 7)
 
     def test_error_del_servidor_se_avisa(self):
         pedir, _ = self.falso([{"ok": False, "error": "Telegram no lo aceptó"}])

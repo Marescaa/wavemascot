@@ -11,6 +11,13 @@
 //   cod:<CÓDIGO>          -> sha256(llave)              (vence en 15 minutos)
 //   chat:<id>             -> ["sha256(llave)", ...]     (para /stop desde Telegram)
 //   gif:<clave>           -> file_id de Telegram         (cada GIF se sube una sola vez para todos)
+//   stk:<color>-<estado>  -> file_id de un sticker de Wave (publico/stickers, se sube una sola vez)
+//
+// Checkpoints: un aviso puede llevar un sticker de Wave (terminó, error, límite). Telegram no deja texto en
+// un sticker: va primero, en silencio, y el texto atrás (ese es el que suena).
+//
+// Mensaje en vivo (/v1/envivo): uno solo, fijado, con el estado de tus sesiones mientras no estás en la
+// compu. La app lo edita (en silencio) y se acuerda de su id: acá no se guarda nada, así no se gasta KV.
 //
 // Permisos: cuando Claude Code pide permiso y no estás en la compu, la app manda un mensaje con los
 // botones Permitir / Denegar. Cada pedido vive en un Durable Object (Permisos): guarda la respuesta con
@@ -187,6 +194,7 @@ export default {
       if (url.pathname === "/v1/codigo" && pedido.method === "POST") return await conLlave(pedido, env, nuevoCodigo);
       if (url.pathname === "/v1/estado" && pedido.method === "GET") return await conLlave(pedido, env, estado);
       if (url.pathname === "/v1/aviso" && pedido.method === "POST") return await conLlave(pedido, env, aviso);
+      if (url.pathname === "/v1/envivo" && pedido.method === "POST") return await conLlave(pedido, env, enVivo);
       if (url.pathname === "/v1/permiso" && pedido.method === "POST") return await conLlave(pedido, env, pedirPermiso);
       const permiso = url.pathname.match(/^\/v1\/permiso\/([A-Za-z0-9]{20})(\/cerrar)?$/);
       if (permiso) {
@@ -218,10 +226,19 @@ function azar(cantidad, letras) {
   return [...bytes].map((b) => letras[b % letras.length]).join("");
 }
 
+let falsos = 1000; // ids de mensaje inventados (TELEGRAM_FALSO)
+
 async function telegram(env, metodo, datos) {
   if (env.TELEGRAM_FALSO) { // solo en pruebas locales (.dev.vars): no sale nada a Telegram
-    console.log("telegram falso:", metodo, datos instanceof FormData ? "(archivo)" : JSON.stringify(datos));
-    return { ok: true, result: { message_id: 1, username: "WaveNotificationBot" } };
+    const resumen = datos instanceof FormData
+      ? JSON.stringify(Object.fromEntries([...datos.entries()].map(([k, v]) => [k, v instanceof File ? `(archivo ${v.size} B)` : v])))
+      : JSON.stringify(datos);
+    console.log("telegram falso:", metodo, resumen);
+    if (env.TELEGRAM_FALSO === "editar-falla" && metodo === "editMessageText") { // para probar que se rehace
+      return { ok: false, error_code: 400, description: "Bad Request: message to edit not found" };
+    }
+    falsos += 1;
+    return { ok: true, result: { message_id: falsos, username: "WaveNotificationBot", sticker: { file_id: "falso-" + falsos } } };
   }
   const opciones = datos instanceof FormData
     ? { method: "POST", body: datos }
@@ -314,9 +331,14 @@ async function aviso(pedido, env, hash, datos) {
   const tipo = entrada.tipo === "photo" ? "photo" : "animation";
   const metodo = tipo === "photo" ? "sendPhoto" : "sendAnimation";
   const base = { chat_id: datos.chat, parse_mode: "HTML" };
+  const sticker = /^[a-z]{3,12}-(listo|error|limite)$/.test(entrada.sticker || "") ? entrada.sticker : "";
 
   let r;
-  if (multipart && entrada.archivo instanceof File) {
+  if (sticker && !clave) { // checkpoint: el sticker en silencio y el texto atrás (sin vista previa de enlaces)
+    const s = await mandarSticker(env, new URL(pedido.url).origin, datos.chat, sticker);
+    if (s && s.error_code === 403) return await bloqueado(env, hash, datos);
+    r = await telegram(env, "sendMessage", { ...base, text: texto, link_preview_options: { is_disabled: true } });
+  } else if (multipart && entrada.archivo instanceof File) {
     if (entrada.archivo.size > 10_000_000) return json({ ok: false, error: "imagen muy grande" }, 413);
     const forma = new FormData();
     forma.append("chat_id", String(datos.chat));
@@ -337,12 +359,83 @@ async function aviso(pedido, env, hash, datos) {
   } else {
     r = await telegram(env, "sendMessage", { ...base, text: texto });
   }
-  if (!r.ok && r.error_code === 403) { // bloqueó al bot o borró el chat: queda desconectado
-    await sacarDelChat(env, datos.chat, hash);
-    await env.DATOS.put("inst:" + hash, JSON.stringify({ ...datos, chat: null }));
-    return json({ ok: false, error: "el chat bloqueó al bot", conectado: false }, 409);
-  }
+  if (!r.ok && r.error_code === 403) return await bloqueado(env, hash, datos);
   return json(r.ok ? { ok: true } : { ok: false, error: r.description || "Telegram no lo aceptó" }, r.ok ? 200 : 502);
+}
+
+async function bloqueado(env, hash, datos) {
+  // Bloqueó al bot o borró el chat: la instalación queda desconectada.
+  await sacarDelChat(env, datos.chat, hash);
+  await env.DATOS.put("inst:" + hash, JSON.stringify({ ...datos, chat: null }));
+  return json({ ok: false, error: "el chat bloqueó al bot", conectado: false }, 409);
+}
+
+async function mandarSticker(env, origen, chat, nombre) {
+  // Un sticker de video no se puede mandar por enlace: la primera vez el Worker sube el archivo de
+  // publico/stickers y guarda su file_id (uno por color y estado, una sola escritura en KV para todos).
+  const clave = "stk:" + nombre;
+  const base = { chat_id: chat, disable_notification: true };
+  const id = await env.DATOS.get(clave);
+  if (id) {
+    const r = await telegram(env, "sendSticker", { ...base, sticker: id });
+    // solo si el que falla es el archivo (no el chat) se olvida el id, que es de todos
+    if (r.ok || r.error_code !== 400 || !/file|identifier|sticker|wrong type/i.test(r.description || "")) return r;
+    await env.DATOS.delete(clave); // el id dejó de valer: se vuelve a subir
+  }
+  const archivo = await env.ASSETS.fetch(new Request(`${origen}/stickers/${nombre}.webm`));
+  if (!archivo.ok) return null;
+  const forma = new FormData();
+  forma.append("chat_id", String(chat));
+  forma.append("disable_notification", "true");
+  forma.append("sticker", new File([await archivo.arrayBuffer()], nombre + ".webm", { type: "video/webm" }));
+  const r = await telegram(env, "sendSticker", forma);
+  if (r.ok && r.result.sticker) await env.DATOS.put(clave, r.result.sticker.file_id);
+  if (!r.ok) console.log("sticker", nombre, r.description);
+  return r;
+}
+
+// --- mensaje en vivo ------------------------------------------------------------------------------
+
+const MAX_VIVO = 3500;
+
+async function enVivo(pedido, env, hash, datos) {
+  // {texto, id?, anterior?}: con id edita ese mensaje; sin id (o si ya no se puede editar) manda uno
+  // nuevo en silencio y lo fija, y borra el anterior (el de la vez pasada que no estabas).
+  if (!datos.chat) return json({ ok: false, error: "no conectado", conectado: false }, 409);
+  const entrada = await pedido.json();
+  const texto = String(entrada.texto || "");
+  if (!texto.trim()) return json({ ok: false, error: "falta el texto" }, 400);
+  if (texto.length > MAX_VIVO) return json({ ok: false, error: "texto muy largo" }, 400); // cortarlo rompería el HTML
+  const numero = (v) => Number.isSafeInteger(v) && v > 0 ? v : null;
+  const id = numero(entrada.id), anterior = numero(entrada.anterior);
+  const base = { chat_id: datos.chat, text: texto, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+
+  if (id) {
+    const r = await telegram(env, "editMessageText", { ...base, message_id: id });
+    if (r.ok || /not modified/i.test(r.description || "")) return json({ ok: true, id });
+    if (r.error_code === 429) return json({ ok: false, error: "muy seguido", espera: (r.parameters || {}).retry_after || 30 }, 429);
+    if (r.error_code === 403) return await bloqueado(env, hash, datos);
+    // Solo si se borró o ya no se puede editar (más de 48 h) va uno nuevo en su lugar; cualquier otro error
+    // (HTML mal armado, Telegram caído) no toca el que está.
+    if (!/not found|can't be edited|message_id_invalid/i.test(r.description || "")) {
+      return json({ ok: false, error: r.description || "Telegram no lo aceptó" }, 502);
+    }
+  }
+  const r = await telegram(env, "sendMessage", { ...base, disable_notification: true });
+  if (!r.ok) {
+    if (r.error_code === 403) return await bloqueado(env, hash, datos);
+    if (r.error_code === 429) return json({ ok: false, error: "muy seguido", espera: (r.parameters || {}).retry_after || 30 }, 429);
+    return json({ ok: false, error: r.description || "Telegram no lo aceptó" }, 502);
+  }
+  await telegram(env, "pinChatMessage", { chat_id: datos.chat, message_id: r.result.message_id, disable_notification: true });
+  // Recién ahora, con el nuevo ya fijado, se va el de antes: desfijarlo se puede siempre, borrarlo solo
+  // antes de las 48 h (si falla, queda en el chat sin fijar).
+  for (const viejo of [anterior, id]) {
+    if (!viejo) continue;
+    await telegram(env, "unpinChatMessage", { chat_id: datos.chat, message_id: viejo });
+    await telegram(env, "deleteMessage", { chat_id: datos.chat, message_id: viejo });
+  }
+  return json({ ok: true, id: r.result.message_id, nuevo: true });
 }
 
 // --- permisos -------------------------------------------------------------------------------------

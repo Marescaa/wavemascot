@@ -71,8 +71,9 @@ Las cabezas, la ropa y los accesorios funcionan con todos los estilos.
 
 ## En tu celular
 
-Los avisos llegan a Telegram con Wave animada, y los pedidos de permiso traen **Permitir** y **Denegar**. Gratis
-para todos.
+Mientras no estás, un **mensaje en vivo** fijado arriba del chat se va actualizando con cómo va cada sesión. Los avisos
+son cortos, con un sticker animado de Wave cuando algo termina o falla, y los pedidos de permiso traen **Permitir** y
+**Denegar**. Gratis para todos.
 
 <img src="capturas/es/telegram.gif" width="320" alt="Chat de Telegram: un aviso con Wave animada y un permiso aprobado">
 

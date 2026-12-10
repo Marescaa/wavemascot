@@ -142,7 +142,9 @@ CONFIG_DEFECTO = {
                 "gif": True, "estados": {"listo": True, "permiso": True, "subagente": False, "limite": True,
                                          "error": True, "renovado": True},
                 # Permitir / Denegar desde Telegram, y cuántos segundos se espera tu respuesta.
-                "permisos": True, "espera_permisos": 240},
+                "permisos": True, "espera_permisos": 240,
+                # El mensaje fijado que se edita con cómo van tus sesiones mientras no estás (envivo.py).
+                "en_vivo": True},
     # Buscar versiones nuevas (actualizacion.py); "ignorada": la versión a la que le dijiste "Ahora no".
     "actualizaciones": {"buscar": True, "ignorada": ""},
     # La barra de sesiones arriba al centro (barra.py): siempre a la vista (menos en pantalla completa);

@@ -3017,7 +3017,16 @@ class Ajustes(QWidget):
             info=t("Si estás en la compu te avisa solo la mascota, así no te llega todo dos veces. El silencio y el "
                    "«no molestar» también valen para Telegram."))
         grupo.agregar(fila_ausente)
-        self.cel_gif, fila_gif = opcion("Con Wave animada (GIF)", lambda v: self.cambiar_grupo("celular", "gif", v))
+        self.cel_envivo, fila_envivo = opcion(
+            "Mensaje en vivo", lambda v: self.cambiar_grupo("celular", "en_vivo", v),
+            info=t("Un mensaje fijado arriba del chat que se va actualizando, sin sonar, con cómo va cada sesión: "
+                   "qué hace, cuántas tareas terminó y cuánto le falta. Lo que suena son los avisos cortos de "
+                   "abajo, cuando algo termina o necesita tu permiso."))
+        grupo.agregar(fila_envivo)
+        self.cel_gif, fila_gif = opcion(
+            "Con stickers de Wave", lambda v: self.cambiar_grupo("celular", "gif", v),
+            info=t("Wave festeja cuando algo termina y se pone triste si falla. Si elegiste una imagen propia en "
+                   "Mascota, va esa."))
         grupo.agregar(fila_gif)
         grupo.agregar(Fila("Qué avisos te llegan", QPushButton(
             t("Elegir en Avisos"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
@@ -3140,7 +3149,7 @@ class Ajustes(QWidget):
                      self.vida_propia,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
                      self.espera, self.enfocar, *self.textos.values(), *self.sonidos_evento.values(),
-                     self.cel_activo, self.cel_ausente, self.cel_minutos, self.cel_gif, self.buscar_versiones,
+                     self.cel_activo, self.cel_ausente, self.cel_minutos, self.cel_gif, self.cel_envivo, self.buscar_versiones,
                      self.cel_permisos, self.cel_espera,
                      *self.cel_estados.values(), *self.pantalla_estado.values(),
                      *(w for g in grupos.values() for w in g.values())]
@@ -3185,6 +3194,7 @@ class Ajustes(QWidget):
         self.cel_ausente.setChecked(cel["solo_ausente"])
         self.cel_minutos.setValue(cel["minutos"])
         self.cel_gif.setChecked(cel["gif"])
+        self.cel_envivo.setChecked(cel["en_vivo"])
         self.cel_permisos.setChecked(cel["permisos"])
         self.cel_espera.setValue(round(cel["espera_permisos"] / 60))
         for estado, interruptor in self.cel_estados.items():

@@ -32,7 +32,6 @@ import sprites  # noqa: E402
 SERVIDOR = os.environ.get("WAVEMASCOT_SERVIDOR", "https://wavemascot.wavemascot.workers.dev").rstrip("/")
 BOT = "WaveNotificationBot"
 ULTIMOS = m.CONFIG_DIR / "celular-ultimos.json"  # cuándo se mandó cada aviso (para no repetir)
-FONDO = (0x1C, 0x15, 0x13)  # el mismo marrón oscuro de los ajustes
 
 
 class ErrorCelular(Exception):
@@ -136,6 +135,19 @@ def cerrar_permiso(llave: str, id_permiso: str, motivo: str, decision: str | Non
     pedir("POST", f"/v1/permiso/{id_permiso}/cerrar", llave, datos={"motivo": motivo, "decision": decision}, espera=10)
 
 
+def en_vivo(llave: str, texto_vivo: str, id_mensaje: int | None = None, anterior: int | None = None) -> dict:
+    """Edita el mensaje en vivo (con id) o fija uno nuevo y borra el anterior: {"ok", "id", "nuevo"?}."""
+    datos = {"texto": texto_vivo}
+    if id_mensaje:
+        datos["id"] = id_mensaje
+    if anterior:
+        datos["anterior"] = anterior
+    respuesta = pedir("POST", "/v1/envivo", llave, datos=datos)
+    if not respuesta.get("ok"):
+        raise ErrorCelular(respuesta.get("error") or "no se pudo actualizar", 0, respuesta)
+    return respuesta
+
+
 def codigo_visible(codigo: str) -> str:
     """ENRHPK -> ENR-HPK, más fácil de leer y de escribir."""
     return f"{codigo[:3]}-{codigo[3:]}" if len(codigo) == 6 else codigo
@@ -177,37 +189,75 @@ def repetido(clave: str, segundos: float = 90) -> bool:
     return False
 
 
+EMOJI = {"listo": "✅", "subagente": "🤖", "permiso": "✋", "error": "⚠️", "limite": "⏳", "renovado": "🔋"}
+# Qué sticker de Wave lleva cada checkpoint: solo cuando algo termina o sale mal, para no llenar el chat.
+STICKER = {"listo": "listo", "renovado": "listo", "error": "error", "limite": "limite"}
+
+
+MAX_TEXTO = 1024  # lo máximo que Telegram acepta debajo de una foto (y lo que corta el servidor)
+
+
+def largo(texto: str) -> int:
+    """Largo como lo cuentan Telegram y el servidor (JavaScript): en unidades UTF-16."""
+    return len(texto.encode("utf-16-le")) // 2
+
+
+def escapado(texto: str, lugar: int) -> str:
+    """El texto escapado para HTML, cortado para que entre en `lugar` sin partir un &amp;."""
+    partes, usado = [], 0
+    for letra in texto:
+        e = html.escape(letra)
+        if usado + largo(e) > lugar:
+            break
+        partes.append(e)
+        usado += largo(e)
+    return "".join(partes)
+
+
 def texto(aviso: dict) -> str:
-    """El mensaje en HTML de Telegram: el aviso en negrita, el resumen y los datos en cursiva."""
-    lineas = [f"<b>{html.escape(aviso.get('mensaje') or '')}</b>"]
-    if aviso.get("resumen"):
-        lineas.append(html.escape(aviso["resumen"]))
+    """El checkpoint en HTML de Telegram, corto: una línea con el aviso, los datos en cursiva y el resumen
+    plegado (se abre con un toque). Siempre entra en MAX_TEXTO."""
+    emoji = EMOJI.get(aviso.get("estado"), "")
+    lineas = [f"{emoji} <b>{escapado(aviso.get('mensaje') or '', 400)}</b>".strip()]
     if aviso.get("meta"):
-        lineas.append(f"<i>{html.escape(aviso['meta'])}</i>")
-    return "\n".join(lineas)[:1024]  # lo máximo que Telegram acepta debajo de un GIF
+        lineas.append(f"<i>{escapado(aviso['meta'], 300)}</i>")
+    if aviso.get("resumen"):
+        envoltura = "\n<blockquote expandable></blockquote>"
+        resumen = escapado(aviso["resumen"], MAX_TEXTO - largo("\n".join(lineas)) - largo(envoltura))
+        if resumen:
+            lineas.append(f"<blockquote expandable>{resumen}</blockquote>")
+    return "\n".join(lineas)
+
+
+def sticker(aviso: dict) -> str:
+    """"<color>-<estado>" del sticker de Wave para este aviso, o "" si va solo texto."""
+    if not aviso.get("gif", True) or aviso.get("estado") not in STICKER:
+        return ""
+    color = sprites.normalizar(aviso.get("aspecto") or {}).get("color") or "terracota"
+    return f"{color}-{STICKER[aviso['estado']]}"
 
 
 def animacion(aviso: dict) -> tuple[str, str, Path] | None:
-    """(tipo, clave, archivo) de la imagen del aviso, o None si va solo texto.
+    """(tipo, clave, archivo) de tu imagen propia, si elegiste una y está; si no, None (va el sticker).
 
-    La clave identifica al archivo en el servidor, que lo sube a Telegram una sola vez: los GIF de la
-    mascota dibujada son iguales para todos; una imagen propia se identifica por su contenido."""
-    if not aviso.get("gif", True):
+    La clave identifica al archivo en el servidor, que lo sube a Telegram una sola vez: una imagen propia se
+    identifica por su contenido."""
+    if not aviso.get("gif", True) or not aviso.get("imagen"):
         return None
-    if aviso.get("imagen"):
-        propia = m.IMAGENES / Path(aviso["imagen"]).name
-        if propia.is_file():
-            tipo = "animation" if propia.suffix.lower() == ".gif" else "photo"
-            return tipo, "propia/" + hashlib.sha256(propia.read_bytes()).hexdigest()[:32], propia
-    estado_aviso = aviso.get("estado") if aviso.get("estado") in sprites.ESTADOS else "listo"
-    ruta = sprites.gif_celular(aviso.get("aspecto") or {}, estado_aviso, FONDO)
-    return "animation", f"{ruta.parent.name}/{ruta.stem}", ruta
+    propia = m.IMAGENES / Path(aviso["imagen"]).name
+    if not propia.is_file():
+        return None
+    tipo = "animation" if propia.suffix.lower() == ".gif" else "photo"
+    return tipo, "propia/" + hashlib.sha256(propia.read_bytes()).hexdigest()[:32], propia
 
 
 def enviar(llave: str, aviso: dict) -> None:
-    """Manda el aviso. El GIF va por su clave; si el servidor todavía no lo tiene, se sube una vez."""
+    """Manda el aviso: con tu imagen propia (va por su clave; si el servidor no la tiene, se sube una vez),
+    o con el sticker de Wave delante, o solo el texto."""
     datos = {"texto": texto(aviso)}
     imagen = animacion(aviso)
+    if not imagen and sticker(aviso):
+        datos["sticker"] = sticker(aviso)
     if imagen:
         tipo, clave, ruta = imagen
         datos.update(gif=clave, tipo=tipo)
