@@ -140,6 +140,7 @@ class EnVivo(threading.Thread):
         self.ocupadas: set[str] = set()  # las sesiones trabajando en el último envío
         self.pausa_hasta = 0.0
         self.llave: str | None = None     # con otra llave (volviste a vincular) no vale la pausa de la anterior
+        self.sin_chat = 0                 # vueltas seguidas que se vio desconectado (una sola puede ser una mala lectura)
         guardado = _leer(ARCHIVO)
         if isinstance(guardado.get("id"), int):
             self.anterior = guardado["id"]
@@ -189,18 +190,23 @@ class EnVivo(threading.Thread):
         config = m.cargar_config()
         cel = config["celular"]
         conectado = bool(cel["llave"] and cel["conectado"])  # el chat sigue vinculado: se puede editar
-        if cel["llave"] != self.llave:
+        if cel["llave"] and cel["llave"] != self.llave:
             self.llave, self.pausa_hasta = cel["llave"], 0.0
         if not (conectado and cel["activo"] and cel["en_vivo"]):
             if conectado:  # apagaste Telegram o el mensaje en vivo en los ajustes: queda congelado
                 self.congelar(cel["llave"], "⏸ " + t("En pausa"))
             else:          # desconectado: ya no se puede editar, y el próximo chat puede ser otro
-                self.id, self.anterior, self.ultimo, self.ocupadas = None, None, "", set()
-                self.pausa_hasta, self.mostradas = 0.0, []
-                _borrar(ARCHIVO)
+                # (si config.json no se pudo leer una vez, cargar_config da los valores por defecto, sin
+                # llave: se olvida recién si se ve dos vueltas seguidas)
+                self.sin_chat += 1
+                if self.sin_chat >= 2:
+                    self.id, self.anterior, self.ultimo, self.ocupadas = None, None, "", set()
+                    self.pausa_hasta, self.mostradas = 0.0, []
+                    _borrar(ARCHIVO)
             self.soltar()
             self.desde = None
             return
+        self.sin_chat = 0
         nm = config["no_molestar"]
         if m.silenciada(config) or (nm["activo"] and m.en_franja(nm["desde"], nm["hasta"])):
             self.soltar()

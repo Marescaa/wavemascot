@@ -210,6 +210,8 @@ class Hilo(unittest.TestCase):
         self.hilo.vuelta()                                   # volviste: el 50 pasa a ser el anterior
         self.config["celular"]["conectado"] = False
         self.hilo.vuelta()
+        self.assertEqual(self.hilo.anterior, 50)             # una vuelta sola puede ser una mala lectura
+        self.hilo.vuelta()
         self.assertEqual(len(self.enviados), 2)
         self.assertIsNone(self.hilo.id)
         self.assertIsNone(self.hilo.anterior)                # otro chat no tiene por qué borrar el 50
@@ -307,6 +309,22 @@ class Hilo(unittest.TestCase):
         self.ahora += 60
         self.hilo.vuelta()
         self.assertEqual(len(self.enviados), 2)
+
+    def test_una_mala_lectura_de_la_config_no_olvida_el_mensaje(self):
+        self.hilo.vuelta()
+        self.respuestas = [celular.ErrorCelular("muy seguido", 429, {"espera": 300})]
+        self.ahora += 60
+        self.lector.foto = (self.ahora, [sesion(transcurrido=1800)])
+        self.hilo.vuelta()                                   # 429: pausa de 5 min
+        real = self.config
+        self.config = json.loads(json.dumps(m.CONFIG_DEFECTO))  # config.json no se pudo leer una vez
+        self.hilo.vuelta()
+        self.config = real
+        self.assertEqual(self.hilo.id, 50)
+        self.assertGreater(self.hilo.pausa_hasta, self.ahora)
+        self.ahora += 301
+        self.hilo.vuelta()
+        self.assertEqual(self.enviados[-1]["id"], 50)        # sigue editando el mismo
 
     def test_se_acuerda_del_anterior_entre_reinicios(self):
         self.hilo.vuelta()
