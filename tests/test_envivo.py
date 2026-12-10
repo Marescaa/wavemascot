@@ -43,7 +43,7 @@ class Texto(unittest.TestCase):
         texto = envivo.texto([sesion(id="a", trabajando=False, ultima=AHORA - 300, proyecto="<x&y>"),
                               sesion(id="b", proyecto="api")], {"b"}, AHORA)
         self.assertIn("✅ <b>&lt;x&amp;y&gt;</b>", texto)
-        self.assertIn("terminó hace 5 min", texto)
+        self.assertIn("terminó a las " + envivo.time.strftime("%H:%M", envivo.time.localtime(AHORA - 300)), texto)
         self.assertIn("🔐 <b>api</b>", texto)
         self.assertIn("esperando tu permiso", texto)
 
@@ -248,6 +248,43 @@ class Hilo(unittest.TestCase):
         self.hilo.vuelta()
         self.assertEqual(len(self.enviados), 1)              # todavía en pausa
         self.ahora += 25
+        self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), 2)
+
+    def test_lo_terminado_no_se_edita_cada_minuto(self):
+        self.hilo.vuelta()
+        self.ahora += 5
+        self.lector.foto = (self.ahora, [sesion(trabajando=False, ultima=self.ahora)])
+        self.hilo.vuelta()
+        cuantos = len(self.enviados)
+        for _ in range(40):                                  # 40 minutos sin nada trabajando
+            self.ahora += 60
+            self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), cuantos)
+
+    def test_si_el_lector_la_deja_de_listar_sigue_en_el_mensaje(self):
+        self.hilo.vuelta()
+        self.ahora += 5
+        self.lector.foto = (self.ahora, [sesion(trabajando=False, ultima=self.ahora)])
+        self.hilo.vuelta()
+        cuantos = len(self.enviados)
+        self.ahora += 31 * 60
+        self.lector.foto = (self.ahora, [])                  # 30 min quieta: el Monitor ya no la lista
+        self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), cuantos)        # nada de un mensaje vacío
+        self.inactivo = 3.0
+        self.hilo.vuelta()
+        self.assertIn("Volviste a la compu", self.enviados[-1]["texto"])
+        self.assertIn("wavemascot", self.enviados[-1]["texto"])
+        self.assertEqual(self.hilo.mostradas, [])            # la próxima vez arranca de cero
+
+    def test_un_servidor_sin_envivo_no_se_reintenta_cada_minuto(self):
+        self.respuestas = [celular.ErrorCelular("HTTP 404", 404, {})]
+        self.hilo.vuelta()
+        self.ahora += 30 * 60
+        self.hilo.vuelta()
+        self.assertEqual(len(self.enviados), 1)
+        self.ahora += 31 * 60
         self.hilo.vuelta()
         self.assertEqual(len(self.enviados), 2)
 

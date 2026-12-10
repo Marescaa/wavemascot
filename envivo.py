@@ -7,7 +7,10 @@ suenan; lo que suena son los checkpoints (celular.py: terminó, error, límite),
 
 - Se crea recién cuando hay algo trabajando (o pidiendo permiso) y no estás.
 - Se edita como mucho cada INTERVALO segundos, y solo si cambió el texto. Los tiempos van en minutos, así
-  el texto cambia cuando pasa algo de verdad (cada edición es un pedido al servidor gratis).
+  el texto cambia cuando pasa algo de verdad (cada edición es un pedido al servidor gratis). Lo terminado
+  lleva la hora en que terminó, que no cambia: sin nada trabajando no se edita más.
+- Una sesión que ya se mostró no se borra del mensaje aunque el Lector la deje de listar (pasa a los 30 min
+  sin movimiento): queda como terminada.
 - Al volver a la compu queda congelado con "Volviste a la compu" (y "En pausa" si lo apagás); la próxima vez
   que te vayas se desfija y se fija uno nuevo. El viejo también se borra si tiene menos de 48 horas (después
   Telegram ya no deja). Con silencio o "no molestar" no se toca.
@@ -34,6 +37,8 @@ from idiomas import t
 
 ARCHIVO = m.CONFIG_DIR / "celular-envivo.json"
 INTERVALO = 30          # segundos mínimos entre ediciones (salvo que una sesión termine o empiece)
+ESPERA_ERROR = 60       # tras un error pasajero (sin conexión, Telegram caído)
+ESPERA_FIJO = 3600      # tras uno que no se arregla solo: servidor viejo sin /v1/envivo, llave o chat que ya no valen
 VUELTA = 5              # cada cuánto se mira
 MAX_SESIONES = 6
 
@@ -76,9 +81,8 @@ def renglon(s: dict, pidiendo: bool, ahora: float) -> str:
         if s.get("agentes"):
             datos.append(t("1 agente") if s["agentes"] == 1 else t("{n} agentes", n=s["agentes"]))
         return f"⏳ {nombre}\n      " + (" · ".join(datos) or t("trabajando"))
-    hace = ahora - (s.get("ultima") or ahora)
-    cuando = t("terminó recién") if hace < 60 else t("terminó hace {n} min", n=minutos(hace))
-    return f"✅ {nombre}\n      {cuando}"
+    hora = time.strftime("%H:%M", time.localtime(s.get("ultima") or ahora))
+    return f"✅ {nombre}\n      {t('terminó a las {hora}', hora=hora)}"
 
 
 def texto(sesiones: list[dict], pidiendo: set[str], ahora: float, nota: str = "") -> str:
@@ -157,7 +161,11 @@ class EnVivo(threading.Thread):
             respuesta = celular.en_vivo(llave, contenido, self.id, None if self.id else self.anterior)
         except celular.ErrorCelular as e:
             espera = (e.datos or {}).get("espera")
-            self.pausa_hasta = time.time() + (float(espera) if isinstance(espera, (int, float)) else 60)
+            if isinstance(espera, (int, float)):
+                pausa = float(espera)
+            else:
+                pausa = ESPERA_FIJO if e.estado in (401, 404, 409) else ESPERA_ERROR
+            self.pausa_hasta = time.time() + pausa
             m.log(f"[envivo] no se pudo actualizar: {e}")
             return False
         if respuesta.get("nuevo"):
@@ -174,7 +182,7 @@ class EnVivo(threading.Thread):
             self.mandar(llave, texto(self.mostradas, set(), time.time(), nota=nota))
         if self.id:
             self.anterior, self.id = self.id, None
-        self.ocupadas, self.ultimo = set(), ""
+        self.ocupadas, self.ultimo, self.mostradas = set(), "", []
 
     def vuelta(self) -> None:
         config = m.cargar_config()
@@ -222,7 +230,12 @@ class EnVivo(threading.Thread):
     def elegir(self, sesiones: list[dict], pidiendo: set[str], ahora: float) -> list[dict]:
         """Las que importan: las que trabajan o piden permiso, y las que se movieron desde que te fuiste."""
         desde = self.desde if self.desde is not None else ahora
-        return [s for s in sesiones if ocupada(s, pidiendo) or (s.get("ultima") or 0) >= desde - 60]
+        elegidas = [s for s in sesiones if ocupada(s, pidiendo) or (s.get("ultima") or 0) >= desde - 60]
+        # las que ya estaban en el mensaje y el Lector dejó de listar (30 min quietas) quedan como terminadas
+        if self.id:
+            vistas = {s.get("id") for s in elegidas}
+            elegidas += [{**s, "trabajando": False, "agentes": 0} for s in self.mostradas if s.get("id") not in vistas]
+        return elegidas
 
     def run(self) -> None:
         while not self.parar.wait(VUELTA):

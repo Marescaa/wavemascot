@@ -167,10 +167,15 @@ class Bandeja(QSystemTrayIcon):
         self.actualizar()
         self.iniciada = True
         # El mensaje en vivo de Telegram (envivo.py): comparte con la isla el Lector de las sesiones.
-        import envivo
-        self.envivo = envivo.EnVivo()
-        self.envivo.start()
-        QApplication.instance().aboutToQuit.connect(self.envivo.parar.set)
+        # Si no arranca, el ícono sigue igual (queda en el registro).
+        try:
+            import envivo
+            self.envivo = envivo.EnVivo()
+            self.envivo.start()
+            QApplication.instance().aboutToQuit.connect(self.envivo.parar.set)
+        except Exception:
+            self.envivo = None
+            m.log("[envivo] no arrancó:\n" + traceback.format_exc())
         # Versiones nuevas: un rato después de arrancar (no compite con el inicio de Windows) y cada 3 horas.
         self.version_nueva.connect(self.al_encontrar_version)
         self.timer_version = QTimer(self, interval=3 * 3600 * 1000, timeout=self.buscar_version)
