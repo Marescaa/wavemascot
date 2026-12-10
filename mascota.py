@@ -39,7 +39,7 @@ import sprites
 import ventanas
 from idiomas import t
 
-__version__ = "1.4.11"
+__version__ = "1.4.12"
 CONGELADO = getattr(sys, "frozen", False)  # corriendo como WaveMascot.exe o WaveMascot.app (PyInstaller)
 MAC = ventanas.ES_MAC
 DIR = Path(__file__).resolve().parent
