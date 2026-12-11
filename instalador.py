@@ -447,15 +447,19 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
             manifiesto["accesos"].append(str(lnk))
         informe.append(t("accesos en el menú Inicio: {carpeta}", carpeta=carpeta_menu()))
         lnk = escritorio() / f"{NOMBRE}.lnk"
-        if sin_inicio:
-            pass  # "sin accesos": tampoco en el escritorio
+        if sin_inicio:  # "sin accesos": no lo crea, pero tampoco borra ni olvida el que ya había
+            if str(lnk) in (anterior.get("accesos") or []):
+                manifiesto["accesos"].append(str(lnk))
         elif str(lnk) in (anterior.get("accesos") or []) and not lnk.exists():
             manifiesto["accesos"].append(str(lnk))  # lo borró el usuario: no vuelve en cada actualización
         elif not lnk.exists() or apunta_a(lnk, destino):  # nunca pisar uno de otro programa
             try:
                 crear_acceso(lnk, lanzador(tipo, destino, "bandeja"), icono, NOMBRE)
             except (OSError, subprocess.SubprocessError):
-                pass  # escritorio protegido (acceso controlado a carpetas, OneDrive): no frena la instalación
+                # Escritorio protegido (acceso controlado a carpetas, OneDrive): no frena la instalación,
+                # y el que ya estaba sigue anotado para que la limpieza de abajo no lo borre.
+                if lnk.exists():
+                    manifiesto["accesos"].append(str(lnk))
             else:
                 manifiesto["accesos"].append(str(lnk))
                 informe.append(t("acceso directo en el escritorio: {ruta}", ruta=lnk))

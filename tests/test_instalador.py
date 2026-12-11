@@ -279,6 +279,33 @@ class Instalador(unittest.TestCase):
         self.assertTrue(instalador.ruta_manifiesto(self.destino.resolve()).exists())
         self.desinstalar()
 
+        # Actualizar con el escritorio protegido (ni escribir ni borrar) no rompe ni borra el que estaba.
+        with mock.patch.object(instalador, "crear_acceso", falso):
+            instalador.configurar("exe", self.destino, self.claude)
+        borrar = Path.unlink
+
+        def sin_borrar(p, missing_ok=False):
+            if p.parent == self.escritorio:
+                raise PermissionError(13, "acceso denegado", str(p))
+            borrar(p, missing_ok=missing_ok)
+
+        with mock.patch.object(instalador, "crear_acceso", protegido), \
+                mock.patch.object(Path, "unlink", sin_borrar):
+            instalador.configurar("exe", self.destino, self.claude)
+        self.assertTrue(lnk.exists())
+        datos = json.loads(instalador.ruta_manifiesto(self.destino.resolve()).read_text(encoding="utf-8"))
+        self.assertIn(str(lnk), datos["accesos"])
+
+        # --sin-inicio no crea, no borra y no olvida el del escritorio.
+        with mock.patch.object(instalador, "crear_acceso", falso):
+            instalador.configurar("exe", self.destino, self.claude, sin_inicio=True)
+            self.assertTrue(lnk.exists())
+            lnk.unlink()
+            instalador.configurar("exe", self.destino, self.claude, sin_inicio=True)
+            instalador.configurar("exe", self.destino, self.claude)
+        self.assertFalse(lnk.exists())  # lo había borrado el usuario
+        self.desinstalar()
+
     @unittest.skipUnless(sys.platform == "win32", "rutas de Windows")
     def test_no_confunde_una_carpeta_con_otra_que_empieza_igual(self):
         if instalador.MAC:
