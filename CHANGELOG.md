@@ -3,6 +3,14 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [1.4.13] - 2026-12-10
+
+### Added
+
+- **Desktop shortcut on Windows**: the installer now puts a WaveMascot icon on the desktop that opens the tray icon,
+  so it is easy to find when it is closed. If you delete it, updates don't bring it back; it is never written over a
+  shortcut of another program with the same name, and uninstalling removes it.
+
 ## [1.4.12] - 2026-12-10
 
 ### Changed
@@ -365,6 +373,7 @@ First public release of WaveMascot.
 - `WaveMascot-Setup.exe` installer (PyInstaller, no Python or administrator rights needed) and a GitHub Actions
   workflow that publishes it on every `v*` tag.
 
+[1.4.13]: ../../releases/tag/v1.4.13
 [1.4.12]: ../../releases/tag/v1.4.12
 [1.4.11]: ../../releases/tag/v1.4.11
 [1.4.10]: ../../releases/tag/v1.4.10
