@@ -48,6 +48,9 @@ class Instalador(unittest.TestCase):
         entorno = {"APPDATA": str(raiz / "AppData"), "USERPROFILE": str(raiz), "HOME": str(raiz)}
         self.entorno = mock.patch.dict(os.environ, entorno)
         self.entorno.start()
+        self.escritorio = raiz / "Desktop"  # nunca el escritorio de verdad
+        self.falso_escritorio = mock.patch.object(instalador, "escritorio", lambda: self.escritorio)
+        self.falso_escritorio.start()
         self.sin_procesos = mock.patch.object(instalador, "detener_procesos", lambda destino: None)
         self.sin_procesos.start()
         self.cwd = os.getcwd()
@@ -55,6 +58,7 @@ class Instalador(unittest.TestCase):
     def tearDown(self):
         os.chdir(self.cwd)
         self.sin_procesos.stop()
+        self.falso_escritorio.stop()
         self.entorno.stop()
         self.tmp.cleanup()
 
@@ -231,6 +235,76 @@ class Instalador(unittest.TestCase):
         ajeno.unlink()
         self.desinstalar()
         self.assertFalse(menu.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "acceso del escritorio: solo Windows")
+    def test_acceso_en_el_escritorio(self):
+        if instalador.MAC:
+            self.skipTest("en macOS la app está en Aplicaciones")
+
+        def falso(lnk, partes, icono, descripcion):
+            lnk.parent.mkdir(parents=True, exist_ok=True)
+            lnk.write_bytes(" ".join(partes).encode("utf-16-le"))
+
+        lnk = self.escritorio / f"{instalador.NOMBRE}.lnk"
+        exe = str(self.destino.resolve() / instalador.EXE)
+        with mock.patch.object(instalador, "crear_acceso", falso):
+            instalador.configurar("exe", self.destino, self.claude)
+            self.assertEqual(lnk.read_bytes().decode("utf-16-le").split(), [exe, "bandeja"])
+            lnk.unlink()  # el usuario lo borra: actualizar no lo vuelve a poner
+            instalador.configurar("exe", self.destino, self.claude)
+            instalador.configurar("exe", self.destino, self.claude)
+            self.assertFalse(lnk.exists())
+            self.desinstalar()
+            falso(lnk, [r"C:\Otra\otra.exe"], None, "")  # uno de otro programa con el mismo nombre
+            instalador.configurar("exe", self.destino, self.claude)
+            self.assertEqual(lnk.read_bytes().decode("utf-16-le").split(), [r"C:\Otra\otra.exe"])
+            lnk.unlink()
+            self.desinstalar()
+            instalador.configurar("exe", self.destino, self.claude, sin_inicio=True)
+            self.assertFalse(lnk.exists())  # --sin-inicio: sin accesos, tampoco en el escritorio
+            self.desinstalar()
+            instalador.configurar("exe", self.destino, self.claude)  # instalación nueva: vuelve a estar
+        self.assertTrue(lnk.exists())
+        self.desinstalar()
+        self.assertFalse(lnk.exists())
+
+        def protegido(lnk, partes, icono, descripcion):  # el escritorio no deja escribir
+            if lnk.parent == self.escritorio:
+                raise subprocess.CalledProcessError(1, "powershell")
+            falso(lnk, partes, icono, descripcion)
+
+        with mock.patch.object(instalador, "crear_acceso", protegido):
+            instalador.configurar("exe", self.destino, self.claude)  # igual termina
+        self.assertFalse(lnk.exists())
+        self.assertTrue(instalador.ruta_manifiesto(self.destino.resolve()).exists())
+        self.desinstalar()
+
+        # Actualizar con el escritorio protegido (ni escribir ni borrar) no rompe ni borra el que estaba.
+        with mock.patch.object(instalador, "crear_acceso", falso):
+            instalador.configurar("exe", self.destino, self.claude)
+        borrar = Path.unlink
+
+        def sin_borrar(p, missing_ok=False):
+            if p.parent == self.escritorio:
+                raise PermissionError(13, "acceso denegado", str(p))
+            borrar(p, missing_ok=missing_ok)
+
+        with mock.patch.object(instalador, "crear_acceso", protegido), \
+                mock.patch.object(Path, "unlink", sin_borrar):
+            instalador.configurar("exe", self.destino, self.claude)
+        self.assertTrue(lnk.exists())
+        datos = json.loads(instalador.ruta_manifiesto(self.destino.resolve()).read_text(encoding="utf-8"))
+        self.assertIn(str(lnk), datos["accesos"])
+
+        # --sin-inicio no crea, no borra y no olvida el del escritorio.
+        with mock.patch.object(instalador, "crear_acceso", falso):
+            instalador.configurar("exe", self.destino, self.claude, sin_inicio=True)
+            self.assertTrue(lnk.exists())
+            lnk.unlink()
+            instalador.configurar("exe", self.destino, self.claude, sin_inicio=True)
+            instalador.configurar("exe", self.destino, self.claude)
+        self.assertFalse(lnk.exists())  # lo había borrado el usuario
+        self.desinstalar()
 
     @unittest.skipUnless(sys.platform == "win32", "rutas de Windows")
     def test_no_confunde_una_carpeta_con_otra_que_empieza_igual(self):

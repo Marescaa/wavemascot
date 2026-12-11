@@ -370,6 +370,8 @@ TEXTOS: dict[str, dict[str, str]] = {
                                                 "pt": "ícone ao lado do relógio ao iniciar o Windows"},
     "accesos en el menú Inicio: {carpeta}": {"en": "Start menu shortcuts: {carpeta}",
                                              "pt": "atalhos no menu Iniciar: {carpeta}"},
+    "acceso directo en el escritorio: {ruta}": {"en": "desktop shortcut: {ruta}",
+                                                "pt": "atalho na área de trabalho: {ruta}"},
     "desinstalando {nombre} de {destino}": {"en": "uninstalling {nombre} from {destino}",
                                             "pt": "desinstalando {nombre} de {destino}"},
     "{ruta} borrado (lo había creado el instalador; backup: {copia})": {
