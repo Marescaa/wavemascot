@@ -3,7 +3,7 @@
 [← Voltar ao README](../README.pt.md) · [English](install.md) · [Español](install.es.md) · **Português**
 
 Você precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code) (CLI, extensão ou app de desktop) e do
-Windows 10 ou 11, ou do macOS 13 (Ventura) ou mais recente.
+Windows 10 ou 11, do macOS 13 (Ventura) ou mais recente, ou do Linux com Wayland.
 
 ## Windows
 
@@ -87,6 +87,35 @@ O `install.sh` cria um ambiente Python próprio com PyQt6 e Pillow (o seu Python
 `--python <caminho do python3>`, `--destination <pasta>`, `--no-startup` (sem ícone na barra de menus ao iniciar a
 sessão).
 
+## Linux
+
+Você precisa de uma sessão Wayland com XWayland (GNOME, KDE Plasma, Sway e Hyprland já vêm com ele ativado) e do Python
+3.10 ou mais recente. Ainda não há pacote: a instalação é pelo código.
+
+```bash
+git clone https://github.com/superrob/wavemascot.git
+cd wavemascot
+./install.sh
+```
+
+Ele se instala em `~/.local/share/wavemascot` com seu próprio ambiente Python, adiciona o **WaveMascot** e os ajustes ao
+menu de aplicativos e abre o ícone ao iniciar a sessão. Se faltar ao Qt uma biblioteca do sistema (quase sempre
+`libxcb-cursor0`, ou `xcb-util-cursor` no Fedora e no Arch), ele diz o que instalar. Opções: as mesmas do Mac, mais
+`--no-extension`.
+
+Por que XWayland: o Wayland não deixa um app escolher onde fica sua janela nem mantê-la sempre no topo, e a ilha e o
+mascote precisam das duas coisas. A janela de ajustes é nativa do Wayland.
+
+| Desktop | Bom saber |
+|---|---|
+| **GNOME** 45 ou mais recente | O instalador adiciona uma extensão pequena que informa qual janela tem o foco e se está em tela cheia (nunca títulos nem conteúdo). **Saia da sessão e entre de novo uma vez** para carregá-la; até lá o WaveMascot não sabe se você está olhando o terminal nem consegue trazê-lo para a frente. Para o ícone é preciso a extensão AppIndicator (o Ubuntu já traz); sem ela, use a engrenagem da ilha. |
+| **KDE Plasma** | O foco e a tela cheia funcionam enquanto o ícone está aberto. |
+| **Sway, Hyprland** | Podem não abrir o ícone ao iniciar a sessão. Nesse caso, adicione à sua configuração: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` no Hyprland). |
+
+O que muda em relação ao Windows: o vidro não desfoca o que está atrás, os olhos seguem o mouse só enquanto ele está sobre
+a ilha ou o mascote, e as atualizações abrem a página de download. Fora do GNOME, a opção do Telegram de enviar só quando
+você não está no computador não consegue saber se você está, então envia sempre.
+
 ## O que o instalador faz no seu computador
 
 - **Copia o programa** para `%LOCALAPPDATA%\Programs\WaveMascot` (Windows) ou deixa o app em **Aplicativos** (Mac;
@@ -109,6 +138,7 @@ Não pede permissões de administrador e, se você desinstalar, tudo volta a fic
   powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
   ```
 
+- **Linux**: `~/.local/share/wavemascot/uninstall.sh`.
 - **Mac**: ícone do Wave na barra de menus → **Desinstalar WaveMascot…** (ou `./uninstall.sh`, de qualquer forma). Se
   você só arrastar o app para o Lixo, o Claude Code continua funcionando normalmente: os hooks não fazem nada enquanto
   o app não estiver lá.

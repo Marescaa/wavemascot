@@ -51,7 +51,7 @@ def con_alfa(color, alfa: float) -> QColor:
 
 def letra(px: float, peso: QFont.Weight = QFont.Weight.Normal) -> QFont:
     fuente = QFont(QApplication.font())
-    if not m.MAC:
+    if not (m.MAC or m.LINUX):
         fuente.setFamily("Segoe UI")
     fuente.setPixelSize(round(px))
     fuente.setWeight(peso)

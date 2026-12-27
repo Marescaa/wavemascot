@@ -1,9 +1,10 @@
-"""Utilidades de Windows y macOS para la mascota: de qué ventana viene un hook, si tiene el foco,
+"""Utilidades de Windows, macOS y Linux para la mascota: de qué ventana viene un hook, si tiene el foco,
 si hay algo en pantalla completa y cómo traer una ventana al frente.
 
 La ventana "anfitriona" es la de la terminal, el editor o la app donde corre Claude Code:
 se encuentra subiendo por los procesos padre del hook (bash -> Claude Code -> terminal).
-En Windows es su HWND; en macOS, el pid de la app dueña de la ventana.
+En Windows es su HWND; en macOS, el pid de la app dueña de la ventana; en Linux depende del escritorio
+(ver ventanas_linux.py).
 """
 
 from __future__ import annotations
@@ -16,6 +17,9 @@ from ctypes import wintypes
 
 ES_WINDOWS = os.name == "nt"
 ES_MAC = sys.platform == "darwin"
+ES_LINUX = sys.platform.startswith("linux")
+if ES_LINUX:
+    import ventanas_linux as linux
 if ES_WINDOWS:
     u32 = ctypes.WinDLL("user32", use_last_error=True)
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -67,6 +71,8 @@ def procesos() -> dict[int, tuple[int, str]]:
     tabla: dict[int, tuple[int, str]] = {}
     if ES_MAC:
         return _procesos_mac()
+    if ES_LINUX:
+        return linux.procesos()
     if not ES_WINDOWS:
         return tabla
     foto = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
@@ -119,6 +125,8 @@ def ventana_anfitriona() -> int:
     """La ventana de la terminal, editor o app desde la que corre este proceso (0 si no se sabe)."""
     if ES_MAC:
         return _seguro(_anfitriona_mac, 0)
+    if ES_LINUX:
+        return _seguro(linux.anfitriona, 0)
     if not ES_WINDOWS:
         return 0
     cadena = ancestros()
@@ -145,6 +153,8 @@ def tiene_el_foco(hwnd: int) -> bool:
     """¿La ventana (o algo de su mismo proceso) es la que está en primer plano?"""
     if ES_MAC:
         return bool(hwnd) and _seguro(_pid_al_frente, 0) == hwnd
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: linux.tiene_el_foco(hwnd), False)
     if not ES_WINDOWS or not hwnd:
         return False
     activa = ventana_activa()
@@ -162,6 +172,8 @@ def pantalla_completa(maximizada_no_cuenta: bool = False) -> bool:
     pasa unos píxeles del monitor (su marco invisible) y la de pantalla completa calza justo."""
     if ES_MAC:
         return _seguro(_pantalla_completa_mac, False)
+    if ES_LINUX:
+        return _seguro(linux.pantalla_completa, False)
     if not ES_WINDOWS:
         return False
     estado = ctypes.c_int(0)
@@ -242,6 +254,8 @@ def segundos_inactivo() -> float | None:
             cg.CGEventSourceSecondsSinceLastEventType.argtypes = (ctypes.c_int32, ctypes.c_uint32)
             return float(cg.CGEventSourceSecondsSinceLastEventType(0, 0xFFFFFFFF))  # sesión, cualquier evento
         return _seguro(mac, None)
+    if ES_LINUX:
+        return _seguro(linux.segundos_inactivo, None)
     if not ES_WINDOWS:
         return None
     info = LASTINPUTINFO()
@@ -254,6 +268,8 @@ def segundos_inactivo() -> float | None:
 
 def monitor_de_ventana(hwnd: int) -> str:
     """Nombre del monitor (p. ej. \\\\.\\DISPLAY2) donde está la ventana, o "" si no se sabe."""
+    if ES_LINUX:
+        return _seguro(lambda: linux.monitor_de(hwnd), "") if hwnd else ""
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
         return ""
     info = MONITORINFOEXW()
@@ -267,6 +283,8 @@ def enfocar(hwnd: int) -> bool:
     """Trae la ventana al frente (la restaura si estaba minimizada)."""
     if ES_MAC:
         return bool(hwnd) and _seguro(lambda: _enfocar_mac(hwnd), False)
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: linux.enfocar(hwnd), False)
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
         return False
     if u32.IsIconic(hwnd):
@@ -283,19 +301,117 @@ def enfocar(hwnd: int) -> bool:
 
 
 def centro_de_ventana(ventana: int) -> tuple[int, int] | None:
-    """macOS: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
-    En Windows el monitor se busca por nombre (monitor_de_ventana)."""
+    """macOS, GNOME y KDE: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
+    En los demás el monitor se busca por nombre (monitor_de_ventana)."""
+    if ES_LINUX and ventana:
+        return _seguro(lambda: linux.centro_de(ventana), None)
     if not ES_MAC or not ventana:
         return None
     return _seguro(lambda: _centro_mac(ventana), None)
 
 
 def _seguro(funcion, si_falla):
-    """Lo de macOS va por ctypes: si algo no está (otra versión del sistema), se sigue sin eso."""
+    """Lo de macOS y Linux depende del sistema: si algo no está (otra versión, otro escritorio), se sigue sin eso."""
     try:
         return funcion()
-    except (OSError, AttributeError, ValueError, TypeError, subprocess.SubprocessError):
+    except (OSError, AttributeError, ValueError, TypeError, LookupError, subprocess.SubprocessError):
         return si_falla
+
+
+# --- las ventanas de la isla y la mascota -------------------------------------------------
+
+def argumentos_qt() -> list[str]:
+    """Lo que se le agrega a QApplication en los procesos de la isla y la mascota (Linux: que vayan por X11)."""
+    return linux.argumentos_qt() if ES_LINUX else []
+
+
+def sin_pantalla() -> bool:
+    return ES_LINUX and linux.sin_pantalla()
+
+
+def _en_x11() -> bool:
+    from PyQt6.QtGui import QGuiApplication
+
+    return ES_LINUX and QGuiApplication.platformName() == "xcb"
+
+
+def sin_gestor(ventana) -> None:
+    """Linux: la ventana (VentanaAjustada) no la maneja el escritorio, así queda donde se la pone, arriba de todo y
+    en todos los espacios de trabajo. Va antes de mostrarla, con su tamaño ya puesto."""
+    if _en_x11():
+        from PyQt6.QtCore import Qt
+
+        ventana.setWindowFlag(Qt.WindowType.BypassWindowManagerHint, True)
+        if not linux.respeta_la_zona_del_mouse():
+            ventana.activar_recorte()
+
+
+def recibir_mouse_en(ventana, cajas: list) -> None:
+    """Linux: solo esas cajas (QRectF, en coordenadas de la ventana) reciben el mouse; lo transparente lo deja
+    pasar. En Windows y macOS ya es así."""
+    if not _en_x11():
+        return
+    k, desfase = ventana.devicePixelRatioF(), ventana.desfase()
+    fisicas = []
+    for caja in (c.translated(-desfase) for c in cajas):
+        x, y = max(0, round(caja.left() * k)), max(0, round(caja.top() * k))
+        ancho, alto = round(caja.right() * k) - x, round(caja.bottom() * k) - y
+        if ancho > 0 and alto > 0:
+            fisicas.append((x, y, ancho, alto))
+    clave = (int(ventana.winId()), tuple(fisicas))
+    if getattr(ventana, "_zona_del_mouse", None) != clave:
+        ventana._zona_del_mouse = clave
+        _seguro(lambda: linux.recibir_mouse_en(clave[0], fisicas), None)
+
+
+def preparar_icono() -> None:
+    """Linux: lo que hace el ícono al arrancar (esperar su lugar en la barra y, en KDE, vigilar las ventanas)."""
+    _seguro(linux.esperar_bandeja, None)
+    _seguro(linux.vigilar_kwin, False)
+
+
+def cerrar_icono() -> None:
+    if ES_LINUX:
+        _seguro(linux.soltar_kwin, None)
+
+
+def ve_el_mouse_afuera() -> bool:
+    """¿Se sabe dónde está el mouse cuando no está sobre una ventana nuestra? En Wayland no: queda la última
+    posición conocida."""
+    return not (ES_LINUX and linux.en_wayland())
+
+
+def seguir_mouse(ventana, al_cambiar) -> None:
+    """Wayland: llama a al_cambiar(adentro) cuando el mouse entra o sale de la ventana (ya creada).
+
+    Con enterEvent no alcanza: al mostrar la ventana, Qt y XWayland avisan que entró si la última posición conocida
+    del mouse cae adentro, y acá esa posición puede ser vieja. Que está adentro lo dice que se mueva."""
+    from PyQt6.QtCore import QEvent, QObject
+
+    if ve_el_mouse_afuera() or getattr(ventana, "_filtro_mouse", None) or not ventana.windowHandle():
+        return
+
+    class Filtro(QObject):
+        def eventFilter(self, _objeto, evento) -> bool:
+            if evento.type() in (QEvent.Type.MouseMove, QEvent.Type.Leave):
+                al_cambiar(evento.type() == QEvent.Type.MouseMove)
+            return False
+
+    ventana._filtro_mouse = Filtro(ventana)
+    ventana.windowHandle().installEventFilter(ventana._filtro_mouse)
+
+
+def area_libre(pantalla):
+    """El lugar de una pantalla sin la barra de tareas (QRect). Sway y Hyprland no le cuentan a X11 lo que ocupan
+    sus barras (waybar): se les pregunta a ellos."""
+    libre = pantalla.availableGeometry()
+    datos = _seguro(lambda: linux.margenes(pantalla.name()), None) if _en_x11() else None
+    if not datos or not datos[0]:
+        return libre
+    ancho, _alto, izquierda, arriba, derecha, abajo = datos
+    todo = pantalla.geometry()
+    k = todo.width() / ancho  # el escritorio puede medir en otra escala que X11
+    return todo.adjusted(round(izquierda * k), round(arriba * k), -round(derecha * k), -round(abajo * k))
 
 
 # --- macOS -------------------------------------------------------------------------

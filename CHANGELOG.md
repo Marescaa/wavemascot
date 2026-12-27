@@ -3,6 +3,19 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Linux, on Wayland**: the island, the mascot, the tray icon and the settings now run on GNOME, KDE Plasma, Sway and
+  Hyprland. Install from source with `install.sh`. The island and the mascot go through XWayland, because Wayland does
+  not let an app choose its place on the screen; the settings window is native. On GNOME the installer adds a small
+  shell extension, so WaveMascot knows if you're looking at the terminal and can bring it to the front.
+
+### Fixed
+
+- **Installing from source** left out `aviso_isla.py`, so the Dynamic Island did not open (Windows and macOS).
+
 ## [1.4.13] - 2026-12-10
 
 ### Added

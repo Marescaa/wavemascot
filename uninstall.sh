@@ -1,5 +1,5 @@
 #!/bin/bash
-# Uninstalls WaveMascot on macOS (installed with install.sh or with WaveMascot.app).
+# Uninstalls WaveMascot on macOS and Linux (installed with install.sh or with WaveMascot.app).
 #
 # Closes the mascot, removes only its hooks from ~/.claude/settings.json (with a backup first; yours
 # stay as they were), and deletes the /wavemascot command, the login item and the program. Your
@@ -25,12 +25,17 @@ done
 cd "$HOME"  # para poder borrar la carpeta aunque este script esté adentro
 
 if [ -z "$destino" ]; then
+  if [ "$(uname -s)" = Darwin ]; then
+    por_defecto="$HOME/Library/Application Support/WaveMascot"
+  else
+    por_defecto="${XDG_DATA_HOME:-$HOME/.local/share}/wavemascot"
+  fi
   # Instalada con la app: el manifiesto de ~/.wavemascot dice dónde está.
   manifiesto="$HOME/.wavemascot/instalacion.json"
   if [ -f "$manifiesto" ]; then
     destino="$(/usr/bin/plutil -extract destino raw -o - "$manifiesto" 2>/dev/null || true)"
   fi
-  [ -n "$destino" ] && [ -d "$destino" ] || destino="$HOME/Library/Application Support/WaveMascot"
+  [ -n "$destino" ] && [ -d "$destino" ] || destino="$por_defecto"
 fi
 
 if [ -x "$destino/Contents/MacOS/WaveMascot" ]; then  # WaveMascot.app

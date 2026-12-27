@@ -24,7 +24,7 @@ python tools/capturas.py                   # redraws the screenshots and GIFs in
 
 Pushing a `v*` tag (for example `v1.2.0`) makes GitHub Actions build the Windows installer and both Mac `.dmg` files
 and attach them to the release, with that version's CHANGELOG section as the notes. Every push to `main` runs the
-tests on Windows and macOS.
+tests on Windows, macOS and Linux.
 
 | File | What it is |
 |---|---|
@@ -35,7 +35,10 @@ tests on Windows and macOS.
 | `celular.py` | Notices and permissions on Telegram (client of the Worker) |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
 | `idiomas.py` | The texts in English, Spanish and Portuguese |
-| `ventanas.py` | Windows and macOS windows: host terminal, focus, full screen, monitors |
+| `ventanas.py` | Windows, macOS and Linux windows: host terminal, focus, full screen, monitors |
+| `ventanas_linux.py` | The Linux side: Sway, Hyprland, KDE, GNOME and X11, and the island on XWayland |
+| `ventana_ajustada.py` | Shrinks the island's real window where the compositor doesn't let clicks through empty areas |
+| `gnome/` | The GNOME Shell extension that reports focus and full screen |
 | `instalador.py` | Install / uninstall (hook merge with backup); also the `.exe` installer and the Mac app's first run |
 | `principal.py` | Entry point of `WaveMascot.exe` and `WaveMascot.app` |
 | `servidor/` | The Cloudflare Worker behind @WaveNotificationBot |

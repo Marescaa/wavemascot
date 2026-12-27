@@ -84,6 +84,8 @@ def archivo_para_esta_compu(nombres: list[str]) -> str:
     if m.MAC:
         chip = "AppleSilicon" if platform.machine().lower() in ("arm64", "aarch64") else "Intel"
         return next((n for n in nombres if chip in n and n.endswith(".dmg")), "")
+    if m.LINUX:
+        return ""  # se instala desde el código: el botón abre la página del release
     return "WaveMascot-Setup.exe" if "WaveMascot-Setup.exe" in nombres else ""
 
 

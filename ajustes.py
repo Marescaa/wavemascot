@@ -191,7 +191,7 @@ QMenu::item { padding: 6px 18px 6px 10px; border-radius: 6px; }
 QMenu::item:selected { background: %(acento)s; color: %(sobre)s; }
 QMenu::icon { padding-left: 6px; }
 """  # se completa con C (ver aplicar_tema)
-if m.MAC:
+if m.MAC or m.LINUX:
     # La letra del sistema y los mismos píxeles que en Windows (macOS cuenta 72 puntos por pulgada, no 96).
     ESTILO = re.sub(r"(\d+(?:\.\d+)?)pt\b", lambda x: f"{round(float(x.group(1)) * 96 / 72)}px",
                     ESTILO.replace('font-family: "Segoe UI"; ', ""))
@@ -266,7 +266,7 @@ def segmentado(opciones: dict[str, str], al_elegir, suave: bool = False) -> "Seg
 def fuente(px: float, peso: QFont.Weight = QFont.Weight.Normal) -> QFont:
     """La letra de la ventana a un tamaño en píxeles (igual en Windows y en macOS)."""
     letra = QFont(QApplication.font())
-    if not m.MAC:
+    if not (m.MAC or m.LINUX):
         letra.setFamily("Segoe UI")
     letra.setPixelSize(round(px))
     letra.setWeight(peso)
@@ -3078,7 +3078,7 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         self.inicio, fila_inicio = opcion(
-            "Abrir al iniciar sesión" if m.MAC else "Abrir al iniciar Windows", self.cambiar_inicio,
+            "Abrir al iniciar sesión" if m.MAC or m.LINUX else "Abrir al iniciar Windows", self.cambiar_inicio,
             info=t("Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes, silenciar "
                    "los avisos o cambiar de modo." if m.MAC else
                    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho "
@@ -3794,8 +3794,12 @@ def ejecutar_ventana() -> int:
     # Un error se registra en el log; no cierra la ventana (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[ajustes] error:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
+    if ventanas.sin_pantalla():  # por ssh: Qt cerraría el proceso de golpe
+        m.log("[ajustes] no hay escritorio donde abrirse")
+        return 0
     identidad_en_barra()  # antes de crear cualquier ventana
     app = QApplication(sys.argv[:1])
+    app.setDesktopFileName("wavemascot-ajustes")  # Linux: con qué .desktop (y qué ícono) va la ventana
     app.setWindowIcon(bandeja.icono_mascota("terracota", grande=m.MAC))  # también para los diálogos (y el Dock)
     ventanas.app_con_ventana()  # macOS: la app empaquetada arranca sin Dock (LSUIElement); los ajustes lo usan
     app.setStyle("Fusion")

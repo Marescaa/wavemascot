@@ -13,11 +13,15 @@ eso mismo: saca solo los hooks de la mascota y deja el resto como estaba antes d
 En macOS no hay Setup.exe: WaveMascot.app se instala sola la primera vez que se abre (abrir_app).
 El ícono de la barra de menús arranca al iniciar sesión con un LaunchAgent, y el manifiesto vive en
 ~/.wavemascot porque la app firmada no se puede modificar por dentro.
+
+En Linux se instala con install.sh: el ícono arranca con un .desktop en ~/.config/autostart y hay otros dos en el
+menú de aplicaciones.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import plistlib
@@ -45,6 +49,8 @@ VERSION = "1.4.13"
 NOMBRE = "WaveMascot"
 CONGELADO = getattr(sys, "frozen", False)
 MAC = sys.platform == "darwin"
+LINUX = sys.platform.startswith("linux")
+EXTENSION = "wavemascot@marescaa.github.io"  # la de GNOME (carpeta gnome/)
 MANIFIESTO = "instalacion.json"   # qué se instaló y qué había antes (para desinstalar)
 MARCA = "wavemascot"          # aparece en el /wavemascot que crea el instalador
 EXE = "WaveMascot.exe"
@@ -61,8 +67,8 @@ HOOKS = {
     "PermissionRequest": ("permiso", 600, False),  # espera tu Permitir/Denegar en la mascota o en Telegram
 }
 ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "instalador.py",
-                   "idiomas.py", "celular.py", "actualizacion.py", "marco.py",
-                   "animacion.py", "seguimiento.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py",
+                   "ventanas_linux.py", "ventana_ajustada.py", "idiomas.py", "celular.py", "actualizacion.py", "marco.py",
+                   "animacion.py", "seguimiento.py", "barra.py", "aviso_isla.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py",
                    "repos.py", "proyectos.py")
 
 
@@ -76,9 +82,21 @@ def appdata() -> Path:
     return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
 
 
+def carpeta_xdg(variable: str, defecto: str) -> Path:
+    """Una de las carpetas estándar de Linux (una ruta relativa en la variable no vale)."""
+    ruta = os.environ.get(variable) or ""
+    return Path(ruta) if os.path.isabs(ruta) else Path.home() / defecto
+
+
+def menu_linux() -> Path:
+    return carpeta_xdg("XDG_DATA_HOME", ".local/share") / "applications"
+
+
 def acceso_inicio() -> Path:
     if MAC:  # macOS: un LaunchAgent de la sesión del usuario
         return Path.home() / "Library" / "LaunchAgents" / f"{BUNDLE_ID}.plist"
+    if LINUX:
+        return carpeta_xdg("XDG_CONFIG_HOME", ".config") / "autostart" / "wavemascot.desktop"
     return appdata() / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / f"{NOMBRE}.lnk"
 
 
@@ -294,9 +312,63 @@ def crear_agente_inicio(plist: Path, partes: list[str]) -> None:
     os.replace(temporal, plist)
 
 
+def crear_escritorio(ruta: Path, partes: list[str], nombre: str) -> None:
+    """Linux: un .desktop (menú de aplicaciones o ~/.config/autostart) que abre una parte de WaveMascot."""
+    def citar(p: str) -> str:  # las reglas de Exec: entre comillas, con \\ antes de estos y %% por cada %
+        return '"' + re.sub(r'(["`$\\])', r"\\\1", p).replace("\\", "\\\\").replace("%", "%%") + '"'
+
+    icono = Path(partes[-1]).parent / "assets" / "icono.png"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(f"{ruta.name}.{os.getpid()}.tmp")
+    temporal.write_text("[Desktop Entry]\nType=Application\n"
+                        f"Name={nombre}\nExec={' '.join(citar(p) for p in partes)}\nIcon={icono}\n"
+                        "Terminal=false\nCategories=Utility;\n", encoding="utf-8")
+    os.replace(temporal, ruta)
+
+
+def extension_gnome() -> Path:
+    return carpeta_xdg("XDG_DATA_HOME", ".local/share") / "gnome-shell" / "extensions" / EXTENSION
+
+
+def activar_extension(activar: bool) -> bool:
+    """La suma o la saca de las extensiones prendidas de GNOME (con gsettings: "gnome-extensions enable" no conoce
+    las recién copiadas hasta que se vuelve a entrar a la sesión)."""
+    clave = ["org.gnome.shell", "enabled-extensions"]
+    try:
+        r = subprocess.run(["gsettings", "get", *clave], capture_output=True, text=True, timeout=10, check=True)
+        actuales = ast.literal_eval(r.stdout.strip().removeprefix("@as "))
+        nuevas = [e for e in actuales if e != EXTENSION] + ([EXTENSION] if activar else [])
+        if nuevas != actuales:
+            subprocess.run(["gsettings", "set", *clave, json.dumps(nuevas)], capture_output=True, timeout=10, check=True)
+        return True
+    except (OSError, ValueError, SyntaxError, subprocess.SubprocessError):
+        return False
+
+
+def instalar_extension(origen: Path) -> bool:
+    """GNOME: copia la extensión que le cuenta a WaveMascot qué ventana tiene el foco (ver ventanas_linux.py)."""
+    if not (origen / "extension.js").is_file():
+        return False
+    destino = extension_gnome()
+    shutil.rmtree(destino, ignore_errors=True)
+    shutil.copytree(origen, destino)
+    return activar_extension(True)
+
+
+def quitar_extension() -> bool:
+    if not extension_gnome().exists():
+        return False
+    activar_extension(False)
+    shutil.rmtree(extension_gnome(), ignore_errors=True)
+    return True
+
+
 def crear_acceso(lnk: Path, partes: list[str], icono: Path, descripcion: str) -> None:
     if MAC:
         crear_agente_inicio(lnk, partes)
+        return
+    if LINUX:
+        crear_escritorio(lnk, partes, NOMBRE)
         return
     lnk.parent.mkdir(parents=True, exist_ok=True)
     script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:ACCESO); "
@@ -319,19 +391,19 @@ def apunta_a(lnk: Path, destino: Path) -> bool:
         return False
     texto = " ".join(d.decode(c, errors="ignore") for d, c in
                      ((datos, "utf-16-le"), (datos[1:], "utf-16-le"), (datos, "latin-1"))).lower()
-    if MAC:  # el LaunchAgent es un .plist de texto, con barras normales
+    if MAC or LINUX:  # el LaunchAgent y el .desktop son de texto, con barras normales
         return Path(destino).as_posix().lower().rstrip("/") + "/" in texto.replace("\\", "/")
     # Con la barra final: "...\WaveMascot" no es "...\WaveMascot2" (el .exe o el .py siempre van adentro).
     return str(destino).lower().rstrip("\\") + "\\" in texto.replace("/", "\\")
 
 
-def detener_procesos_mac(destino: Path) -> None:
-    """macOS: lo mismo con ps y señales. Solo procesos de Python o de WaveMascot.app que corren desde
+def detener_procesos_unix(destino: Path) -> None:
+    """macOS y Linux: lo mismo con ps y señales. Solo procesos de Python o de WaveMascot.app que corren desde
     esa carpeta, nunca este ni los que lo lanzaron."""
     carpeta = destino.resolve().as_posix().lower().rstrip("/") + "/"
 
     def ps(campos: str) -> dict[int, str]:
-        salida = subprocess.run(["/bin/ps", "-axww", "-o", campos], capture_output=True, text=True, timeout=30).stdout
+        salida = subprocess.run(["/bin/ps" if MAC else "ps", "-axww", "-o", campos], capture_output=True, text=True, timeout=30).stdout
         filas = (linea.strip().split(None, 1) for linea in salida.splitlines())
         return {int(f[0]): f[1] if len(f) > 1 else "" for f in filas if f and f[0].isdigit()}
 
@@ -369,8 +441,8 @@ def _vive(pid: int) -> bool:
 
 def detener_procesos(destino: Path) -> None:
     """Cierra la mascota, el ícono y los ajustes que estén corriendo desde esa carpeta."""
-    if MAC:
-        detener_procesos_mac(destino)
+    if MAC or LINUX:
+        detener_procesos_unix(destino)
         return
     if os.name != "nt":
         return
@@ -391,7 +463,8 @@ def detener_procesos(destino: Path) -> None:
 
 # --- instalar / desinstalar -----------------------------------------------------------
 
-def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False) -> list[str]:
+def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False,
+               sin_extension: bool = False) -> list[str]:
     """Hooks, /wavemascot, accesos directos y manifiesto (los archivos ya tienen que estar en destino)."""
     destino, claude_dir = destino.resolve(), claude_dir.resolve()
     ruta_settings = claude_dir / "settings.json"
@@ -436,7 +509,7 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
         crear_acceso(acceso_inicio(), lanzador(tipo, destino, "bandeja"), icono, t("{nombre} (ícono junto al reloj)", nombre=NOMBRE))
         manifiesto["accesos"].append(str(acceso_inicio()))
         informe.append(t("ícono en la barra de menús al iniciar sesión") if MAC
-                       else t("ícono junto al reloj al iniciar Windows"))
+                       else t("ícono en la barra al iniciar sesión") if LINUX else t("ícono junto al reloj al iniciar Windows"))
     if tipo == "exe" and not MAC:  # en macOS la app ya está en Aplicaciones (y en Launchpad)
         # "WaveMascot" abre el ícono junto al reloj: sin él, el buscador de Windows solo encontraba los ajustes.
         for nombre, programa in ((NOMBRE, "bandeja"),
@@ -463,6 +536,18 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
             else:
                 manifiesto["accesos"].append(str(lnk))
                 informe.append(t("acceso directo en el escritorio: {ruta}", ruta=lnk))
+    if LINUX:
+        for archivo, nombre, programa in (("wavemascot", NOMBRE, "bandeja"),
+                                          ("wavemascot-ajustes", t("Ajustes de {nombre}", nombre=NOMBRE), "ajustes")):
+            ruta = menu_linux() / f"{archivo}.desktop"
+            crear_escritorio(ruta, lanzador(tipo, destino, programa), nombre)
+            manifiesto["accesos"].append(str(ruta))
+        informe.append(t("accesos en el menú de aplicaciones: {carpeta}", carpeta=menu_linux()))
+        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") and not sin_extension:
+            if instalar_extension(destino / "gnome"):
+                informe.append(t("extensión de GNOME instalada: cerrá la sesión y volvé a entrar para que se cargue"))
+            else:
+                informe.append(t("no se pudo prender la extensión de GNOME: prendela desde la app Extensiones"))
     if not MAC:  # en macOS el único acceso es el LaunchAgent, y sacarlo pide launchctl (ver desinstalar)
         # Los de la instalación anterior que ya no se crean (otro idioma: "WaveMascot settings.lnk") sobran.
         for viejo in {Path(a) for a in anterior.get("accesos") or []} - {Path(a) for a in manifiesto["accesos"]}:
@@ -520,6 +605,8 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
     if not MAC and carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
         carpeta_menu().rmdir()
     informe.append(t("acceso de inicio borrado") if MAC else t("accesos directos borrados"))
+    if LINUX and quitar_extension():
+        informe.append(t("extensión de GNOME borrada"))
     if borrar_config:
         shutil.rmtree(Path.home() / ".wavemascot", ignore_errors=True)
         informe.append(t("configuración borrada (~/.wavemascot)"))
@@ -730,6 +817,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--destino", type=Path)
     p.add_argument("--claude-dir", type=Path, help="carpeta de Claude Code (por defecto ~/.claude)")
     p.add_argument("--sin-inicio", action="store_true", help="sin ícono al iniciar Windows ni accesos del menú")
+    p.add_argument("--sin-extension", action="store_true", help="Linux: sin la extensión de GNOME")
     p.add_argument("--borrar-config", action="store_true", help="al desinstalar, borrar también ~/.wavemascot")
     p.add_argument("--silencioso", action="store_true", help="sin cuadros de diálogo")
     p.add_argument("--dialogos", action="store_true", help=argparse.SUPPRESS)  # con cuadros aunque sea el código
@@ -743,7 +831,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.accion == "configurar":
             informe = configurar(a.tipo, a.destino or Path(__file__).resolve().parent,
-                                 a.claude_dir or Path.home() / ".claude", a.sin_inicio)
+                                 a.claude_dir or Path.home() / ".claude", a.sin_inicio, a.sin_extension)
         elif a.accion == "desinstalar":
             destino = a.destino or app_actual() or (Path(sys.executable).parent if CONGELADO
                                                     else Path(__file__).resolve().parent)
@@ -759,6 +847,8 @@ def main(argv: list[str] | None = None) -> int:
                                    confirmar_instalacion if interactivo else None, a.destino)
             if informe is None:
                 return 0
+        elif LINUX:
+            raise ErrorInstalacion(t("desde el código fuente se instala con install.sh"))
         else:  # instalar (el .exe)
             destino = a.destino or destino_exe_por_defecto()
             if interactivo and not confirmar_instalacion(destino):

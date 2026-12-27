@@ -10,14 +10,14 @@ terminou. Com um mascote em pixel art que vai atrás de você.
 
 [![Latest release](https://img.shields.io/github/v/release/Marescaa/wavemascot?style=flat-square&label=release&color=d97757)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Marescaa/wavemascot/total?style=flat-square&color=4c8bf5)](../../releases)
-![Windows | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-5b6470?style=flat-square)
+![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-5b6470?style=flat-square)
 [![License: MIT](https://img.shields.io/github/license/Marescaa/wavemascot?style=flat-square&color=5b6470)](LICENSE)
 
 <a href="../../releases/latest/download/WaveMascot-Setup.exe"><img src="https://img.shields.io/badge/Baixar-Windows-0a66c2?style=for-the-badge" alt="Baixar para Windows"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-AppleSilicon.dmg"><img src="https://img.shields.io/badge/Baixar-Mac%20(chip%20Apple)-1f1f1f?style=for-the-badge" alt="Baixar para Mac com chip Apple"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-Intel.dmg"><img src="https://img.shields.io/badge/Baixar-Mac%20(Intel)-1f1f1f?style=for-the-badge" alt="Baixar para Mac com Intel"></a>
 
-<sub>Grátis e open source · Windows 10/11 e macOS 13+ · [English](README.md) · [Español](README.es.md) · **Português**</sub>
+<sub>Grátis e open source · Windows 10/11, macOS 13+ e Linux · [English](README.md) · [Español](README.es.md) · **Português**</sub>
 
 <br><br>
 
@@ -142,6 +142,18 @@ Se aparecer o SmartScreen, escolha **Mais informações → Executar assim mesmo
 2. Arraste o WaveMascot para Aplicativos e abra.
 
 Na primeira vez o macOS pede confirmação porque o app não é notarizado: [veja como](docs/install.pt.md#mac).
+
+**Linux (Wayland)**
+
+Você precisa do Python 3.10 ou mais recente e do XWayland.
+
+```bash
+git clone https://github.com/superrob/wavemascot.git
+cd wavemascot
+./install.sh
+```
+
+Funciona no GNOME, KDE Plasma, Sway e Hyprland: [detalhes e limites](docs/install.pt.md#linux).
 
 Pronto: na próxima vez que o Claude Code terminar, o Wave aparece. Não precisa reiniciar nada. O
 [guia de instalação](docs/install.pt.md) explica como instalar pelo código-fonte, o que o instalador muda, como

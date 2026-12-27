@@ -366,6 +366,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "você já tem um /wavemascot seu em {ruta}: não vou mexer nele"},
     "ícono en la barra de menús al iniciar sesión": {"en": "menu bar icon at login",
                                                      "pt": "ícone na barra de menus ao iniciar a sessão"},
+    "ícono en la barra al iniciar sesión": {"en": "tray icon at login", "pt": "ícone na barra ao iniciar a sessão"},
+    "accesos en el menú de aplicaciones: {carpeta}": {"en": "entries in the applications menu: {carpeta}",
+                                                      "pt": "atalhos no menu de aplicativos: {carpeta}"},
+    "extensión de GNOME instalada: cerrá la sesión y volvé a entrar para que se cargue": {
+        "en": "GNOME extension installed: log out and back in to load it",
+        "pt": "extensão do GNOME instalada: saia da sessão e entre de novo para carregá-la"},
+    "no se pudo prender la extensión de GNOME: prendela desde la app Extensiones": {
+        "en": "could not turn on the GNOME extension: turn it on in the Extensions app",
+        "pt": "não foi possível ativar a extensão do GNOME: ative-a no app Extensões"},
+    "extensión de GNOME borrada": {"en": "GNOME extension deleted", "pt": "extensão do GNOME apagada"},
     "ícono junto al reloj al iniciar Windows": {"en": "tray icon when Windows starts",
                                                 "pt": "ícone ao lado do relógio ao iniciar o Windows"},
     "accesos en el menú Inicio: {carpeta}": {"en": "Start menu shortcuts: {carpeta}",

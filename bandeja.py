@@ -7,6 +7,9 @@ elegir si arranca con Windows o salir. Lo abre el acceso directo de la carpeta I
 de Windows. En macOS el click abre el menú (como todos los íconos de la barra), arranca
 al iniciar sesión con un LaunchAgent y el menú suma "Desinstalar".
 
+En Linux arranca con un .desktop de ~/.config/autostart y, donde no hay lugar para íconos (GNOME sin la
+extensión AppIndicator), la isla funciona igual.
+
 Uso:  pythonw bandeja.py
 """
 
@@ -37,7 +40,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon  # noqa: E402
 
 ACCESO_INICIO = (Path(os.environ.get("APPDATA", Path.home())) / "Microsoft" / "Windows" / "Start Menu"
                  / "Programs" / "Startup" / "WaveMascot.lnk")
-if m.MAC:  # macOS: un LaunchAgent que abre el ícono al iniciar sesión
+if m.MAC or m.LINUX:  # un LaunchAgent (macOS) o un .desktop (Linux) que abre el ícono al iniciar sesión
     import instalador  # noqa: E402
     ACCESO_INICIO = instalador.acceso_inicio()
 CANAL_BANDEJA = m.CANAL + "-bandeja"
@@ -58,6 +61,9 @@ def activar_inicio_automatico(activar: bool) -> None:
         partes = ([str(app / "Contents" / "MacOS" / "WaveMascot"), "bandeja"] if app
                   else [sys.executable, str(DIR / "bandeja.py")])
         instalador.crear_agente_inicio(ACCESO_INICIO, partes)
+        return
+    if m.LINUX:
+        instalador.crear_escritorio(ACCESO_INICIO, [sys.executable, str(DIR / "bandeja.py")], "WaveMascot")
         return
     exe = Path(sys.executable).with_name("pythonw.exe")
     ACCESO_INICIO.parent.mkdir(parents=True, exist_ok=True)
@@ -214,8 +220,9 @@ class Bandeja(QSystemTrayIcon):
                               (self.accion_barra, "Dynamic Island (barra de sesiones)"),
                               (self.accion_inicio, "Abrir al iniciar Windows"), (self.accion_salir, "Salir")):
             accion.setText(t(texto))
-        if m.MAC:
+        if m.MAC or m.LINUX:
             self.accion_inicio.setText(t("Abrir al iniciar sesión"))
+        if m.MAC:
             self.accion_desinstalar.setText(t("Desinstalar {nombre}…", nombre="WaveMascot"))
         hay_nueva = bool(self.nueva)
         self.accion_actualizar.setVisible(hay_nueva)
@@ -339,9 +346,12 @@ def main() -> int:
     # Un error se registra en el log; no cierra el ícono (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[bandeja] error:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
+    if ventanas.sin_pantalla():  # por ssh: Qt cerraría el proceso de golpe
+        m.log("[bandeja] no hay escritorio donde abrirse")
+        return 0
     if m.MAC:  # solo el ícono de la barra de menús, sin ícono en el Dock
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
     s = QLocalSocket()
@@ -352,7 +362,9 @@ def main() -> int:
     m.escuchar(servidor, CANAL_BANDEJA)
     # macOS: abrir WaveMascot.app con el ícono ya corriendo le avisa a este proceso (se abren los ajustes).
     ventanas.al_reabrir(m.reabrir_app)
-    for _ in range(30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
+    if m.LINUX:
+        ventanas.preparar_icono()
+    for _ in range(0 if m.LINUX else 30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
         if QSystemTrayIcon.isSystemTrayAvailable():
             break
         time.sleep(1)
@@ -362,6 +374,7 @@ def main() -> int:
     if m.cargar_config()["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
         abrir_compania()
     codigo = app.exec()
+    ventanas.cerrar_icono()
     servidor.close()
     return codigo
 

@@ -10,14 +10,14 @@ it's done. With a pixel-art mascot that goes looking for you.
 
 [![Latest release](https://img.shields.io/github/v/release/Marescaa/wavemascot?style=flat-square&label=release&color=d97757)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Marescaa/wavemascot/total?style=flat-square&color=4c8bf5)](../../releases)
-![Windows | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-5b6470?style=flat-square)
+![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-5b6470?style=flat-square)
 [![License: MIT](https://img.shields.io/github/license/Marescaa/wavemascot?style=flat-square&color=5b6470)](LICENSE)
 
 <a href="../../releases/latest/download/WaveMascot-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows-0a66c2?style=for-the-badge" alt="Download for Windows"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-AppleSilicon.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Apple%20chip)-1f1f1f?style=for-the-badge" alt="Download for Mac with Apple chip"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-Intel.dmg"><img src="https://img.shields.io/badge/Download-Mac%20(Intel)-1f1f1f?style=for-the-badge" alt="Download for Mac with Intel"></a>
 
-<sub>Free and open source · Windows 10/11 and macOS 13+ · **English** · [Español](README.es.md) · [Português](README.pt.md)</sub>
+<sub>Free and open source · Windows 10/11, macOS 13+ and Linux · **English** · [Español](README.es.md) · [Português](README.pt.md)</sub>
 
 <br><br>
 
@@ -142,13 +142,25 @@ If SmartScreen shows up, choose **More info → Run anyway**.
 
 The first time, macOS asks you to confirm because the app isn't notarized: [here's how](docs/install.md#mac).
 
+**Linux (Wayland)**
+
+You need Python 3.10 or newer and XWayland.
+
+```bash
+git clone https://github.com/superrob/wavemascot.git
+cd wavemascot
+./install.sh
+```
+
+Works on GNOME, KDE Plasma, Sway and Hyprland: [details and limits](docs/install.md#linux).
+
 That's it: the next time Claude Code finishes, Wave shows up. No restart needed. The
 [installation guide](docs/install.md) covers installing from source, what the installer changes, uninstalling and
 troubleshooting.
 
 ## Settings
 
-Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac), the gear on the island, or type
+Click **Wave's icon** (next to the clock on Windows, in the menu bar on Mac, in the tray on Linux), the gear on the island, or type
 **`/wavemascot`** in Claude Code. Everything saves on its own.
 
 <p align="center">

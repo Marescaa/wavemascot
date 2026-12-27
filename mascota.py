@@ -42,6 +42,7 @@ from idiomas import t
 __version__ = "1.4.13"
 CONGELADO = getattr(sys, "frozen", False)  # corriendo como WaveMascot.exe o WaveMascot.app (PyInstaller)
 MAC = ventanas.ES_MAC
+LINUX = ventanas.ES_LINUX
 DIR = Path(__file__).resolve().parent
 # Empaquetado, los assets viven en la carpeta interna de PyInstaller.
 ASSETS = Path(getattr(sys, "_MEIPASS", DIR)) / "assets"
@@ -940,11 +941,11 @@ def escuchar(servidor, canal: str) -> bool:
 # --- piezas de dibujo y sonido (también las usa la vista previa de ajustes.py) ----
 
 def fuente(puntos: int, peso=None):
-    """Segoe UI en Windows. En macOS, la letra del sistema con los mismos píxeles: macOS cuenta
+    """Segoe UI en Windows. En macOS y Linux, la letra del sistema con los mismos píxeles: macOS cuenta
     72 puntos por pulgada y Windows 96, así el cartel y los ajustes quedan del mismo tamaño."""
     from PyQt6.QtGui import QFont, QFontDatabase
 
-    if not MAC:
+    if not (MAC or LINUX):
         return QFont("Segoe UI", puntos) if peso is None else QFont("Segoe UI", puntos, peso)
     letra = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     letra.setPixelSize(round(puntos * 96 / 72))
@@ -1366,11 +1367,13 @@ CLAVE_PERMISO = b"wavemascot"  # autentica la respuesta Permitir/Denegar por el 
 def ejecutar_ui(args: argparse.Namespace) -> int:
     import random
 
-    from PyQt6.QtCore import (QElapsedTimer, QEasingCurve, QFileSystemWatcher, QPoint, QPointF, Qt, QTimer,
+    from PyQt6.QtCore import (QElapsedTimer, QEasingCurve, QFileSystemWatcher, QPoint, QPointF, QRectF, Qt, QTimer,
                               QVariantAnimation)
     from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPixmap
     from PyQt6.QtNetwork import QLocalServer, QLocalSocket
     from PyQt6.QtWidgets import QApplication, QMenu, QWidget
+
+    from ventana_ajustada import VentanaAjustada
 
     sys.excepthook = lambda tipo, valor, tb: log("error en la ventana:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
@@ -1404,7 +1407,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.setWindowTitle("WaveMascot")
             self.caja = None
 
-    class Mascota(QWidget):
+    class Mascota(VentanaAjustada, QWidget):
         MS_BORDE = 1000      # lo que tarda el borde en pasar a verde o rojo al responder
         MS_RESPUESTA = 1900  # lo que queda el cartel después de responder: la transición y un rato para verla
         ESPERA_CLIC = 0.45   # segundos en que los botones recién aparecidos no aceptan clics (igual que la isla)
@@ -1423,6 +1426,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                              | Qt.WindowType.NoDropShadowWindowHint)
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            ventanas.sin_gestor(self)
             if MAC:  # las ventanas Tool de macOS se esconden si la app no está activa (y esta nunca lo está)
                 self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
             self.setWindowTitle("WaveMascot")
@@ -1699,7 +1703,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             pm = self.cuadros[0][0]
             self.sprite_w, self.sprite_h = pm.width() / self.dpr, pm.height() / self.dpr
             esquina = self.base["esquina"] if self.base["esquina"] in ESQUINAS else ESQUINAS[0]
-            area = self.pantalla().availableGeometry()
+            area = ventanas.area_libre(self.pantalla())
             if self.compania:
                 self.maquetar_compania(area, esquina, reubicar)
                 self.ajustar_vidrio()
@@ -1817,7 +1821,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if ocupada:
                 self.programar_extra()
                 return
-            area = self.pantalla().availableGeometry()
+            area = ventanas.area_libre(self.pantalla())
             minimo = max(area.x(), self.casa_x - self.RADIO_PASEO)
             maximo = min(area.x() + area.width() - self.width(), self.casa_x + self.RADIO_PASEO)
             direccion = random.choice((-1, 1))
@@ -1922,6 +1926,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                       else self.sprite_y + self.sprite_h * 0.68)
             cara = self.mapToGlobal(QPoint(int(cx), int(cara_y)))
             dx, dy = QCursor.pos().x() - cara.x(), QCursor.pos().y() - cara.y()
+            if not (self.mouse_encima() or ventanas.ve_el_mouse_afuera()):
+                dx = dy = 0  # Wayland: no se sabe dónde está, mira al frente
             mirada = (0 if abs(dx) < 40 else (1 if dx > 0 else -1), 0 if abs(dy) < 40 else (1 if dy > 0 else -1))
             if mirada != self.mirada:
                 self.mirada = mirada
@@ -2167,7 +2173,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             except ValueError:
                 return
             if d.get("accion") == "consultar":  # para el ícono de la bandeja (y las pruebas)
-                botones = {clave: [self.x() + round(z.center().x()), self.y() + round(z.center().y())]
+                d = self.desfase()
+                botones = {clave: [self.x() + round(z.center().x() + d.x()), self.y() + round(z.center().y() + d.y())]
                            for clave, z in self.cartel.zonas.items()}  # centro de cada botón, en la pantalla
                 estado = {"estado": self.estado, "mirada": self.mirada, "extra": self.extra, "modo": self.base.get("modo"),
                           "cartel": self.mostrar_cartel, "posicion": [self.x(), self.y()], "tema": self.cartel.tema,
@@ -2213,12 +2220,13 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.arrastrando = False
                 if self.compania:  # la compañera recuerda a qué altura la dejaste (y se pega al borde)
                     self.arrastrada = False
-                    area = (QGuiApplication.screenAt(self.geometry().center()) or self.pantalla()).availableGeometry()
+                    area = ventanas.area_libre(QGuiApplication.screenAt(self.geometry().center()) or self.pantalla())
                     x = min(max(self.x(), area.x()), area.x() + area.width() - self.width())
                     self.guardar_en_config(posicion=[x, area.y() + area.height() - self.height()])
                     self.maquetar(reubicar=True)  # vuelve a pararse sobre la barra, en ese lugar
                     self.timer_esconder.start()
                 return
+            # (las zonas de los botones quedan en las coordenadas de lo dibujado, igual que el evento)
             clave = self.cartel.boton_en(evento.position()) if self.mostrar_cartel else None
             if clave and self.presion_en < self.botones_desde + self.ESPERA_CLIC:
                 return  # el clic empezó antes de que se pudiera leer este cartel: no toca sus botones
@@ -2243,27 +2251,45 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if MAC:
                 ventanas.ventana_flotante(int(self.winId()))
                 self.timer_encima.start()
+            ventanas.seguir_mouse(self, self.al_cambiar_mouse)
+
+        def al_cambiar_mouse(self, adentro: bool) -> None:
+            self.encima = adentro
+            (self.enterEvent if adentro else self.leaveEvent)(None)
 
         def hideEvent(self, evento) -> None:
+            self.encima = self.encima and MAC
             self.apagar_vidrio()
             super().hideEvent(evento)
 
         def mouse_encima(self) -> bool:
-            return self.encima if MAC else self.underMouse()
+            return self.encima if MAC or not ventanas.ve_el_mouse_afuera() else self.underMouse()
 
         def zona_visible(self, punto) -> bool:
             """¿El punto (de la ventana) cae sobre la mascota o el cartel? Lo transparente no cuenta,
             igual que en Windows, donde el mouse atraviesa las partes sin dibujar."""
-            from PyQt6.QtCore import QRectF
+            return any(caja.contains(punto) for caja in self.zonas_visibles())
 
+        def ajustar_ventana(self) -> None:
+            """La compañera reserva lugar para el cartel arriba suyo: donde el compositor no deja pasar el mouse por lo
+            transparente, sin cartel la ventana se achica a la mascota."""
+            if not self.compania or self.mostrar_cartel or self.arrastrando or self.anim_salida.state() == \
+                    QVariantAnimation.State.Running:
+                self.recortar(None)
+                return
+            w = self.sprite_w * self.pose()[1]
+            h = self.sprite_h * self.pose()[1]
+            self.recortar(QRectF(self.cx - w / 2 - 6, self.pies_y - h - 6, w + 12, self.height() - self.pies_y + h + 6))
+
+        def zonas_visibles(self) -> list:
             cx, escala, _ = self.pose()
             w, h = self.sprite_w * escala, self.sprite_h * escala
             base, apoyo = (self.pies_y, self.PIES) if self.compania else (self.sprite_y + self.sprite_h, 1.0)
-            cuerpo = QRectF(cx - w / 2, base - h * apoyo, w, h).adjusted(w * 0.2, h * 0.3, -w * 0.2, 0)
-            if cuerpo.contains(punto):
-                return True
-            cartel = QRectF(self.cartel_cx - self.cartel.ancho / 2, self.etiqueta_y, self.cartel.ancho, self.cartel.alto)
-            return self.mostrar_cartel and cartel.contains(punto)
+            zonas = [QRectF(cx - w / 2, base - h * apoyo, w, h).adjusted(w * 0.2, h * 0.3, -w * 0.2, 0)]
+            if self.mostrar_cartel:
+                zonas.append(QRectF(self.cartel_cx - self.cartel.ancho / 2, self.etiqueta_y, self.cartel.ancho,
+                                    self.cartel.alto))
+            return zonas
 
         def revisar_encima(self) -> None:
             if not self.isVisible() or self.t < 1.0:
@@ -2274,6 +2300,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 (self.enterEvent if adentro else self.leaveEvent)(None)
 
         def enterEvent(self, evento) -> None:
+            if evento is not None and not ventanas.ve_el_mouse_afuera():
+                return  # Wayland: puede ser inventado (ver ventanas.seguir_mouse)
             self.pausada = True
             self.terminar_paseo()
             self.timer_esconder.stop()
@@ -2281,6 +2309,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.timer_asomar.start()
 
         def leaveEvent(self, evento) -> None:
+            if evento is not None and not ventanas.ve_el_mouse_afuera():
+                return
             self.pausada = False
             self.timer_asomar.stop()
             if self.chiquita():
@@ -2292,12 +2322,15 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if self.t <= 0 or not self.cuadros:
                 return
             self.seguir_vidrio()
+            self.ajustar_ventana()
+            ventanas.recibir_mouse_en(self, self.zonas_visibles())
             ahora = time.monotonic()
             if self.vidrio_activo:  # con el desenfoque ya detrás, el tinte se aclara de a poco
                 paso = min(1.0, (ahora - self.ultimo_cuadro) / 0.14)
                 self.cartel.alfa += (Cartel.ALFA_VIDRIO - self.cartel.alfa) * paso
             self.ultimo_cuadro = ahora
             p = QPainter(self)
+            p.translate(-self.desfase())
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             if self.deslizar:
                 recorrido = self.width() * self.direccion  # desde afuera de la ventana
@@ -2337,7 +2370,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
 
     if MAC:  # sin ícono en el Dock: la mascota vive en la pantalla y en la barra de menús
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
     ventanas.al_reabrir(reabrir_app)
@@ -2407,6 +2440,8 @@ def main() -> int:
 
         duracion = duracion_tarea(evento) if nombre == "Stop" else None
         motivo = "" if args.forzar else motivo_para_no_avisar(config, evento, estado, duracion, anfitriona)
+        if ventanas.sin_pantalla():  # por ssh: que el permiso no espere un cartel que no va a salir
+            motivo = motivo or "no hay escritorio donde mostrarlo"
         if nombre == "PermissionRequest" and evento.get("tool_name") in NO_SE_APRUEBAN:
             motivo = motivo or f"{evento.get('tool_name')} se responde en la terminal"
         compania = config["modo"] == "compania"
@@ -2534,6 +2569,9 @@ def apariencia(config: dict) -> dict:
 
 
 def lanzar_ventana(aviso: dict) -> None:
+    if ventanas.sin_pantalla():
+        log("no hay escritorio donde mostrar la mascota")
+        return
     lanzar_desacoplado([str(Path(__file__).resolve()), "--ui", f"--estado={aviso['estado']}",
                         "--aviso=" + json.dumps(aviso, ensure_ascii=False)])
 
