@@ -24,7 +24,12 @@ python tools/capturas.py                   # redraws the screenshots and GIFs in
 
 Pushing a `v*` tag (for example `v1.2.0`) makes GitHub Actions build the Windows installer and both Mac `.dmg` files
 and attach them to the release, with that version's CHANGELOG section as the notes. Every push to `main` runs the
-tests on Windows, macOS and Linux.
+tests on Windows and macOS (`pruebas.yml`) and on Linux (`linux.yml`), where it also installs WaveMascot and uses it on
+seven real desktops. To try one of them on your Linux computer, with Docker:
+
+```bash
+docker run --rm -v "$PWD:/wavemascot:ro" ubuntu:26.10 /wavemascot/tests/escritorios/en_ubuntu.sh sway
+```
 
 | File | What it is |
 |---|---|
@@ -42,6 +47,7 @@ tests on Windows, macOS and Linux.
 | `instalador.py` | Install / uninstall (hook merge with backup); also the `.exe` installer and the Mac app's first run |
 | `principal.py` | Entry point of `WaveMascot.exe` and `WaveMascot.app` |
 | `servidor/` | The Cloudflare Worker behind @WaveNotificationBot |
+| `tests/escritorios/` | Opens a real Linux desktop without a screen and uses the island on it with a mouse |
 | `tools/capturas.py` | Makes the images in `docs/` (offscreen, without touching your settings) |
 
 **Adding a language**: add it to `IDIOMAS` in `idiomas.py` and one translation per text; `tests/test_idiomas.py` tells

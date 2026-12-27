@@ -11,10 +11,14 @@ and the project uses [semantic versioning](https://semver.org/).
   Hyprland. Install from source with `install.sh`. The island and the mascot go through XWayland, because Wayland does
   not let an app choose its place on the screen; the settings window is native. On GNOME the installer adds a small
   shell extension, so WaveMascot knows if you're looking at the terminal and can bring it to the front.
+- **Linux tests on GitHub**: every push to `main` installs WaveMascot on Ubuntu, opens GNOME, KDE Plasma, Hyprland, Sway,
+  labwc, Cinnamon and Xfce for real, and uses the island with a mouse on each one (`tests/escritorios/`).
 
 ### Fixed
 
 - **Installing from source** left out `aviso_isla.py`, so the Dynamic Island did not open (Windows and macOS).
+- **Hyprland**: clicks on the island and the mascot went to the window behind them.
+- **Sway**: the island lost the mouse with XWayland 24.1 or newer, and sometimes dropped a drag halfway.
 
 ## [1.4.13] - 2026-12-10
 
