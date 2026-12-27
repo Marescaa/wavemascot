@@ -103,7 +103,9 @@ need both. The settings window is native Wayland.
 |---|---|
 | **GNOME** 45 or newer | The installer adds a small extension that reports which window has the focus and if it is full screen (never titles or contents). **Log out and back in once** to load it; until then, WaveMascot can't tell if you're looking at the terminal or bring it to the front. For the tray icon you need the AppIndicator extension (Ubuntu has it); without it, use the gear on the island. |
 | **KDE Plasma** | Focus and full screen work while the tray icon is open. |
-| **Sway, Hyprland** | They may not open the icon at login. If so, add it to your config: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` in Hyprland). |
+| **Sway, Hyprland** | They may not open the icon at login. If so, add it to your config: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` in Hyprland). On Hyprland, pointing at the island also gives it the keyboard focus, as with any other window, unless you set `follow_mouse` to 0. |
+| **labwc, Cinnamon on Wayland, and others** | The island, the mascot and the permission buttons work, but these desktops don't tell apps which window has the focus: WaveMascot can't tell if you're looking at the terminal, or bring a native Wayland terminal to the front. |
+| **X11 sessions** (Xfce and others) | They work too. |
 
 What's different from Windows: the glass doesn't blur what's behind it, the eyes follow the mouse only while it's over the
 island or the mascot, and updates open the download page. Outside GNOME, Telegram's "Only when I'm not using the

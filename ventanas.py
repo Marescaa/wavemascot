@@ -342,6 +342,9 @@ def sin_gestor(ventana) -> None:
         from PyQt6.QtCore import Qt
 
         ventana.setWindowFlag(Qt.WindowType.BypassWindowManagerHint, True)
+        if linux.ignora_las_herramientas():
+            otras = ventana.windowFlags() & ~Qt.WindowType.WindowType_Mask
+            ventana.setWindowFlags(otras | Qt.WindowType.Window)
         if not linux.respeta_la_zona_del_mouse():
             ventana.activar_recorte()
 
@@ -349,7 +352,9 @@ def sin_gestor(ventana) -> None:
 def recibir_mouse_en(ventana, cajas: list) -> None:
     """Linux: solo esas cajas (QRectF, en coordenadas de la ventana) reciben el mouse; lo transparente lo deja
     pasar. En Windows y macOS ya es así."""
-    if not _en_x11():
+    if not _en_x11() or ventana.recorte() is not None:
+        # La que se achica no necesita zona, y no se pueden mezclar: XWayland (desde la 24.1) sí se la pasa a Sway,
+        # y mientras la ventana cambia de tamaño queda corrida y el mouse "se va" con el puntero encima.
         return
     k, desfase = ventana.devicePixelRatioF(), ventana.desfase()
     fisicas = []

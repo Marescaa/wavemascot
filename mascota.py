@@ -2200,6 +2200,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.inicio_agarre = evento.globalPosition().toPoint()
             self.agarre = self.inicio_agarre - self.pos()
             self.arrastrando = False
+            self.ajustar_ventana()  # entera antes de que se mueva (ver Barra.ajustar_ventana)
 
         def mouseMoveEvent(self, evento) -> None:
             if self.agarre is None or not evento.buttons() & Qt.MouseButton.LeftButton:
@@ -2273,8 +2274,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
         def ajustar_ventana(self) -> None:
             """La compañera reserva lugar para el cartel arriba suyo: donde el compositor no deja pasar el mouse por lo
             transparente, sin cartel la ventana se achica a la mascota."""
-            if not self.compania or self.mostrar_cartel or self.arrastrando or self.anim_salida.state() == \
-                    QVariantAnimation.State.Running:
+            if (not self.compania or self.mostrar_cartel or self.agarre is not None or self.arrastrando
+                    or self.anim_salida.state() == QVariantAnimation.State.Running):
                 self.recortar(None)
                 return
             w = self.sprite_w * self.pose()[1]

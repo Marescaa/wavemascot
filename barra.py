@@ -960,15 +960,17 @@ class Barra(VentanaAjustada, QWidget):
 
     def ajustar_ventana(self) -> None:
         """Donde el compositor no deja pasar el mouse por lo transparente, la ventana se achica a la pastilla. Se
-        agranda entera al empezar a cambiar y se achica recién al quedarse quieta: así no cambia en cada cuadro."""
+        agranda entera al empezar a cambiar y se achica recién al quedarse quieta: así no cambia en cada cuadro. También
+        al apretarla: si creciera con el mouse ya moviéndose, Sway creería que salió y cortaría el arrastre."""
         recorte = self.recorte()
         if recorte is None:
             return
-        quieta = not (self.r_ancho.moviendose or self.r_alto.moviendose or self.r_raya.moviendose or self.arrastrando)
+        quieta = not (self.r_ancho.moviendose or self.r_alto.moviendose or self.r_raya.moviendose or self.apretado
+                      or self.arrastrando)
         hace_falta = self.rect_cuerpo().adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN)
         if quieta:
             self.recortar(hace_falta)
-        elif self.arrastrando or not recorte.contains(hace_falta.intersected(QRectF(self.rect()))):
+        elif self.apretado or self.arrastrando or not recorte.contains(hace_falta.intersected(QRectF(self.rect()))):
             self.recortar(None)
 
     def suavizar(self, dt: float) -> None:
@@ -1288,6 +1290,7 @@ class Barra(VentanaAjustada, QWidget):
                           and not (self.pedido and en_boton))
         self.blanco = self.que_hay_en(punto)
         self.timer_abrir.stop()  # que no se abra sola con el botón apretado
+        self.ajustar_ventana()
 
     def mouseMoveEvent(self, evento) -> None:
         if not self.apretado or not evento.buttons() & Qt.MouseButton.LeftButton:
@@ -1318,6 +1321,7 @@ class Barra(VentanaAjustada, QWidget):
         if self.apretado and not self.arrastrando:
             self.esperar_para_abrir()
         self.apretado, self.blanco, self.movido, self.suelto_desde = None, None, False, None
+        self.ajustar_ventana()
 
     def esperar_para_abrir(self) -> None:
         if (self.encima and not self.abierta and self.isla["abrir"] == "mouse"  # si no, recién al tocarla

@@ -610,6 +610,12 @@ def respeta_la_zona_del_mouse() -> bool:
     return not en_wayland() or "GNOME" in escritorios or "KDE" in escritorios
 
 
+def ignora_las_herramientas() -> bool:
+    """¿El escritorio le pasa los clics a la ventana de atrás? Hyprland lo hace con las que no maneja y dicen ser
+    herramientas, menús o avisos (Qt.Tool): ahí la isla tiene que ser una ventana común."""
+    return isinstance(escritorio(), Hyprland)
+
+
 def recibir_mouse_en(winid: int, cajas: list[tuple[int, int, int, int]]) -> None:
     """Solo esas cajas (x, y, ancho, alto, en píxeles de la ventana) reciben el mouse; en el resto, el clic sigue de
     largo. Windows y macOS lo hacen solos con lo transparente; X11 no."""

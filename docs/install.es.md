@@ -110,7 +110,9 @@ necesitan las dos cosas. La ventana de ajustes es nativa de Wayland.
 |---|---|
 | **GNOME** 45 o más nuevo | El instalador agrega una extensión chica que cuenta qué ventana tiene el foco y si está en pantalla completa (nunca títulos ni contenido). **Cerrá la sesión y volvé a entrar una vez** para que se cargue; hasta entonces WaveMascot no sabe si estás mirando la terminal ni puede traerla al frente. Para el ícono hace falta la extensión AppIndicator (Ubuntu la trae); sin ella, usá el engranaje de la isla. |
 | **KDE Plasma** | El foco y la pantalla completa andan mientras el ícono está abierto. |
-| **Sway, Hyprland** | Puede que no abran el ícono al iniciar sesión. Si es así, agregalo a tu configuración: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` en Hyprland). |
+| **Sway, Hyprland** | Puede que no abran el ícono al iniciar sesión. Si es así, agregalo a tu configuración: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` en Hyprland). En Hyprland, al pasar el mouse por la isla también se lleva el foco del teclado, como cualquier otra ventana, salvo que pongas `follow_mouse` en 0. |
+| **labwc, Cinnamon en Wayland y otros** | La isla, la mascota y los botones de permiso andan, pero estos escritorios no les cuentan a las apps qué ventana tiene el foco: WaveMascot no puede saber si estás mirando la terminal ni traer al frente una terminal nativa de Wayland. |
+| **Sesiones X11** (Xfce y otras) | También andan. |
 
 Qué cambia respecto de Windows: el vidrio no desenfoca lo de atrás, los ojos siguen al mouse solo mientras está sobre la
 isla o la mascota, y las actualizaciones abren la página de descarga. Fuera de GNOME, "Solo cuando no estoy en la compu"

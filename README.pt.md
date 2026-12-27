@@ -153,7 +153,7 @@ cd wavemascot
 ./install.sh
 ```
 
-Funciona no GNOME, KDE Plasma, Sway e Hyprland: [detalhes e limites](docs/install.pt.md#linux).
+Funciona no GNOME, KDE Plasma, Sway, Hyprland e mais: [detalhes e limites](docs/install.pt.md#linux).
 
 Pronto: na próxima vez que o Claude Code terminar, o Wave aparece. Não precisa reiniciar nada. O
 [guia de instalação](docs/install.pt.md) explica como instalar pelo código-fonte, o que o instalador muda, como

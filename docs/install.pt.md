@@ -110,7 +110,9 @@ mascote precisam das duas coisas. A janela de ajustes é nativa do Wayland.
 |---|---|
 | **GNOME** 45 ou mais recente | O instalador adiciona uma extensão pequena que informa qual janela tem o foco e se está em tela cheia (nunca títulos nem conteúdo). **Saia da sessão e entre de novo uma vez** para carregá-la; até lá o WaveMascot não sabe se você está olhando o terminal nem consegue trazê-lo para a frente. Para o ícone é preciso a extensão AppIndicator (o Ubuntu já traz); sem ela, use a engrenagem da ilha. |
 | **KDE Plasma** | O foco e a tela cheia funcionam enquanto o ícone está aberto. |
-| **Sway, Hyprland** | Podem não abrir o ícone ao iniciar a sessão. Nesse caso, adicione à sua configuração: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` no Hyprland). |
+| **Sway, Hyprland** | Podem não abrir o ícone ao iniciar a sessão. Nesse caso, adicione à sua configuração: `exec ~/.local/share/wavemascot/venv/bin/python ~/.local/share/wavemascot/bandeja.py` (`exec-once =` no Hyprland). No Hyprland, passar o mouse pela ilha também leva o foco do teclado, como em qualquer outra janela, a menos que você defina `follow_mouse` como 0. |
+| **labwc, Cinnamon no Wayland e outros** | A ilha, o mascote e os botões de permissão funcionam, mas esses desktops não informam aos apps qual janela tem o foco: o WaveMascot não consegue saber se você está olhando o terminal nem trazer para a frente um terminal nativo do Wayland. |
+| **Sessões X11** (Xfce e outras) | Também funcionam. |
 
 O que muda em relação ao Windows: o vidro não desfoca o que está atrás, os olhos seguem o mouse só enquanto ele está sobre
 a ilha ou o mascote, e as atualizações abrem a página de download. Fora do GNOME, a opção do Telegram de enviar só quando
