@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import socket
 import struct
 import subprocess
@@ -183,6 +184,20 @@ class Instalacion(unittest.TestCase):
                 instalador.desinstalar(destino, casa / ".claude")
                 self.assertFalse(any(a.exists() for a in accesos))
                 self.assertFalse(destino.exists())
+
+    def test_sin_extension_se_recuerda(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            casa = Path(carpeta)
+            entorno = {"HOME": carpeta, "XDG_CONFIG_HOME": "", "XDG_DATA_HOME": "", "XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}
+            with mock.patch.dict(os.environ, entorno), mock.patch.object(instalador, "activar_extension", lambda _: True):
+                destino = casa / "programa"
+                shutil.copytree(Path(instalador.__file__).parent / "gnome", destino / "gnome")
+                instalador.configurar("fuente", destino, casa / ".claude")
+                self.assertTrue(instalador.extension_gnome().exists())
+                instalador.configurar("fuente", destino, casa / ".claude", sin_extension=True)
+                self.assertFalse(instalador.extension_gnome().exists())
+                instalador.configurar("fuente", destino, casa / ".claude")  # actualizar no la vuelve a poner
+                self.assertFalse(instalador.extension_gnome().exists())
 
     def test_la_extension_no_toca_las_otras(self):
         guardado = ["['otra@x', 'mas@y']"]

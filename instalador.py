@@ -694,7 +694,10 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
         crear_desktop(entrada_menu(), tipo, destino)
         manifiesto["accesos"].append(str(entrada_menu()))
         informe.append(t("\"{nombre}\" en el menú de aplicaciones", nombre=NOMBRE))
-        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") and not sin_extension:
+        manifiesto["sin_extension"] = sin_extension or bool(anterior.get("sin_extension"))  # al actualizar, igual
+        if manifiesto["sin_extension"]:
+            quitar_extension()
+        elif "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":"):
             try:
                 informe += [x for x in [instalar_extension((destino / "_internal" if tipo == "exe" else destino)
                                                            / "gnome")] if x]

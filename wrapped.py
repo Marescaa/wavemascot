@@ -1194,6 +1194,8 @@ def main() -> int:
     def al_frente() -> None:
         ventana.raise_()
         ventana.activateWindow()
+        if m.LINUX:
+            ventanas.activar_esta_app()
 
     servidor.newConnection.connect(al_frente)
     pantalla = QGuiApplication.screenAt(QCursor.pos()) or app.primaryScreen()

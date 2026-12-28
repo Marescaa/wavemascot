@@ -357,7 +357,8 @@ class X11:
         self.candado = threading.RLock()  # lo usan la isla y sus hilos, y Xlib sola no se cuida
 
     def atomo(self, nombre: str) -> int:
-        return self.x.XInternAtom(self.d, nombre.encode(), 0)
+        with self.candado:
+            return self.x.XInternAtom(self.d, nombre.encode(), 0)
 
     def propiedad(self, ventana: int, nombre: str) -> list[int]:
         """Una propiedad de números de 32 bits (vacía si la ventana no la tiene)."""
@@ -546,6 +547,12 @@ def enfocar(ventana: int) -> bool:
     return bool(e) and e.enfocar(ventana)
 
 
+def traer_esta_app() -> bool:
+    """Wayland no deja que una ventana ya abierta se ponga sola adelante: se lo pide al escritorio."""
+    propia = next((v["id"] for v in _lista() if v["pid"] == os.getpid() and not v["activa"]), 0) if en_wayland() else 0
+    return bool(propia) and enfocar(propia)
+
+
 def sin_compositor() -> bool:
     """Una sesión X11 pelada (i3, openbox): no hay transparencias. En Wayland siempre las hay."""
     return not en_wayland() and _x11().sin_compositor()
@@ -607,9 +614,10 @@ def soltar_kwin() -> None:
         _busctl("/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", "wavemascot")
 
 
-def esperar_bandeja(segundos: float = 8) -> None:
+def esperar_bandeja(atender, segundos: float = 8) -> None:
     """Al iniciar sesión, el lugar de los íconos puede tardar en aparecer. Qt lo mira una sola vez y se acuerda, así
-    que se espera antes de preguntarle. GNOME sin la extensión de íconos no lo tiene nunca: se sigue sin ícono."""
+    que se espera antes de preguntarle, y mientras tanto atender() mueve la isla. GNOME sin la extensión de íconos no lo tiene
+    nunca: se sigue sin ícono."""
     from PyQt6.QtDBus import QDBusConnection
 
     bus = QDBusConnection.sessionBus()
@@ -617,7 +625,10 @@ def esperar_bandeja(segundos: float = 8) -> None:
     while bus.isConnected() and time.monotonic() < fin:
         if bus.interface().isServiceRegistered("org.kde.StatusNotifierWatcher").value():
             return
-        time.sleep(0.25)
+        pausa = time.monotonic() + 0.25
+        while time.monotonic() < pausa:
+            atender()
+            time.sleep(0.01)
 
 
 # --- la zona que recibe el mouse -------------------------------------------------------

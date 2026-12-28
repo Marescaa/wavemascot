@@ -545,10 +545,10 @@ def recibir_mouse_en(ventana, cajas: list) -> None:
         _seguro(lambda: linux.recibir_mouse_en(clave[0], fisicas), None)
 
 
-def preparar_icono() -> None:
-    """Linux: lo que hace el ícono al arrancar (esperar su lugar en la barra y, en KDE, vigilar las ventanas)."""
-    _seguro(linux.esperar_bandeja, None)
+def preparar_icono(atender) -> None:
+    """Linux: lo que hace el ícono al arrancar: en KDE, vigilar las ventanas; y esperar su lugar en la barra."""
     _seguro(linux.vigilar_kwin, False)
+    _seguro(lambda: linux.esperar_bandeja(atender), None)
 
 
 def cerrar_icono() -> None:
@@ -839,6 +839,8 @@ def app_con_ventana() -> None:
 
 
 def activar_esta_app() -> None:
+    if ES_LINUX:
+        _seguro(linux.traer_esta_app, None)
     if ES_MAC:
         _seguro(lambda: _enviar(_nsapp(), "activateIgnoringOtherApps:", True, tipo=None,
                                 tipos=(ctypes.c_bool,)), None)

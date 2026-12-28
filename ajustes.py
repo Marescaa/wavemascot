@@ -347,7 +347,7 @@ def traer_al_frente(ventana: QWidget) -> None:
     ventana.show()
     ventana.raise_()
     ventana.activateWindow()
-    if m.MAC:
+    if m.MAC or m.LINUX:
         ventanas.activar_esta_app()
     if os.name != "nt":
         return

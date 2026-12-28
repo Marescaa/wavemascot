@@ -42,10 +42,10 @@ jobs:
           app="$HOME/.local/share/WaveMascot"
           ./install.sh --no-startup
           test -f "$app/bandeja.py"
-          grep -q wavemascot "$HOME/.claude/settings.json"
+          grep -q -- "--estado listo" "$HOME/.claude/settings.json"
           "$app/uninstall.sh"
           test ! -e "$app/bandeja.py"
-          ! grep -q wavemascot "$HOME/.claude/settings.json"
+          ! grep -q -- "--estado" "$HOME/.claude/settings.json" 2>/dev/null
 
   escritorios:
     name: ${{ matrix.escritorio }}

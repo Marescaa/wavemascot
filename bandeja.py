@@ -112,7 +112,7 @@ class Bandeja(QSystemTrayIcon):
     version_nueva = pyqtSignal(object)  # lo que encontró la búsqueda de actualizaciones (o None)
     semana_lista = pyqtSignal(object, object)
 
-    def __init__(self):
+    def __init__(self, isla=None):
         super().__init__()
         menu = QMenu()
         self.accion_actualizar = menu.addAction("")
@@ -171,7 +171,7 @@ class Bandeja(QSystemTrayIcon):
         self.timer_renovacion.start()
         self.color = None
         self.nueva = None
-        self.barra = None
+        self.barra = isla
         self.iniciada = False  # al abrir la app la isla se prende sola: ahí no se avisa nada
         self.actualizar()
         self.iniciada = True
@@ -439,13 +439,21 @@ def main() -> int:
     m.escuchar(servidor, CANAL_BANDEJA)
     # macOS: abrir WaveMascot.app con el ícono ya corriendo le avisa a este proceso (se abren los ajustes).
     ventanas.al_reabrir(m.reabrir_app)
+    isla = None
     if m.LINUX:
-        ventanas.preparar_icono()
+        config = m.cargar_config()
+        idiomas.usar(config["idioma"])
+        if config["barra"]["activa"]:  # la isla no espera a que haya lugar para el ícono (en GNOME puede no haber nunca)
+            import barra
+            isla = barra.Barra()
+            isla.mostrar()
+            m.log("[bandeja] barra de sesiones abierta")
+        ventanas.preparar_icono(app.processEvents)
     for _ in range(30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
         if m.LINUX or QSystemTrayIcon.isSystemTrayAvailable():
-            break  # en Linux puede no haber nunca (GNOME): la isla no espera; si aparece, Qt pone el ícono solo
+            break  # (en Linux ya se esperó)
         time.sleep(1)
-    bandeja = Bandeja()
+    bandeja = Bandeja(isla)
     bandeja.show()
     m.log("[bandeja] ícono junto al reloj activo")
     config = m.cargar_config()
