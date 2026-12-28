@@ -37,6 +37,7 @@ import pedidos
 import seguimiento
 import ventanas
 from idiomas import t
+from agentes import NOMBRES
 from aviso_isla import (ALTO_AVISO, ALTO_CHICA, RADIO, ancho_aviso, colores_isla, con_alfa,
                         pintar_aviso, pintar_luna, pintar_vidrio)
 
@@ -1789,7 +1790,7 @@ class Barra(QWidget):
             izq_texto = izq + ancho_ojos + 12
         p.setFont(m.fuente(10, QFont.Weight.DemiBold))
         p.setPen(col["texto"])
-        p.drawText(QRectF(izq_texto, r.top() + 10, 260, 20), Qt.AlignmentFlag.AlignVCenter, t("Sesiones de Claude Code"))
+        p.drawText(QRectF(izq_texto, r.top() + 10, 260, 20), Qt.AlignmentFlag.AlignVCenter, t("Sesiones"))
         self.boton_ajustes = QRectF(der - 30, r.top() + 13, 30, 30)
         encima = self.boton_ajustes.contains(self.cursor)
         p.setPen(Qt.PenStyle.NoPen)
@@ -1827,7 +1828,7 @@ class Barra(QWidget):
             p.setPen(col["tenue"])
             p.drawText(QRectF(izq, y, der - izq, FILA - 8), Qt.AlignmentFlag.AlignCenter,
                        t("Quitaste las sesiones en espera: vuelven solas si se mueven") if self.crudas
-                       else t("No hay sesiones de Claude Code en la última media hora"))
+                       else t("No hay sesiones en la última media hora"))
             return
         for i, s in enumerate(self.sesiones[:self.max_filas()]):
             fila = QRectF(izq, y, der - izq, FILA)
@@ -1965,10 +1966,13 @@ class Barra(QWidget):
         p.drawText(QRectF(f.left() + 14, f.top() + 9, ancho_txt, 20), Qt.AlignmentFlag.AlignVCenter,
                    QFontMetricsF(p.font()).elidedText(titulo, Qt.TextElideMode.ElideRight, ancho_txt))
         datos = []
-        if s["titulo"] and s["proyecto"]:
+        if s.get("agente", "claude") != "claude":
+            datos.append(NOMBRES[s["agente"]])
+        if s["titulo"] and s["proyecto"] and s["proyecto"] not in datos:
             datos.append(s["proyecto"])
         datos.append(t("sesión {tiempo}", tiempo=m.formato_duracion(ahora - s["inicio"])))
-        datos.append(t("{tokens} tokens", tokens=seguimiento.formato_tokens(s["tokens"])))
+        if s["tokens"] or s.get("agente") != "cursor":  # Cursor no los dice
+            datos.append(t("{tokens} tokens", tokens=seguimiento.formato_tokens(s["tokens"])))
         if s.get("plan") and s["plan"][1]:  # por dónde va la lista de tareas de Claude
             datos.append(f"{s['plan'][0]}/{s['plan'][1]}")
         if s["agentes"]:

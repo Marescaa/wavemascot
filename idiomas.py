@@ -30,7 +30,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Dónde llegan": {"en": "Where they arrive", "pt": "Onde chegam"},
     "Las dos": {"en": "Both", "pt": "Os dois"},
     "En 0 no suena ningún aviso.": {"en": "At 0 no alert makes a sound.", "pt": "Em 0 nenhum aviso toca som."},
-    "Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se contestan en la terminal.": {"en": "When Claude asks for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Claude's questions are answered in the terminal.", "pt": "Quando o Claude pede permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se você não escolher a tempo, o terminal decide. As perguntas do Claude são respondidas no terminal."},
     "Aprobar desde": {"en": "Approve from", "pt": "Aprovar de"},
     "La Dynamic Island": {"en": "The Dynamic Island", "pt": "A Dynamic Island"},
     "El cartel de la mascota": {"en": "The mascot's card", "pt": "O cartão do mascote"},
@@ -434,9 +433,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Al pasar el mouse': {
         "en": 'On hover',
         "pt": 'Ao passar o mouse'},
-    'Al pie, con un clic se abre la sección Uso.': {
-        "en": 'At the bottom; one click opens the Usage section.',
-        "pt": 'No rodapé; um clique abre a seção Uso.'},
     'Cantidad de sesiones': {
         "en": 'Number of sessions',
         "pt": 'Quantidade de sessões'},
@@ -461,12 +457,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Esconderla si no hay ningún chat activo': {
         "en": 'Hide it when no chat is active',
         "pt": 'Escondê-la se nenhum chat estiver ativo'},
-    'También si Claude está cerrado. Vuelve sola apenas un chat se mueve.': {
-        "en": 'Also when Claude is closed. It comes back on its own as soon as a chat moves.',
-        "pt": 'Também se o Claude estiver fechado. Volta sozinha assim que um chat se mexer.'},
-    'La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.': {
-        "en": 'The glass pill with your Claude Code sessions: it expands to show the details and you can drag it to any edge of the screen. Changes apply instantly.',
-        "pt": 'A pílula de vidro com suas sessões do Claude Code: se estica para ver os detalhes e dá para arrastá-la para qualquer borda da tela. As mudanças aparecem na hora.'},
     'Achicarla a una rayita si no hay nada que mirar': {
         "en": 'Shrink it to a thin line when there is nothing to see',
         "pt": 'Encolhê-la a um risquinho quando não há nada para ver'},
@@ -519,15 +509,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Quitaste las sesiones en espera: vuelven solas si se mueven': {
         "en": 'You removed the waiting sessions: they come back on their own if they move',
         "pt": 'Você tirou as sessões em espera: elas voltam sozinhas se se mexerem'},
-    'No hay sesiones de Claude Code en la última media hora': {
-        "en": 'No Claude Code sessions in the last half hour',
-        "pt": 'Nenhuma sessão do Claude Code na última meia hora'},
     'Pensando {tiempo}': {
         "en": 'Thinking {tiempo}',
         "pt": 'Pensando {tiempo}'},
-    'Sesiones de Claude Code': {
-        "en": 'Claude Code sessions',
-        "pt": 'Sessões do Claude Code'},
     'Sin sesiones activas': {
         "en": 'No active sessions',
         "pt": 'Sem sessões ativas'},
@@ -743,4 +727,27 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Prendé la Dynamic Island o la mascota para ver el aviso": {"en": "Turn on the Dynamic Island or the mascot to see it", "pt": "Ligue a Dynamic Island ou a mascote para ver o aviso"},
     "Un personaje que aparece en una esquina con cada aviso. Apagada no sale nunca: los avisos y los permisos quedan en la Dynamic Island.": {"en": "A character that pops up in a corner with each notification. When off it never shows: notifications and permissions stay in the Dynamic Island.", "pt": "Um personagem que aparece em um canto a cada aviso. Desligada, nunca aparece: os avisos e as permissões ficam na Dynamic Island."},
     "¿Volver a los valores por defecto?": {"en": "Go back to the default settings?", "pt": "Voltar aos valores padrão?"},
+    "Anda solo: usa los hooks de Claude Code": {"en": "Works on its own: it uses Claude Code's hooks", "pt": "Funciona sozinho: usa os hooks do Claude Code"},
+    "Claude Code": {"en": "Claude Code", "pt": "Claude Code"},
+    "Codex": {"en": "Codex", "pt": "Codex"},
+    "Cursor": {"en": "Cursor", "pt": "Cursor"},
+    "Codex conectado ({ruta}): la próxima vez que lo abras escribí /hooks y aprobá los de WaveMascot": {"en": "Codex connected ({ruta}): next time you open it, type /hooks and approve WaveMascot's", "pt": "Codex conectado ({ruta}): na próxima vez que abrir, digite /hooks e aprove os do WaveMascot"},
+    "Codex ya estaba conectado": {"en": "Codex was already connected", "pt": "O Codex já estava conectado"},
+    "Con qué anda": {"en": "Works with", "pt": "Funciona com"},
+    "Conectado": {"en": "Connected", "pt": "Conectado"},
+    "Conectado. Los permisos se contestan en Cursor.": {"en": "Connected. Permissions are answered in Cursor.", "pt": "Conectado. As permissões são respondidas no Cursor."},
+    "Conectar": {"en": "Connect", "pt": "Conectar"},
+    "Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se contestan en la terminal. Cursor no deja contestar sus permisos desde afuera.": {"en": "When Claude Code or Codex ask for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Questions are answered in the terminal. Cursor doesn't let other apps answer its permissions.", "pt": "Quando o Claude Code ou o Codex pedem permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se não escolher a tempo, o terminal decide. As perguntas são respondidas no terminal. O Cursor não deixa responder as permissões dele de fora."},
+    "El de Claude Code, al pie: con un clic se abre la sección Uso.": {"en": "Claude Code's, at the bottom: click it to open the Usage section.", "pt": "O do Claude Code, no rodapé: com um clique abre a seção Uso."},
+    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos.": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos.", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios."},
+    "Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot": {"en": "One step left: open Codex, type /hooks and approve WaveMascot's", "pt": "Falta um passo: abra o Codex, digite /hooks e aprove os do WaveMascot"},
+    "La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.": {"en": "The glass pill with your Claude Code, Codex and Cursor sessions: it stretches to show the details and you can drag it to any edge of the screen. Changes show instantly.", "pt": "A pílula de vidro com suas sessões do Claude Code, Codex e Cursor: ela se estica para mostrar os detalhes e pode ser arrastada para qualquer borda da tela. As mudanças aparecem na hora."},
+    "No está instalado en esta computadora": {"en": "Not installed on this computer", "pt": "Não está instalado neste computador"},
+    "No hay sesiones en la última media hora": {"en": "No sessions in the last half hour", "pt": "Nenhuma sessão na última meia hora"},
+    "Sin conectar": {"en": "Not connected", "pt": "Não conectado"},
+    "Sin conectar: volvé a instalar WaveMascot": {"en": "Not connected: reinstall WaveMascot", "pt": "Não conectado: reinstale o WaveMascot"},
+    "También si está todo cerrado. Vuelve sola apenas un chat se mueve.": {"en": "Even if everything is closed. It comes back as soon as a chat moves.", "pt": "Também se tudo estiver fechado. Volta sozinha assim que um chat se move."},
+    "no se pudieron quitar los hooks de Codex: {error}": {"en": "couldn't remove Codex's hooks: {error}", "pt": "não foi possível remover os hooks do Codex: {error}"},
+    "no se pudo conectar con Codex: {error}": {"en": "couldn't connect to Codex: {error}", "pt": "não foi possível conectar com o Codex: {error}"},
+    "Borrar {archivo}": {"en": "Delete {archivo}", "pt": "Apagar {archivo}"},
 }

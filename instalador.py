@@ -60,9 +60,17 @@ HOOKS = {
     "StopFailure": ("limite", 10, False),
     "PermissionRequest": ("permiso", 180, False),  # espera tu Permitir/Denegar (como mucho 120 s: espera_permiso)
 }
+# Los de Codex (~/.codex/hooks.json): casi los mismos. No tiene Notification ni StopFailure. Codex no corre
+# un hook hasta que lo aprobás en /hooks, y si cambia lo vuelve a preguntar: mejor no tocar estas líneas.
+HOOKS_CODEX = {
+    "Stop": ("listo", 10, False),
+    "UserPromptSubmit": ("pensando", 10, True),
+    "SubagentStop": ("subagente", 10, False),
+    "PermissionRequest": ("permiso", 180, False),
+}
 ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "instalador.py",
                    "idiomas.py", "actualizacion.py", "marco.py",
-                   "animacion.py", "seguimiento.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
+                   "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
                    "repos.py", "proyectos.py")
 
 
@@ -80,6 +88,10 @@ def acceso_inicio() -> Path:
     if MAC:  # macOS: un LaunchAgent de la sesión del usuario
         return Path.home() / "Library" / "LaunchAgents" / f"{BUNDLE_ID}.plist"
     return appdata() / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / f"{NOMBRE}.lnk"
+
+
+def carpeta_codex() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 
 
 def ruta_manifiesto(destino: Path) -> Path:
@@ -133,9 +145,9 @@ def linea_de_comando(partes: list[str], *args: str) -> str:
     return " ".join([texto, *args])
 
 
-def comando_hook(tipo: str, destino: Path, estado: str) -> str:
+def comando_hook(tipo: str, destino: Path, estado: str, agente: str = "") -> str:
     partes = lanzador(tipo, destino, "mascota")
-    comando = linea_de_comando(partes, "--estado", estado)
+    comando = linea_de_comando(partes, "--estado", estado, *(("--agente", agente) if agente else ()))
     if MAC:  # en macOS se desinstala arrastrando a la papelera: si la app ya no está, el hook no hace nada
         return f"[ -e {shlex.quote(Path(partes[-1]).as_posix())} ] && {comando} || true"
     return comando
@@ -217,8 +229,9 @@ def separar_hooks(grupos: list, es_quitable) -> tuple[list, list]:
     return quedan, sacados
 
 
-def agregar_hooks(settings: dict, tipo: str, destino: Path, tambien=()) -> tuple[dict, dict]:
-    """Devuelve (settings con los hooks, hooks de versiones anteriores de la mascota que se
+def agregar_hooks(settings: dict, tipo: str, destino: Path, tambien=(), eventos=None,
+                  agente: str = "") -> tuple[dict, dict]:
+    """Devuelve (settings con los hooks de esos eventos (por defecto HOOKS, los de Claude Code), hooks de versiones anteriores de la mascota que se
     reemplazaron). Los reemplazados vuelven a su lugar al desinstalar. tambien: otras carpetas de esta
     misma instalación (WaveMascot.app que se movió de lugar), cuyos hooks no hay que reponer."""
     s = json.loads(json.dumps(settings))  # copia: el original no se toca
@@ -226,13 +239,14 @@ def agregar_hooks(settings: dict, tipo: str, destino: Path, tambien=()) -> tuple
         s["hooks"] = {}
     propias = [de_esta_instalacion(d) for d in (destino, *tambien)]
     reemplazados = {}
-    for evento, (estado, timeout, asincrono) in HOOKS.items():
+    for evento, (estado, timeout, asincrono) in (eventos or HOOKS).items():
         grupos = s["hooks"].get(evento)
         grupos, sacados = separar_hooks(grupos if isinstance(grupos, list) else [], es_hook_nuestro)
         viejos = [{**g, "hooks": [h for h in g["hooks"] if not any(p(h) for p in propias)]} for g in sacados]
         if any(g["hooks"] for g in viejos):
             reemplazados[evento] = [g for g in viejos if g["hooks"]]
-        hook = {"type": "command", "command": comando_hook(tipo, destino, estado), "timeout": timeout}
+        hook = {"type": "command", "command": comando_hook(tipo, destino, estado, agente),
+                "timeout": timeout}
         if asincrono:
             hook["async"] = True
         s["hooks"][evento] = grupos + [{"hooks": [hook]}]
@@ -260,6 +274,82 @@ def quitar_hooks(settings: dict, manifiesto: dict, destino: Path) -> dict:
     if not hooks and not manifiesto.get("tenia_hooks", True):
         del s["hooks"]
     return s
+
+
+def sacar_del_archivo(ruta: Path, manifiesto: dict, destino: Path) -> str:
+    """Quita los hooks de esta instalación de ese archivo (y lo borra si lo había creado el instalador y no
+    quedó nada). Devuelve qué se hizo, o "" si no había nada que tocar."""
+    actual = leer_json(ruta)
+    if actual is None:
+        return ""
+    limpio = quitar_hooks(actual, manifiesto, destino)
+    creado = bool(manifiesto.get("creado_settings"))
+    if limpio == actual and not (not limpio and creado):
+        return ""
+    if not limpio and creado:
+        copia = backup(ruta)
+        ruta.unlink()
+        return t("{ruta} borrado (lo había creado el instalador; backup: {copia})", ruta=ruta, copia=copia.name)
+    copia = escribir_json(ruta, limpio)
+    return t("hooks de la mascota quitados de {ruta} (backup: {copia})", ruta=ruta, copia=copia.name)
+
+
+# --- Codex ---------------------------------------------------------------------------
+
+def codex_conectado(tipo: str, destino: Path) -> bool:
+    """¿Están los hooks de esta instalación en Codex, tal cual los pondríamos ahora?"""
+    try:
+        actual = leer_json(carpeta_codex() / "hooks.json") or {}
+    except (ErrorInstalacion, OSError):
+        return False
+    hooks = actual.get("hooks") if isinstance(actual.get("hooks"), dict) else {}
+    for evento, (estado, _, _) in HOOKS_CODEX.items():
+        comando = comando_hook(tipo, destino, estado, "codex")
+        grupos = hooks.get(evento) if isinstance(hooks.get(evento), list) else []
+        if not any(isinstance(h, dict) and h.get("command") == comando for g in grupos if isinstance(g, dict)
+                   for h in g.get("hooks") or ()):
+            return False
+    return True
+
+
+def conectar_codex(tipo: str, destino: Path, anterior: dict | None = None, tambien=()) -> tuple[dict | None, str]:
+    """Pone los hooks en Codex, si está instalado. Devuelve (qué anotar en el manifiesto, qué contar)."""
+    ruta = carpeta_codex() / "hooks.json"
+    if not carpeta_codex().is_dir():
+        return anterior, ""
+    if codex_conectado(tipo, destino):  # sin tocar: si cambian, Codex los vuelve a pedir en /hooks
+        return anterior or {"ruta": str(ruta)}, t("Codex ya estaba conectado")
+    previo = leer_json(ruta)
+    base = previo or {}
+    con_hooks = isinstance(base.get("hooks"), dict)
+    anterior = anterior or {}
+    nuevo, reemplazados = agregar_hooks(base, tipo, destino, tambien, HOOKS_CODEX, "codex")
+    escribir_json(ruta, nuevo)
+    return {
+        "ruta": str(ruta),
+        "creado_settings": anterior.get("creado_settings", previo is None),
+        "tenia_hooks": anterior.get("tenia_hooks", con_hooks),
+        "eventos_previos": anterior.get("eventos_previos", list(base["hooks"]) if con_hooks else []),
+        "reemplazados": {**(anterior.get("reemplazados") or {}), **reemplazados},
+    }, t("Codex conectado ({ruta}): la próxima vez que lo abras escribí /hooks y aprobá los de WaveMascot", ruta=ruta)
+
+
+def esta_instalacion() -> tuple[str, Path]:
+    """(tipo, destino) de la copia que está corriendo."""
+    if not CONGELADO:
+        return "fuente", Path(__file__).resolve().parent
+    return "exe", app_actual() if MAC else Path(sys.executable).resolve().parent
+
+
+def conectar_codex_despues() -> str:
+    """El botón de los ajustes: Codex se instaló después que WaveMascot."""
+    tipo, destino = esta_instalacion()
+    ruta = ruta_manifiesto(destino)
+    manifiesto = leer_json(ruta)
+    codex, texto = conectar_codex(tipo, destino, (manifiesto or {}).get("codex"))
+    if manifiesto is not None and codex:
+        ruta.write_text(json.dumps({**manifiesto, "codex": codex}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return texto
 
 
 # --- comando /wavemascot y accesos directos -------------------------------------------
@@ -435,6 +525,13 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
     if reemplazados:
         informe.append(t("reemplazados los hooks de una versión anterior de la mascota ({eventos}); "
                          "vuelven a su lugar si desinstalás", eventos=", ".join(reemplazados)))
+    manifiesto["codex"] = anterior.get("codex")
+    try:
+        manifiesto["codex"], texto = conectar_codex(tipo, destino, anterior.get("codex"), otras)
+    except (ErrorInstalacion, OSError) as e:  # un hooks.json roto en Codex no frena la instalación
+        texto = t("no se pudo conectar con Codex: {error}", error=e)
+    if texto:
+        informe.append(texto)
     comando, texto = crear_comando(claude_dir, tipo, destino)
     manifiesto["comando"] = str(comando) if comando else None
     informe.append(texto)
@@ -499,19 +596,12 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
     informe = [t("desinstalando {nombre} de {destino}", nombre=NOMBRE, destino=destino)]
     detener_procesos(destino)
     ruta_settings = claude_dir / "settings.json"
-    actual = leer_json(ruta_settings)
-    if actual is not None:
-        limpio = quitar_hooks(actual, manifiesto, destino)
-        if limpio != actual or (not limpio and manifiesto.get("creado_settings")):
-            if not limpio and manifiesto.get("creado_settings"):  # lo había creado el instalador
-                copia = backup(ruta_settings)
-                ruta_settings.unlink()
-                informe.append(t("{ruta} borrado (lo había creado el instalador; backup: {copia})",
-                                 ruta=ruta_settings, copia=copia.name))
-            else:
-                copia = escribir_json(ruta_settings, limpio)
-                informe.append(t("hooks de la mascota quitados de {ruta} (backup: {copia})",
-                                 ruta=ruta_settings, copia=copia.name))
+    informe += [x for x in [sacar_del_archivo(ruta_settings, manifiesto, destino)] if x]
+    codex = manifiesto.get("codex") or {"ruta": str(carpeta_codex() / "hooks.json"), "tenia_hooks": True}
+    try:
+        informe += [x for x in [sacar_del_archivo(Path(codex["ruta"]), codex, destino)] if x]
+    except (ErrorInstalacion, OSError) as e:
+        informe.append(t("no se pudieron quitar los hooks de Codex: {error}", error=e))
     comando = claude_dir / "commands" / "wavemascot.md"
     if comando.exists() and MARCA in comando.read_text(encoding="utf-8", errors="replace"):
         comando.unlink()

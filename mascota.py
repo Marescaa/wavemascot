@@ -34,6 +34,7 @@ import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import agentes
 import idiomas
 import sprites
 import ventanas
@@ -347,6 +348,7 @@ def parsear(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--estado", type=normalizar_estado, default="listo", help="listo | permiso | error")
     p.add_argument("--mensaje", help="texto principal (por defecto se arma con el evento)")
     p.add_argument("--detalle", help="línea secundaria (por defecto, el título del chat o el proyecto)")
+    p.add_argument("--agente", default="", help="de quién es el hook: codex (Cursor se reconoce solo)")
     p.add_argument("--duracion", type=float, help="segundos en pantalla (por defecto, el de la config)")
     p.add_argument("--esquina", choices=ESQUINAS, help="por defecto, la de la config")
     p.add_argument("--config", type=Path, default=CONFIG, help=f"archivo de ajustes (default {CONFIG})")
@@ -412,7 +414,7 @@ def mensaje_para(estado: str, evento: dict) -> str:
         return t("¡Listo! Terminé")
     if nombre == "SubagentStop" and evento.get("agent_type"):
         return t("Terminó el subagente {nombre}", nombre=evento["agent_type"])
-    if nombre == "StopFailure" and estado == "error":
+    if nombre == "StopFailure" and estado == "error" and evento.get("agente") != "cursor":  # (Cursor no dice cuál)
         return t("Error de la API ({error})", error=evento.get("error") or t("desconocido"))
     if nombre == "PermissionRequest":
         return t("¿Permitir {herramienta}?", herramienta=evento.get("tool_name") or t("esta acción"))
@@ -551,6 +553,8 @@ def resumen_para(evento: dict) -> str:
         return texto_corto(prompt, 90)
     if nombre == "PermissionRequest":
         return comando_corto(detalle_permiso(evento))
+    if evento.get("etiqueta"):  # un permiso de Codex que se contesta allá (ver main)
+        return comando_corto(evento["etiqueta"])
     return ""
 
 
@@ -703,6 +707,9 @@ def titulo_del_chat(evento: dict) -> str:
     Se reescribe a lo largo de la sesión, así que casi siempre está cerca del final:
     se busca primero en el último MB y solo si no aparece se lee el archivo entero.
     """
+    de_otro = agentes.titulo(evento)
+    if de_otro is not None:
+        return de_otro
     ruta = evento.get("transcript_path")
     if not ruta:
         return ""
@@ -2271,7 +2278,8 @@ def main() -> int:
             log("error en la ventana:\n" + traceback.format_exc())
             return 1
     try:
-        evento = leer_evento()
+        evento = agentes.normalizar(leer_evento(), args.agente)
+        agente = evento.get("agente") or "claude"
         config = cargar_config(args.config)  # en cada aviso, así los cambios de ajustes.py valen ya
         idiomas.usar(config["idioma"])
         nombre = evento.get("hook_event_name") or "manual"
@@ -2292,6 +2300,11 @@ def main() -> int:
                 log(f"límite de uso: se renueva {datetime.fromtimestamp(reinicio):%d/%m %H:%M}")
         if nombre == "UserPromptSubmit":
             registrar_inicio(evento, anfitriona)
+        agentes.marcar_visto(agente)
+        agentes.anotar_cursor(evento)
+        if agente == "cursor" and evento.get("status") == "aborted":
+            log(f"evento={nombre}: lo cortaste vos en Cursor, no se avisa")
+            return 0
         if args.compania:
             if not config["mascota"]:
                 return 0
@@ -2313,8 +2326,8 @@ def main() -> int:
         import pedidos
         if (nombre == "PermissionRequest" and config["barra"]["activa"] and config["barra"]["permisos"]
                 and evento.get("tool_name") not in NO_SE_APRUEBAN and pedidos.isla_viva(PEDIDOS)
-                and not motivo_para_no_avisar({**config, "permisos_desde_mascota": True}, evento, estado, None,
-                                              anfitriona)):
+                and not motivo_para_no_avisar({**config, "mascota": True, "permisos_desde_mascota": True}, evento,
+                                              estado, None, anfitriona)):
             chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
                                                          or "", proyecto(evento)))
             isla = {"sesion": evento.get("session_id") or "",
@@ -2326,6 +2339,15 @@ def main() -> int:
                     "ventana": anfitriona,
                     "sonido": config["sonidos"].get("permiso", "ninguno") if config["sonido"] else ""}
 
+        if nombre == "PermissionRequest" and agente == "codex" and motivo and not isla:
+            # Codex no tiene el aviso "necesito algo" de Claude Code: si nadie puede contestarle desde acá, que
+            # por lo menos avise (y se contesta en Codex).
+            evento = {**evento, "hook_event_name": "Notification", "message": "",
+                      "etiqueta": marcar_invisibles(pedidos.etiqueta(evento.get("tool_name") or "",
+                                                                     evento.get("tool_input")))}
+            nombre = "Notification"
+            motivo = motivo_para_no_avisar(config, evento, estado, None, anfitriona)
+            silencioso = bool(motivo) and compania and "desactivado" not in motivo
         if motivo and not silencioso:
             log(f"evento={nombre} estado={estado}: no se avisa porque {motivo}")
             if isla:  # el cartel no se muestra, pero la isla sí espera
@@ -2334,6 +2356,8 @@ def main() -> int:
 
         chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
         # Del dato más corto al más largo: si no entra, se corta el título del chat y no la duración.
+        if agente != "claude":  # de Claude Code es lo de siempre: no hace falta decirlo
+            proy = " · ".join(x for x in (agentes.NOMBRES[agente], proy) if x)
         datos = [formato_duracion(duracion) if duracion is not None else "", proy if proy != chat else "", chat]
         sonido = config["sonidos"].get(estado, "ninguno") if config["sonido"] and not silencioso else ""
         aviso = {
@@ -2532,7 +2556,7 @@ def responder_permiso(aviso: dict | None, espera: int, isla: dict | None = None)
     if sys.stdout:
         sys.stdout.write(json.dumps(salida))
         sys.stdout.flush()
-    log(f"permiso: {decision} devuelto a Claude Code (desde {origen})")
+    log(f"permiso: {decision} devuelto a quien lo pidió (desde {origen})")
 
 
 if __name__ == "__main__":

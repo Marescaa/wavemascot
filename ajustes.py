@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mascota as m  # noqa: E402
 import actualizacion  # noqa: E402
+import agentes  # noqa: E402
 import idiomas  # noqa: E402
 import sprites  # noqa: E402
 import ventanas  # noqa: E402
@@ -53,6 +54,7 @@ import marco  # noqa: E402
 import ojos  # noqa: E402
 import paneles  # noqa: E402
 import proyectos  # noqa: E402
+import seguimiento  # noqa: E402
 from animacion import Resorte, Velo, mezcla, reducir_movimiento  # noqa: E402
 
 CANAL_AJUSTES = m.CANAL + "-ajustes"
@@ -2177,6 +2179,8 @@ class Ajustes(QWidget):
         elif clave != "permisos" and getattr(self, "estado_previo", None):  # al salir, el que se estaba mirando
             self.ver_estado(self.estado_previo)
             self.estado_previo = None
+        if clave == "general":
+            self.reflejar_agentes()
         self.programar_uso()
         self.programar_proyectos()
 
@@ -2194,7 +2198,7 @@ class Ajustes(QWidget):
             self.isla[clave].elegido.connect(lambda v, clave=clave: self.cambiar_isla(clave, v))
             grupo.agregar(Fila(texto, self.isla[clave]))
 
-        caja.addWidget(ayuda("La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y "
+        caja.addWidget(ayuda("La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y "
                              "se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante."))
         caja.addSpacing(6)
         caja.addWidget(seccion("General"))
@@ -2202,7 +2206,7 @@ class Ajustes(QWidget):
         caja.addWidget(grupo)
         interruptor(grupo, "activa", t("Mostrar la Dynamic Island"))
         interruptor(grupo, "esconder_sin_chats", t("Esconderla si no hay ningún chat activo"),
-                    t("También si Claude está cerrado. Vuelve sola apenas un chat se mueve."))
+                    t("También si está todo cerrado. Vuelve sola apenas un chat se mueve."))
         # (dónde va ya no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
         interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
                     t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
@@ -2225,7 +2229,7 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         segmentos(grupo, "filas", t("Sesiones a la vista"), {"3": "3", "5": "5", "8": "8"})
-        interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("Al pie, con un clic se abre la sección Uso."))
+        interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("El de Claude Code, al pie: con un clic se abre la sección Uso."))
 
         caja.addSpacing(16)
         avanzado = Desplegable("Avanzado")
@@ -2515,9 +2519,9 @@ class Ajustes(QWidget):
     def pagina_permisos(self) -> QWidget:
         """Aprobar o denegar sin ir a la terminal: los dos lugares juntos."""
         pagina, caja = self.hoja()
-        caja.addWidget(ayuda("Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la "
-                             "terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se "
-                             "contestan en la terminal."))
+        caja.addWidget(ayuda("Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar "
+                             "sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se "
+                             "contestan en la terminal. Cursor no deja contestar sus permisos desde afuera."))
         caja.addSpacing(6)
         caja.addWidget(seccion("Aprobar desde"))
         grupo = Grupo()
@@ -2686,6 +2690,16 @@ class Ajustes(QWidget):
         grupo.agregar(fila_inicio)
 
         caja.addSpacing(16)
+        caja.addWidget(seccion("Con qué anda"))
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        self.boton_codex = QPushButton(t("Conectar"), clicked=self.conectar_codex)
+        self.filas_agentes = {"claude": grupo.agregar(Fila("Claude Code", detalle=" ")),
+                              "codex": grupo.agregar(Fila("Codex", self.boton_codex, detalle=" ")),
+                              "cursor": grupo.agregar(Fila("Cursor", detalle=" "))}
+        self.reflejar_agentes()
+
+        caja.addSpacing(16)
         caja.addWidget(seccion("Actualizaciones"))
         grupo = Grupo()
         caja.addWidget(grupo)
@@ -2696,11 +2710,47 @@ class Ajustes(QWidget):
         fila_buscar = grupo.agregar(Fila("", self.boton_buscar, detalle=" "))
         self.estado_version = fila_buscar.detalle
         self.estado_version.show()
+        caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle "
+                             "a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un "
+                             "git fetch de tus repos."))
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)
         caja.addStretch(1)
         return pagina
+
+    def reflejar_agentes(self) -> None:
+        """Con qué programas está conectada y qué falta en cada uno."""
+        import instalador
+
+        try:
+            hooks = json.loads((seguimiento.carpeta_claude() / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]
+            claude = any(instalador.es_hook_nuestro(h) for g in hooks.get("Stop") or () for h in g.get("hooks") or ())
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            claude = False
+        hay_codex = agentes.carpeta_codex().is_dir()
+        codex = hay_codex and instalador.codex_conectado(*instalador.esta_instalacion())
+        textos = {
+            "claude": t("Conectado") if claude else t("Sin conectar: volvé a instalar WaveMascot"),
+            "codex": (t("No está instalado en esta computadora") if not hay_codex else t("Sin conectar") if not codex
+                      else t("Conectado") if agentes.visto("codex")
+                      else t("Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot")),
+            "cursor": (t("Conectado. Los permisos se contestan en Cursor.") if agentes.visto("cursor")
+                       else t("Anda solo: usa los hooks de Claude Code") if (Path.home() / ".cursor").is_dir()
+                       else t("No está instalado en esta computadora"))}
+        for agente, texto in textos.items():
+            self.filas_agentes[agente].detalle.setText(texto)
+        self.boton_codex.setVisible(hay_codex and not codex)
+
+    def conectar_codex(self) -> None:
+        import instalador
+
+        try:
+            m.log("[ajustes] " + instalador.conectar_codex_despues())
+        except (instalador.ErrorInstalacion, OSError) as e:
+            m.log(f"[ajustes] no se pudo conectar con Codex: {e}")
+            QMessageBox.warning(self, "Codex", str(e))
+        self.reflejar_agentes()
 
     def panel_vista(self) -> QWidget:
         self.columna_vista = ColumnaVista(ANCHO_VISTA)
