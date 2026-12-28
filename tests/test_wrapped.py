@@ -111,12 +111,12 @@ class Dibujo(Base):
 
     def test_la_mascota_solo_si_esta_prendida(self):
         for config, va in (({"mascota": True}, True), ({"mascota": False}, False)):
-            with mock.patch.object(self.w.Wave, "pintar") as wave, mock.patch.object(self.w.Isla, "cuerpo", autospec=True,
-                                                                                    side_effect=self.w.Isla.cuerpo) as isla:
+            with mock.patch.object(self.w.Wave, "pintar") as wave, mock.patch.object(self.w.Isla, "cara") as isla:
                 h = self.w.Historias(self.semana(), config)
                 foto = QImage(540, 960, QImage.Format.Format_RGB32)
                 for i in range(len(h.lista)):
                     p = QPainter(foto)
+                    h.pintar(p, i, .3, 1.0)  # la isla todavía cerrada: ahí se le ven los ojos
                     h.pintar(p, i, self.w.FIN, 1.0)
                     p.end()
                 h.imagen()
@@ -268,6 +268,38 @@ class LaVentana(Base):
                     self.assertNotIn(dato, url.toString())
                 self.assertEqual(copiada.setImage.call_args[0][0].width(), 1080)
                 baja.assert_called_once()
+
+    def test_la_isla_dice_que_hace_cada_boton(self):
+        v = self.abrir(self.semana())
+        v.ir_a(len(v.h.lista) - 1)
+        h = v.h
+        self.assertEqual(h.leer_leyenda(), "Compartí tu semana")
+        self.assertTrue(all(h.ISLA.contains(r) for n, r in h.BOTONES.items() if n != "proyecto"))
+        for red, (nombre, _) in self.w.REDES.items():
+            h.encima = red
+            self.assertTrue(h.leer_leyenda().startswith(nombre))
+        h.encima = ""
+        with mock.patch.object(self.w.QGuiApplication, "clipboard", return_value=mock.Mock()):
+            v.tocar("copiar")
+        self.assertEqual(h.leer_leyenda(), "Imagen copiada")
+        v.tocar("proyecto")  # la imagen cambió: lo copiado ya no es esto
+        self.assertEqual(h.leer_leyenda(), "Compartí tu semana")
+        self.assertFalse(h.copiada)
+
+    def test_los_botones_se_funden_y_terminan(self):
+        h = self.w.Historias(self.semana(), {"mascota": False})
+        h.fundir(10.0)
+        h.encima, h.con_proyecto = "x", True
+        self.assertTrue(h.fundir(10.016))
+        self.assertTrue(0 < h.valores["x"] < 1 and 0 < h.valores["proyecto"] < 1)
+        ahora = 10.016
+        while h.fundir(ahora) and ahora < 12:
+            ahora += .016
+        self.assertLess(ahora, 10.7)
+        self.assertEqual((h.valores["x"], h.valores["proyecto"], h.valores["leyenda"]), (1.0, 1.0, 1.0))
+        h.encima = ""
+        self.assertFalse(h.fundir(ahora + .016, True))  # sin animaciones: de una
+        self.assertEqual(h.valores["x"], 0.0)
 
     def test_pega_solo_en_la_publicacion(self):
         frase = f"Mi semana con Claude, contada por WaveMascot: {self.w.SITIO}"

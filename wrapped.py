@@ -17,6 +17,7 @@ import time
 import traceback
 from collections import Counter
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
@@ -475,6 +476,72 @@ REDES = {"x": ("X", "https://x.com/intent/post?text="),
          "whatsapp": ("WhatsApp", "https://wa.me/?text=")}
 SITIO = "https://github.com/Marescaa/wavemascot"
 
+# Los íconos para compartir, en una hoja de 24 × 24: los de las redes van llenos y los demás, en línea.
+LLENOS = {
+    "x": ("M 18.9 1.15 L 22.58 1.15 L 14.54 10.34 L 24 22.85 L 16.59 22.85 L 10.79 15.26 L 4.16 22.85 L 0.47 22.85 "
+          "L 9.07 13.02 L 0 1.15 L 7.59 1.15 L 12.84 8.09 Z M 17.61 20.64 L 19.65 20.64 L 6.49 3.24 L 4.3 3.24 Z"),
+    "linkedin": ("M 20.45 20.45 L 16.89 20.45 L 16.89 14.88 C 16.89 13.56 16.87 11.85 15.04 11.85 C 13.19 11.85 12.91 "
+          "13.29 12.91 14.79 L 12.91 20.45 L 9.35 20.45 L 9.35 9 L 12.77 9 L 12.77 10.56 L 12.81 10.56 C 13.29 9.66 "
+          "14.45 8.71 16.18 8.71 C 19.78 8.71 20.45 11.08 20.45 14.17 L 20.45 20.45 Z M 5.34 7.43 C 4.19 7.43 3.27 "
+          "6.51 3.27 5.37 C 3.27 4.23 4.19 3.31 5.34 3.31 C 6.48 3.31 7.4 4.23 7.4 5.37 C 7.4 6.51 6.48 7.43 5.34 "
+          "7.43 Z M 7.12 20.45 L 3.56 20.45 L 3.56 9 L 7.12 9 L 7.12 20.45 Z"),
+    "whatsapp": ("M 17.47 14.38 C 17.18 14.23 15.71 13.52 15.44 13.41 C 15.17 13.32 14.97 13.27 14.77 13.56 C 14.58 13.86 "
+          "14.01 14.53 13.83 14.73 C 13.66 14.93 13.49 14.95 13.19 14.8 C 12.89 14.65 11.93 14.34 10.8 13.33 C 9.92 "
+          "12.54 9.32 11.57 9.15 11.27 C 8.97 10.97 9.13 10.81 9.28 10.66 C 9.41 10.53 9.57 10.32 9.72 10.14 C 9.87 "
+          "9.97 9.92 9.85 10.02 9.65 C 10.12 9.45 10.07 9.28 9.99 9.13 C 9.92 8.98 9.33 7.52 9.08 6.92 C 8.84 6.34 "
+          "8.59 6.42 8.41 6.41 C 8.24 6.4 8.04 6.4 7.84 6.4 C 7.64 6.4 7.32 6.47 7.05 6.77 C 6.78 7.07 6.01 7.79 "
+          "6.01 9.25 C 6.01 10.71 7.07 12.13 7.22 12.33 C 7.37 12.52 9.32 15.53 12.3 16.81 C 13.01 17.12 13.56 17.3 "
+          "13.99 17.44 C 14.7 17.66 15.35 17.63 15.86 17.55 C 16.43 17.47 17.62 16.84 17.87 16.14 C 18.12 15.45 "
+          "18.12 14.85 18.04 14.73 C 17.97 14.6 17.77 14.53 17.47 14.38 M 12.05 21.79 L 12.05 21.79 C 10.28 21.79 "
+          "8.54 21.31 7.02 20.41 L 6.65 20.19 L 2.91 21.18 L 3.91 17.53 L 3.68 17.15 C 2.69 15.58 2.16 13.75 2.17 "
+          "11.89 C 2.17 6.44 6.6 2.01 12.05 2.01 C 14.69 2.01 17.18 3.04 19.04 4.91 C 20.9 6.76 21.94 9.28 21.93 "
+          "11.9 C 21.93 17.35 17.5 21.79 12.05 21.79 M 20.46 3.49 C 18.24 1.25 15.21 -0.01 12.05 -0 C 5.5 0 0.16 "
+          "5.33 0.16 11.89 C 0.16 13.99 0.7 16.03 1.75 17.84 L 0.06 24 L 6.36 22.35 C 8.11 23.3 10.06 23.79 12.04 "
+          "23.79 L 12.05 23.79 C 18.6 23.79 23.94 18.46 23.94 11.9 C 23.95 8.74 22.7 5.72 20.46 3.49 Z"),
+}
+LINEAS = {
+    "guardar": "M 12 3.5 L 12 14.5 M 7.2 10 L 12 14.8 L 16.8 10 M 4 16.5 L 4 18 C 4 19.4 5.1 20.5 6.5 20.5 L 17.5 20.5 "
+               "C 18.9 20.5 20 19.4 20 18 L 20 16.5",
+    "copiar": "M 10.8 8.5 L 18.2 8.5 C 19.5 8.5 20.5 9.5 20.5 10.8 L 20.5 18.2 C 20.5 19.5 19.5 20.5 18.2 20.5 "
+              "L 10.8 20.5 C 9.5 20.5 8.5 19.5 8.5 18.2 L 8.5 10.8 C 8.5 9.5 9.5 8.5 10.8 8.5 Z "
+              "M 5.6 15.5 C 4.4 15.5 3.5 14.5 3.5 13.3 L 3.5 5.8 C 3.5 4.5 4.5 3.5 5.8 3.5 L 13.3 3.5 "
+              "C 14.5 3.5 15.5 4.4 15.5 5.6",
+    "hecho": "M 5 12.6 L 10 17.5 L 19.2 7"}
+
+
+@lru_cache(maxsize=None)
+def trazo(nombre: str) -> QPainterPath:
+    camino, partes = QPainterPath(), (LLENOS.get(nombre) or LINEAS[nombre]).split()
+    while partes:
+        letra = partes.pop(0)
+        if letra == "Z":
+            camino.closeSubpath()
+            continue
+        n = [float(partes.pop(0)) for _ in range(6 if letra == "C" else 2)]
+        {"M": camino.moveTo, "L": camino.lineTo, "C": camino.cubicTo}[letra](*n)
+    return camino
+
+
+def icono(p: QPainter, nombre: str, centro: QPointF, lado: float, color, visible: float = 1.0) -> None:
+    if visible <= 0:
+        return
+    p.save()
+    p.setOpacity(p.opacity() * min(1.0, visible))
+    p.translate(centro)
+    p.scale(lado / 24, lado / 24)
+    p.translate(-12, -12)
+    if nombre in LLENOS:
+        p.fillPath(trazo(nombre), QColor(color))
+    else:
+        p.strokePath(trazo(nombre), QPen(QColor(color), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                                         Qt.PenJoinStyle.RoundJoin))
+    p.restore()
+
+
+def mezclar(a, b, k: float) -> QColor:
+    a, b = QColor(a), QColor(b)
+    return QColor(*(round(x + (y - x) * k) for x, y in zip(a.getRgb(), b.getRgb())))
+
 
 class Historias:
     """Dibuja cada historia. `e` son los segundos que lleva a la vista (FIN: terminada), `reloj` mueve a Wave.
@@ -488,6 +555,10 @@ class Historias:
         self.guardada = False          # la imagen ya está guardada: el botón abre la carpeta
         self.copiada = False
         self.encima = ""               # el botón que tiene el mouse encima
+        self.ultimo = ""               # lo último que hiciste con la imagen: queda dicho abajo de la isla
+        self.leyenda = self.leyenda_vieja = ""
+        self.valores: dict[str, float] = {}  # cuánto avanzó cada cosa que se funde (de 0 a 1)
+        self.visto = 0.0
         d = datos
         self.lista = [n for n, va in (
             ("portada", True), ("horas", True), ("tokens", True), ("pico", True), ("modelo", bool(d["modelos"])),
@@ -502,6 +573,35 @@ class Historias:
             redondo(p, QRectF(20 + k * (ancho + hueco), 20, ancho, 4), 2, alfa(TEXTO, .95 if k <= i else .28))
         escribir(p, 20, 40, 300, "WaveMascot", 15, SEMI)
         escribir(p, ANCHO - 260, 40, 240, fechas(self.d["lunes"], corta=True), 15, color=SUAVE, lado=DER)
+
+    def fundir(self, ahora: float, quieta: bool = False) -> bool:
+        """Lleva cada botón, la leyenda y el interruptor hacia donde van. True mientras algo se mueva."""
+        if self.leer_leyenda() != self.leyenda:
+            self.leyenda_vieja, self.leyenda = self.leyenda, self.leer_leyenda()
+            self.valores["leyenda"] = 0.0
+        destinos = {"leyenda": 1.0, "proyecto": float(self.con_proyecto), "hecho-guardar": float(self.guardada),
+                    "hecho-copiar": float(self.copiada), **{b: float(b == self.encima) for b in self.BOTONES if b != "proyecto"}}
+        k = 1.0 if quieta or not self.visto else 1 - math.exp(-min(.1, ahora - self.visto) * 14)
+        self.visto = ahora
+        for nombre, destino in destinos.items():
+            valor = self.valores.get(nombre, destino)
+            valor += (destino - valor) * k
+            self.valores[nombre] = destino if abs(destino - valor) < .004 else valor
+        return any(self.valores[n] != d for n, d in destinos.items())
+
+    def leer_leyenda(self) -> str:
+        """Lo que dice abajo de la isla: qué hace el botón que tenés al lado del mouse, o qué acabás de hacer."""
+        boton = self.encima if self.encima != "proyecto" else ""
+        boton = boton or self.ultimo
+        if boton in REDES:
+            if ventanas.ES_WINDOWS:
+                return t("{red}: la imagen se pega sola. Si no, Ctrl + V.", red=REDES[boton][0])
+            return t("{red}: pegá la imagen con {teclas}.", red=REDES[boton][0], teclas="⌘ V" if m.MAC else "Ctrl + V")
+        if boton == "guardar":
+            return t("Guardada. Tocá para abrir la carpeta") if self.guardada else t("Guardar imagen")
+        if boton == "copiar":
+            return t("Imagen copiada") if self.copiada else t("Copiar imagen")
+        return t("Compartí tu semana")
 
     def suelo(self, p: QPainter, alto: float = 124) -> float:
         if self.wave:
@@ -738,44 +838,81 @@ class Historias:
             self.isla.avisar(p, ANCHO / 2, 620, e, reloj, largo["titulo"] or "Claude Code", t("¡Listo!"),
                              lapso(largo["segundos"]))
 
-    BOTONES = {"x": QRectF(30, 648, 152, 50), "linkedin": QRectF(194, 648, 152, 50),
-               "whatsapp": QRectF(358, 648, 152, 50), "guardar": QRectF(30, 742, 312, 50),
-               "copiar": QRectF(354, 742, 156, 50), "proyecto": QRectF(30, 806, 480, 66)}
+    # Los botones adentro de la isla, y el interruptor de abajo.
+    ISLA = QRectF(49, 688, 442, 84)
+    BOTONES = {**{n: QRectF(x, 698, 64, 64) for n, x in
+                  (("x", 59), ("linkedin", 141), ("whatsapp", 223), ("guardar", 335), ("copiar", 417))},
+               "proyecto": QRectF(80, 834, 380, 52)}
 
     def resumen(self, p, e, reloj):
+        """La imagen, y la isla que se abre para compartirla: los ojos dejan lugar a los botones."""
+        if not self.leyenda:
+            self.fundir(0.0, True)
         self.aparecer(p, e, .05)
         forma = QPainterPath()
-        p.translate(ANCHO / 2 - 480 * .83 / 2, 82)
-        p.scale(.83, .83)
-        forma.addRoundedRect(QRectF(0, 0, 480, 600), 28, 28)
+        p.translate(ANCHO / 2 - 480 * .95 / 2, 78)
+        p.scale(.95, .95)
+        forma.addRoundedRect(QRectF(0, 0, 480, 600), 30, 30)
         p.setClipPath(forma, Qt.ClipOperation.IntersectClip)
-        self.imagen_en(p, reloj)
-        p.restore()
-        self.aparecer(p, e, .3)
-        escribir(p, 30, 605, 480, t("Compartí tu semana"), 25, SEMI, lado=CENTRO)
-        for red, (nombre, _) in REDES.items():
-            r = self.BOTONES[red]
-            redondo(p, r, 25, QColor(ACENTO).lighter(108) if self.encima == red else ACENTO)
-            escribir(p, r.x(), r.y() + 15, r.width(), nombre, 19, SEMI, FONDO, CENTRO)
-        escribir(p, 30, 711, 480, (t("La imagen se pega sola. Si no aparece, usá Ctrl + V.") if ventanas.ES_WINDOWS else
-                                  t("Se copia la imagen: pegala en tu publicación con {teclas}.",
-                                    teclas="⌘ V" if m.MAC else "Ctrl + V")), 15, color=SUAVE, lado=CENTRO)
-        for boton, texto in (("guardar", t("Abrir la carpeta") if self.guardada else t("Guardar imagen")),
-                             ("copiar", t("Copiada") if self.copiada else t("Copiar"))):
-            r = self.BOTONES[boton]
-            redondo(p, r, 25, alfa(TEXTO, .2 if self.encima == boton else .12))
-            escribir(p, r.x(), r.y() + 15, r.width(), texto, 19, SEMI, lado=CENTRO)
-        if self.d["proyectos"]:
-            r = self.BOTONES["proyecto"]
-            escribir(p, r.x(), r.y() + 14, r.width() - 60, t("Mostrar el nombre de mi proyecto"), 17)
-            escribir(p, r.x(), r.y() + 44, r.width(), t("La imagen dice en qué trabajaste.") if self.con_proyecto
-                     else t("La imagen no dice en qué trabajaste."), 15, color=SUAVE)
-            redondo(p, QRectF(r.right() - 46, r.y() + 10, 46, 27), 13.5, ACENTO if self.con_proyecto else "#4A3931")
-            p.setBrush(QColor(TEXTO))
-            p.drawEllipse(QPointF(r.right() - (13.5 if self.con_proyecto else 32.5), r.y() + 23.5), 10.5, 10.5)
+        self.imagen_en(p, reloj, proyecto=self.valores["proyecto"])
         p.restore()
 
-    def imagen_en(self, p: QPainter, reloj: float = 0.0, quieto: int | None = None) -> None:
+        self.aparecer(p, e, .25)
+        p.save()
+        escala, abre = 2.3, rebote(e, .6)
+        p.translate(self.ISLA.center())
+        p.scale(escala, escala)
+        cerrada, alto = self.isla.cerrada, aviso_isla.ALTO_CHICA
+        r = self.isla.cuerpo(p, cerrada + (self.ISLA.width() / escala - cerrada) * abre,
+                             alto + (self.ISLA.height() / escala - alto) * abre, reloj)
+        if abre < .5 and not self.wave:
+            p.translate(r.center().x() - (r.left() + 12 + self.isla.ojos / 2), 0)
+            self.isla.cara(p, r, reloj, 1 - abre * 2.5)
+        p.restore()
+        for i, boton in enumerate(n for n in self.BOTONES if n != "proyecto"):
+            self.boton(p, boton, paso(e, .78 + i * .05, .35))
+        redondo(p, QRectF(310.25, 714, 1.5, 32), .75, alfa(TEXTO, .16 * paso(e, .9, .35)))
+        p.restore()
+
+        self.aparecer(p, e, 1.0)
+        k = self.valores["leyenda"]  # primero se va lo que decía y después entra lo nuevo
+        escribir(p, 20, 792, ANCHO - 40, self.leyenda if k >= .5 else self.leyenda_vieja, 18,
+                 color=alfa(TEXTO, .72 * abs(2 * k - 1)), lado=CENTRO, renglones=1)
+        if self.d["proyectos"]:
+            self.interruptor(p, self.BOTONES["proyecto"], t("Mostrar mi proyecto"), self.valores["proyecto"])
+        p.restore()
+
+    def boton(self, p: QPainter, nombre: str, entra: float) -> None:
+        """Un botón de la isla. Con el mouse encima se llena del color de acento; al terminar, se vuelve una tilde."""
+        if entra <= 0:
+            return
+        luz, hecho = self.valores[nombre], self.valores.get(f"hecho-{nombre}", 0.0)
+        centro, color = self.BOTONES[nombre].center(), mezclar(TEXTO, FONDO, luz)
+        p.save()
+        p.setOpacity(p.opacity() * entra)
+        p.translate(centro)
+        p.scale(.7 + .3 * entra, .7 + .3 * entra)
+        radio = 29 + 3 * luz
+        if luz:
+            redondo(p, QRectF(-radio, -radio, 2 * radio, 2 * radio), radio, alfa(ACENTO, luz))
+        lado = {"linkedin": 29}.get(nombre, 25 if nombre in LLENOS else 28)  # (el "in" se ve más chico)
+        icono(p, nombre, QPointF(), lado * (1 - .4 * hecho), color, 1 - 2 * hecho)
+        icono(p, "hecho", QPointF(), 28 * (.6 + .4 * hecho), mezclar(ACENTO, FONDO, luz), 2 * hecho - 1)
+        p.restore()
+
+    @staticmethod
+    def interruptor(p: QPainter, r: QRectF, texto: str, k: float) -> None:
+        """El mismo interruptor de los ajustes, con su texto al lado y centrado."""
+        ancho = QFontMetricsF(fuente(17)).horizontalAdvance(texto)
+        x, y = r.center().x() - (ancho + 12 + 44) / 2, r.center().y()
+        escribir(p, x, y - 7, ancho + 4, texto, 17, color=SUAVE, renglones=1)
+        redondo(p, QRectF(x + ancho + 12, y - 12, 44, 24), 12, mezclar("#3A2D27", ACENTO, k))
+        perilla = QRectF(x + ancho + 14 + 20 * k, y - 10, 20, 20)
+        redondo(p, perilla.translated(0, 1), 10, QColor(0, 0, 0, 45))
+        redondo(p, perilla, 10, "#FFF9F4")
+
+    def imagen_en(self, p: QPainter, reloj: float = 0.0, quieto: int | None = None,
+                  proyecto: float | None = None) -> None:
         """La imagen para compartir, de 480 × 600 (4:5). Nunca lleva títulos de chats; el proyecto, solo si se pide."""
         d, x, ancho = self.d, 36, 408
         p.fillRect(QRectF(0, 0, 480, 600), QColor(FONDO))
@@ -797,9 +934,11 @@ class Historias:
         con = ""
         if d["modelos"]:
             con = t("Con {modelo}", modelo=d["modelos"][0][0])
-        if self.con_proyecto and d["proyectos"]:
+        # En la pantalla, al prender o apagar el proyecto ese renglón se funde.
+        proyecto = float(self.con_proyecto) if proyecto is None or not d["proyectos"] else proyecto
+        if proyecto >= .5 and d["proyectos"]:
             con = f"{con} · {d['proyectos'][0][0]}".removeprefix(" · ")
-        escribir(p, x, 534, 280, con, 19, SEMI, renglones=1)
+        escribir(p, x, 534, 280, con, 19, SEMI, alfa(TEXTO, abs(2 * proyecto - 1)), renglones=1)
         escribir(p, x, 560, 280, t("Hecho con WaveMascot"), 15, color=SUAVE)
         if self.wave:
             self.wave.pintar(p, "idle_saludo", reloj, 396, 576, 2.5, quieto)
@@ -930,7 +1069,8 @@ class Ventana(QWidget):
         if self.isMinimized():
             return
         entrando = bool(self.h) and not self.quieta and self.tiempo(self.actual) < self.ENTRA
-        intervalo = 16 if entrando or self.pos.moviendose else 40  # quieta: solo se mueven Wave o los ojos
+        fundiendo = bool(self.h) and self.h.lista[self.actual] == "resumen" and self.h.fundir(time.monotonic(), self.quieta)
+        intervalo = 16 if entrando or fundiendo or self.pos.moviendose else 40  # quieta: solo se mueven Wave o los ojos
         if self.timer.interval() != intervalo:
             self.timer.setInterval(intervalo)
         if self.h and not entrando and not self.pos.moviendose:
@@ -1046,8 +1186,17 @@ class Ventana(QWidget):
         boton = self.boton_en(punto)
         if self.h and boton != self.h.encima:
             self.h.encima = boton
+            self.refrescar()
         self.setCursor(Qt.CursorShape.PointingHandCursor if boton or self.cruz.contains(punto) or self.destino(punto)
                        is not None else Qt.CursorShape.ArrowCursor)
+        self.update()
+
+    def refrescar(self) -> None:
+        """Cambió algo de los botones: que se empiece a fundir ya, sin esperar al próximo cuadro (o de una, sin
+        animaciones)."""
+        self.h.fundir(time.monotonic(), self.quieta)
+        if not self.quieta:
+            self.timer.start(16)
         self.update()
 
     def destino(self, punto: QPointF) -> int | None:
@@ -1112,9 +1261,10 @@ class Ventana(QWidget):
         if boton == "proyecto":
             self.h.con_proyecto = not self.h.con_proyecto
             self.h.guardada = self.h.copiada = False  # la imagen es otra
+            self.h.ultimo = ""
         elif boton == "copiar":
             QGuiApplication.clipboard().setImage(self.h.imagen())
-            self.h.copiada = True
+            self.h.copiada, self.h.ultimo = True, boton
         elif boton in REDES:
             self.compartir(boton)
         elif boton == "guardar" and self.h.guardada:
@@ -1123,7 +1273,8 @@ class Ventana(QWidget):
             return
         elif boton == "guardar":
             self.h.guardada = self.guardar()
-        self.update()
+            self.h.ultimo = boton if self.h.guardada else ""
+        self.refrescar()
 
     def compartir(self, red: str) -> None:
         """Abre la publicación con la frase y el enlace, y le pega la imagen. Publicar, publica quien la usa."""
