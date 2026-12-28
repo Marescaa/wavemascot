@@ -114,10 +114,9 @@ class SinTelegram(unittest.TestCase):
 
 class DondeLleganLosAvisos(unittest.TestCase):
     def config(self, donde):
-        return {**m.CONFIG_DEFECTO, "avisos_en": donde}
+        return {**m.CONFIG_DEFECTO, "mascota": True, "avisos_en": donde}
 
-    def test_por_defecto_la_mascota_como_siempre(self):
-        self.assertEqual(m.CONFIG_DEFECTO["avisos_en"], "mascota")
+    def test_solo_la_mascota(self):
         self.assertEqual(m.destinos_aviso(self.config("mascota"), True), (True, False))
         self.assertEqual(m.destinos_aviso(self.config("mascota"), False), (True, False))
 
@@ -135,6 +134,76 @@ class DondeLleganLosAvisos(unittest.TestCase):
         for valor, esperado in (("isla", "isla"), ("ambas", "ambas"), ("cualquiera", "mascota"), (3, "mascota")):
             ruta.write_text(json.dumps({"avisos_en": valor}), encoding="utf-8")
             self.assertEqual(m.cargar_config(ruta)["avisos_en"], esperado)
+
+
+class MascotaApagada(unittest.TestCase):
+    """Desde la 1.5.0 la mascota tiene su interruptor: apagada no aparece nunca."""
+
+    def leer(self, datos=None):
+        ruta = Path(_CASA) / "config-mascota.json"
+        ruta.unlink(missing_ok=True)
+        if datos is not None:
+            ruta.write_text(json.dumps(datos), encoding="utf-8")
+        return m.cargar_config(ruta)
+
+    def test_una_instalacion_nueva_arranca_con_la_isla_sola(self):
+        config = self.leer()
+        self.assertEqual((config["mascota"], config["avisos_en"], config["barra"]["activa"]), (False, "isla", True))
+
+    def test_a_quien_ya_la_tenia_no_se_le_cambia_nada(self):
+        for datos, esperado in (({"tema": "claro"}, (True, "mascota")),
+                                ({"avisos_en": "ambas"}, (True, "ambas")),
+                                ({"avisos_en": "isla", "modo": "compania"}, (True, "isla")),
+                                ({"avisos_en": "isla", "barra": {"activa": False}}, (True, "isla")),
+                                ({"avisos_en": "isla", "barra": {"permisos": False}}, (True, "isla")),
+                                # todo por la isla: la mascota ya no salía, queda apagada
+                                ({"avisos_en": "isla"}, (False, "isla")),
+                                ({"mascota": False, "avisos_en": "mascota"}, (False, "isla"))):
+            config = self.leer(datos)
+            self.assertEqual((config["mascota"], config["avisos_en"]), esperado, datos)
+
+    def test_prenderla_y_apagarla(self):
+        config = self.leer()
+        m.prender_mascota(config, True)
+        self.assertEqual((config["mascota"], config["avisos_en"]), (True, "ambas"))
+        m.prender_mascota(config, False)
+        self.assertEqual((config["mascota"], config["avisos_en"]), (False, "isla"))
+
+    def test_nunca_se_abre_su_ventana(self):
+        """Ni con un aviso, ni con un permiso, ni al probar, ni la compañera: con la isla o sin ella."""
+        config = {**self.leer(), "modo": "compania"}
+        eventos = [{"hook_event_name": "Stop", "cwd": "x"}, {"hook_event_name": "Notification", "message": "hola"},
+                   {"hook_event_name": "PermissionRequest", "tool_name": "Bash", "tool_input": {"command": "ls"}}]
+        for isla in (True, False):
+            for evento in eventos:
+                for args in ([], ["--forzar"], ["--compania"]):
+                    with mock.patch.object(m, "leer_evento", return_value=evento), \
+                            mock.patch.object(m, "cargar_config", return_value=config), \
+                            mock.patch.object(m, "lanzar_ventana") as ventana, \
+                            mock.patch.object(m, "responder_permiso") as permiso, \
+                            mock.patch.object(m.ventanas, "ventana_anfitriona", return_value=0), \
+                            mock.patch.object(m.ventanas, "pantalla_completa", return_value=False), \
+                            mock.patch("pedidos.isla_viva", return_value=isla), \
+                            mock.patch("pedidos.anotar_aviso") as aviso, \
+                            mock.patch.object(m.sys, "argv", ["mascota.py", *args]):
+                        m.main()
+                    ventana.assert_not_called()
+                    for llamada in permiso.call_args_list:
+                        self.assertIsNone(llamada.args[0])
+                    if args != ["--compania"] and evento["hook_event_name"] != "PermissionRequest":
+                        self.assertEqual(aviso.called, isla)
+
+    def test_la_version_nueva_la_avisa_el_icono(self):
+        import actualizacion
+        config = self.leer()
+        with mock.patch.object(m, "cargar_config", return_value=config), \
+                mock.patch.object(actualizacion, "buscar", return_value={"version": "9.9.9"}), \
+                mock.patch.object(actualizacion, "ya_avisada", return_value=False), \
+                mock.patch.object(actualizacion, "marcar_avisada"), \
+                mock.patch.object(m.ventanas, "pantalla_completa", return_value=False), \
+                mock.patch.object(m, "lanzar_ventana") as ventana:
+            self.assertTrue(actualizacion.revisar_y_avisar()["avisar"])
+        ventana.assert_not_called()
 
 
 class Sonidos(unittest.TestCase):

@@ -391,6 +391,20 @@ def detener_procesos(destino: Path) -> None:
 
 # --- instalar / desinstalar -----------------------------------------------------------
 
+def conservar_mascota(anterior: dict) -> None:
+    """Desde la 1.5.0 una instalación nueva trae la mascota apagada y los avisos en la isla. A quien ya la usaba
+    sin haber tocado nunca los ajustes (no hay config.json, o sea que tenía los valores de antes) no se le
+    cambia nada: se anotan los de antes."""
+    ruta = Path.home() / ".wavemascot" / "config.json"
+    numeros = [int(n) for n in re.findall(r"\d+", str(anterior.get("version") or ""))[:2]]
+    if not numeros or numeros >= [1, 5] or ruta.exists():
+        return
+    try:
+        escribir_json(ruta, {"mascota": True, "avisos_en": "mascota"})
+    except OSError:
+        pass  # sin eso arranca con los valores nuevos: no frena la instalación
+
+
 def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False) -> list[str]:
     """Hooks, /wavemascot, accesos directos y manifiesto (los archivos ya tienen que estar en destino)."""
     destino, claude_dir = destino.resolve(), claude_dir.resolve()
@@ -398,6 +412,7 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
     previo = leer_json(ruta_settings)
     base = previo or {}
     anterior = leer_json(ruta_manifiesto(destino)) or {}  # reinstalar conserva lo que había ANTES de la 1.ª vez
+    conservar_mascota(anterior)
     # macOS: si la app estaba instalada en otro lugar, sus hooks y su LaunchAgent son de esta misma instalación.
     otra = Path(anterior["destino"]) if anterior.get("destino") and anterior.get("tipo") == tipo else None
     otras = [otra] if otra and otra != destino else []

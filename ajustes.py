@@ -12,10 +12,8 @@ from __future__ import annotations
 import ctypes
 import json
 import os
-import random
 import threading
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -40,13 +38,13 @@ import aviso_isla as isla_dibujo  # noqa: E402  (la vista previa: el aviso tal c
 
 from PyQt6.QtCore import (QEasingCurve, QElapsedTimer, QEvent, QLibraryInfo, QObject, QPoint, QPointF, QRectF, QSize,  # noqa: E402
                           Qt, QTimer, QTranslator, QUrl, pyqtSignal)
-from PyQt6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QFontMetrics, QIcon, QImageReader,  # noqa: E402
+from PyQt6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QFontMetrics, QIcon,  # noqa: E402
                          QKeySequence, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap,
-                         QRadialGradient, QShortcut)
+                         QShortcut)
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
 from PyQt6.QtCore import QFileSystemWatcher, QTime  # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QComboBox,  # noqa: E402
-                             QFileDialog, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QLineEdit,
+                             QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                              QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSizePolicy,
                              QSlider, QTimeEdit, QToolTip, QVBoxLayout, QWidget)
 
@@ -62,28 +60,20 @@ NOMBRES_ESTADO = {"listo": "Listo", "permiso": "Permiso", "pensando": "Pensando"
                   "limite": "Límite", "renovado": "Renovado", "error": "Error"}
 ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "renovado", "error")
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
-# Las secciones, agrupadas como los módulos: arriba lo que comparten (avisos, permisos), después la
-# Herramienta (isla, uso, proyectos) y la Mascota (cómo se ve y cómo aparece); General va abajo de todo.
 PAGINAS = {"avisos": ("Avisos", "campana"), "permisos": ("Permisos", "escudo"),
            "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"), "proyectos": ("Proyectos", "rama"),
-           "mascota": ("Apariencia", "cara"), "cartel": ("Cómo aparece", "globo"),
-           "general": ("General", "engranaje")}
-GRUPOS_NAV = {"isla": "Herramienta", "mascota": "Mascota"}  # el título de grupo que va antes de esa sección
+           "mascota": ("Mascota", "cara"), "general": ("General", "engranaje")}
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
-SIN_VISTA = ("mascota", "isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
-PARTES = {"estilo": "Estilo", "color": "Color", "cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio",
-          "imagen": "Imagen"}
+SIN_VISTA = ("isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
+VESTUARIO = {"cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio"}
 ANCHO_VISTA = 310  # la columna de la vista previa, con su margen
 # Desde este ancho entran todas las páginas al lado de la vista previa (medido en en/es/pt: con 1030 ya se
 # cortaba Avisos); más angosta, la vista previa se pliega y las opciones usan ese lugar.
 ANCHO_CON_VISTA = 1040
-VIDA_PROPIA = ("idle", "pasear", "chiquita")  # lo que prende "Vida propia" (la mirada va con la de la isla)
-NOMBRES_CONTENIDO = {"resumen": "Resumen del último mensaje", "duracion": "Duración de la tarea",
-                     "proyecto": "Proyecto o carpeta", "chat": "Título del chat"}
 NOMBRES_ESQUINA = {"arriba-derecha": "Arriba a la derecha", "arriba-izquierda": "Arriba a la izquierda",
                    "abajo-derecha": "Abajo a la derecha", "abajo-izquierda": "Abajo a la izquierda"}
 NOMBRES_TAMANO = {2: "Chica", 3: "Mediana", 4: "Grande", 5: "Enorme"}
-# Lo que mostraría cada aviso sin plantilla, y valores de ejemplo para la vista previa.
+# Lo que mostraría cada aviso, y valores de ejemplo para la vista previa.
 AUTOMATICO = {"listo": "¡Listo! Terminé", "permiso": "Necesito permiso para usar Bash", "error": "Error de la API",
               "pensando": "Pensando…", "subagente": "Terminó el subagente Explore", "limite": "Llegué al límite de uso",
               "renovado": "¡Se renovaron tus tokens!"}
@@ -93,9 +83,7 @@ RESUMEN_EJEMPLO = {"listo": "Agregué la validación y los tests pasan.", "permi
                    "limite": "Claude usage limit reached. Your limit will reset at 3pm.",
                    "renovado": "",  # como el aviso real (bandeja.revisar_renovacion): solo el mensaje
                    "error": "API Error: 500 Internal server error"}
-# Recortes (en píxeles de arte) de las miniaturas de cada parte del vestuario.
-RECORTES = {"cabeza": (12, 18, 44, 42), "ropa": (10, 30, 46, 55), "accesorio": (12, 25, 44, 43),
-            "entera": (4, 14, 52, 56)}
+RECORTE = (4, 14, 52, 56)  # lo que se ve en las miniaturas, en píxeles de arte
 
 UI = (m.ASSETS / "ui").as_posix()  # flechas de las listas desplegables (una por tema)
 C_OSCURO = {"fondo": "#1C1513", "panel": "#251D1A", "campo": "#2F2623", "borde": "#43362F",
@@ -141,8 +129,6 @@ QLabel#columna:disabled { color: %(apagado)s; }
 QLabel#seccion { color: %(suave)s; font-size: 9pt; font-weight: 600; padding: 0 0 2px 4px; }
 QPushButton#enlace { background: transparent; border: none; color: %(acento)s; padding: 2px 0; font-weight: 600; }
 QPushButton#enlace:hover { color: %(acento2)s; }
-QLabel#beta { background: %(acento)s; color: %(sobre)s; font-size: 7pt; font-weight: 700; border-radius: 4px;
-              padding: 0 5px; }
 
 QFrame#franja { background: %(panel)s; border: 1px solid %(acento)s; border-radius: 12px; }
 QLabel#franja_titulo { font-size: 11pt; font-weight: 600; }
@@ -152,9 +138,6 @@ QPushButton:pressed { background: %(borde)s; }
 QPushButton:disabled { color: #6E605A; border-color: %(borde)s; }
 QPushButton#primario { background: %(acento)s; border-color: %(acento)s; color: %(sobre)s; font-weight: 600; }
 QPushButton#primario:hover { background: %(acento2)s; border-color: %(acento2)s; }
-QLineEdit { background: %(campo)s; border: 1px solid %(borde)s; border-radius: 10px; padding: 6px 10px;
-            selection-background-color: %(acento)s; }
-QLineEdit:focus { border-color: %(acento)s; }
 QSlider { min-height: 22px; }
 QSlider::groove:horizontal { height: 4px; background: %(borde)s; border-radius: 2px; margin: 0 7px; }
 QSlider::sub-page:horizontal { background: %(acento)s; border-radius: 2px; margin-left: 7px; }
@@ -291,28 +274,10 @@ def pixmap_png(datos: bytes, dpr: float) -> QPixmap:
     return pixmap
 
 
-def miniatura(aspecto: dict, recorte: str, dpr: float, escala: int = 2) -> QPixmap:
+def miniatura(aspecto: dict, dpr: float, escala: float = 2) -> QPixmap:
     """La mascota quieta, recortada, a `escala` px lógicos por pixel de arte y nítida en cualquier DPI."""
     fisica = max(1, round(escala * dpr))
-    return pixmap_png(sprites.miniatura(aspecto, RECORTES[recorte], fisica), fisica / escala)
-
-
-def miniatura_imagen(ruta: Path, lado: QSize, dpr: float) -> QPixmap:
-    img = QImageReader(str(ruta)).read()
-    lienzo = QPixmap(round(lado.width() * dpr), round(lado.height() * dpr))
-    lienzo.fill(Qt.GlobalColor.transparent)
-    if not img.isNull():
-        caja = lienzo.size()
-        if max(img.width(), img.height()) * 2 <= min(caja.width(), caja.height()):  # pixel art chico
-            k = min(caja.width() // img.width(), caja.height() // img.height())
-            img = img.scaled(img.width() * k, img.height() * k)
-        else:
-            img = img.scaled(caja, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        p = QPainter(lienzo)
-        p.drawImage(QPointF((caja.width() - img.width()) / 2, (caja.height() - img.height()) / 2), img)
-        p.end()
-    lienzo.setDevicePixelRatio(dpr)
-    return lienzo
+    return pixmap_png(sprites.miniatura(aspecto, RECORTE, fisica), fisica / escala)
 
 
 def traducir_qt(app: QApplication, idioma: str) -> None:
@@ -1089,35 +1054,29 @@ class Navegacion(QWidget):
     cada una se enciende a medida que la marca le pasa por encima); la última sección va abajo de todo."""
 
     elegido = pyqtSignal(int)
-    ALTO, ALTO_MIN, SEPARACION, ALTO_GRUPO = 36, 30, 2, 30
+    ALTO, ALTO_MIN, SEPARACION = 36, 30, 2
 
-    def __init__(self, items: list[tuple[str, str]], abajo: int = 1, grupos: dict[int, str] | None = None):
+    def __init__(self, items: list[tuple[str, str]], abajo: int = 1):
         super().__init__()
         self.items, self.abajo = items, abajo  # (texto, ícono)
-        self.grupos = grupos or {}  # {índice: título del grupo que empieza en esa sección}
         self.actual, self.encima = 0, -1
         self.letra = fuente(13.5, QFont.Weight.Medium)
-        self.letra_grupo = fuente(10.5, QFont.Weight.DemiBold)
-        self.letra_grupo.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 108)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         # Con poco lugar las filas se achican hasta ALTO_MIN (laptops con zoom): la ventana entra igual.
-        self.setMinimumHeight(len(items) * (self.ALTO_MIN + self.SEPARACION) + len(self.grupos) * self.ALTO_GRUPO + 24)
+        self.setMinimumHeight(len(items) * (self.ALTO_MIN + self.SEPARACION) + 24)
         self.marca = Resorte(self, 0.0, 0.38, 0.84, al_paso=lambda _: self.update())
         self.brillo = [Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update()) for _ in items]
 
     @property
     def alto(self) -> float:
         """El alto de cada sección: ALTO si hay lugar; si no, lo que entre (nunca menos de ALTO_MIN)."""
-        libre = self.height() - 24 - len(self.grupos) * self.ALTO_GRUPO
+        libre = self.height() - 24
         return max(self.ALTO_MIN, min(self.ALTO, libre / max(1, len(self.items)) - self.SEPARACION))
 
     def rect_item(self, i: int) -> QRectF:
         n, paso = len(self.items), self.alto + self.SEPARACION
-        if i < n - self.abajo:  # cada título de grupo de antes (o el suyo) la corre un poco para abajo
-            y = i * paso + self.ALTO_GRUPO * sum(1 for j in self.grupos if j <= i)
-        else:
-            y = self.height() - (n - i) * paso + self.SEPARACION
+        y = i * paso if i < n - self.abajo else self.height() - (n - i) * paso + self.SEPARACION
         return QRectF(0, y, self.width(), self.alto)
 
     def elegir(self, i: int, animar: bool = True) -> None:
@@ -1168,13 +1127,6 @@ class Navegacion(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(con_alfa(C["acento"], 0.17))
         p.drawRoundedRect(QRectF(0, self.marca.x, self.width(), self.alto), 9, 9)
-        p.setFont(self.letra_grupo)  # los títulos de grupo: chiquitos, en mayúsculas y apagados
-        p.setPen(QColor(C["suave"]))
-        for j, titulo in self.grupos.items():
-            arriba = self.rect_item(j).top() - self.ALTO_GRUPO
-            p.drawText(QRectF(12, arriba, self.width() - 16, self.ALTO_GRUPO - 4),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom), titulo.upper())
-        p.setFont(self.letra)
         for i, (texto, icono) in enumerate(self.items):
             r = self.rect_item(i)
             brillo = self.brillo[i].x
@@ -1699,155 +1651,16 @@ class TablaEventos(QWidget):
             p.drawEllipse(QPointF(g.left() + 19, g.center().y() + 0.5), 4.5, 4.5)
 
 
-class BotonRedondo(QAbstractButton):
-    """Botón redondo con una flechita (‹ o ›), para las flechas del probador."""
-
-    def __init__(self, direccion: int, padre: QWidget):
-        super().__init__(padre)
-        self.direccion = direccion
-        self.setFixedSize(36, 36)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.brillo = Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update())
-        self.apriete = Resorte(self, 0.0, 0.18, 1.0, al_paso=lambda _: self.update())
-        self.pressed.connect(lambda: self.apriete.ir_a(1.0))
-        self.released.connect(lambda: self.apriete.ir_a(0.0))
-
-    def enterEvent(self, evento) -> None:
-        self.brillo.ir_a(1.0)
-
-    def leaveEvent(self, evento) -> None:
-        self.brillo.ir_a(0.0)
-
-    def paintEvent(self, evento) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.translate(18, 18)
-        p.scale(1 - 0.08 * self.apriete.x, 1 - 0.08 * self.apriete.x)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(255, 255, 255, round(22 + 26 * self.brillo.x)))
-        p.drawEllipse(QPointF(0, 0), 17, 17)
-        p.setPen(lapiz(QColor(255, 255, 255, 230), 2))
-        d = self.direccion
-        p.drawPolyline([QPointF(-2.5 * d, -6), QPointF(3 * d, 0), QPointF(-2.5 * d, 6)])
-
-
-class Escenario(QWidget):
-    """El probador: la mascota grande, en su animación de reposo. Al cambiarle algo da un saltito (un resorte
-    que rebota apenas) y, si se la toca, festeja. Las flechas pasan al estilo o al diseño de al lado."""
-
-    anterior, siguiente = pyqtSignal(), pyqtSignal()
-    TAMANO = 4
-
-    def __init__(self):
-        super().__init__()
-        self.setMinimumHeight(270)
-        self.setMouseTracking(True)
-        self.cuadros, self.festejo, self.clave, self.nombre, self.datos = [], None, None, "", None
-        self.reloj = QElapsedTimer()
-        self.reloj.start()
-        self.inicio_festejo = 0
-        self.tic = QTimer(self, interval=30, timeout=self.update)
-        self.salto = Resorte(self, 1.0, 0.5, 0.52, al_paso=lambda _: self.update())
-        self.flecha_izq, self.flecha_der = BotonRedondo(-1, self), BotonRedondo(1, self)
-        self.flecha_izq.setToolTip(t("Anterior"))
-        self.flecha_der.setToolTip(t("Siguiente"))
-        self.flecha_izq.clicked.connect(self.anterior)
-        self.flecha_der.clicked.connect(self.siguiente)
-
-    def mostrar(self, aspecto: dict, imagen: str, nombre: str) -> None:
-        self.nombre = nombre
-        dpr = self.devicePixelRatioF()
-        clave = (json.dumps(aspecto, sort_keys=True), imagen, dpr)
-        if clave != self.clave:
-            primera = self.clave is None
-            self.clave, self.datos = clave, (aspecto, imagen)
-            self.cuadros = m.cargar_cuadros(aspecto, imagen, "idle", self.TAMANO, dpr)
-            self.festejo = None
-            if not primera:
-                self.salto.ir_a(1.0, desde=0.84)
-        self.update()
-
-    def festejar(self) -> None:
-        if self.datos:
-            self.festejo = m.cargar_cuadros(*self.datos, "listo", self.TAMANO, self.devicePixelRatioF())
-            self.inicio_festejo = self.reloj.elapsed()
-            self.salto.ir_a(1.0, desde=0.9)
-
-    def zona_mascota(self) -> QRectF:
-        r = QRectF(self.rect())
-        return QRectF(r.center().x() - 110, r.top() + 20, 220, r.height() - 70)
-
-    def mousePressEvent(self, evento) -> None:
-        if self.zona_mascota().contains(evento.position()):
-            self.festejar()
-        else:
-            evento.ignore()
-
-    def mouseMoveEvent(self, evento) -> None:
-        sobre = self.zona_mascota().contains(evento.position())
-        self.setCursor(Qt.CursorShape.PointingHandCursor if sobre else Qt.CursorShape.ArrowCursor)
-
-    def showEvent(self, evento) -> None:
-        self.tic.start()
-
-    def hideEvent(self, evento) -> None:
-        self.tic.stop()
-
-    def resizeEvent(self, evento) -> None:
-        y = round(self.height() / 2 - 30)
-        self.flecha_izq.move(16, y)
-        self.flecha_der.move(self.width() - 52, y)
-
-    def cuadro(self):
-        if self.festejo:
-            dt = self.reloj.elapsed() - self.inicio_festejo
-            if dt < max(1500, sum(d for _, d in self.festejo)):
-                return cuadro_en(self.festejo, dt)
-            self.festejo = None
-        return cuadro_en(self.cuadros, self.reloj.elapsed()) if self.cuadros else None
-
-    def paintEvent(self, evento) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        forma = QPainterPath()
-        forma.addRoundedRect(r, 16, 16)
-        luz = QRadialGradient(QPointF(r.center().x(), r.top() + r.height() * 0.42), r.width() * 0.62)
-        luz.setColorAt(0, QColor("#46505F"))
-        luz.setColorAt(1, QColor("#1D2129"))
-        p.fillPath(forma, luz)
-        p.setPen(QPen(QColor(C["borde"]), 1))
-        p.drawPath(forma)
-        pm = self.cuadro()
-        if pm is not None:
-            sw, sh = pm.width() / pm.devicePixelRatio(), pm.height() / pm.devicePixelRatio()
-            encaje = min(1.0, (r.height() - 78) / sh)
-            base = r.top() + (r.height() - 30 + sh * encaje) / 2
-            cx = r.center().x()
-            p.setClipPath(forma)
-            m.pintar_sombra(p, cx, base, sw * encaje * min(1.0, self.salto.x))
-            p.save()
-            p.translate(cx, base)  # crece desde los pies, como si saltara
-            s = encaje * self.salto.x
-            p.scale(s, s)
-            if abs(s - round(s)) > 0.001:
-                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            p.drawPixmap(QPointF(-sw / 2, -sh), pm)
-            p.restore()
-        p.setFont(fuente(13, QFont.Weight.DemiBold))
-        p.setPen(QColor(236, 240, 246, 215))
-        p.drawText(QRectF(r.left(), r.bottom() - 42, r.width(), 24), int(Qt.AlignmentFlag.AlignCenter), self.nombre)
-
-
 class Paginas(QWidget):
     """Muestra una página por vez. Al cambiar, la foto de la anterior se desvanece encima mientras la nueva
     (la de verdad, que ya se puede usar) se desliza los últimos píxeles hasta su lugar."""
 
-    def __init__(self, horizontal: bool = False, distancia: int = 18):
+    DISTANCIA = 18
+
+    def __init__(self):
         super().__init__()
         self.lista: list[QWidget] = []
-        self.actual, self.horizontal, self.distancia = 0, horizontal, distancia
+        self.actual = 0
         self.desliz = Resorte(self, 0.0, 0.46, 1.0, al_paso=lambda _: self.ubicar())
         self.velo = Velo(self)
 
@@ -1868,7 +1681,7 @@ class Paginas(QWidget):
         self.lista[i].show()
         self.velo.raise_()
         if animar and self.isVisible():
-            self.desliz.ir_a(0.0, desde=direccion * self.distancia)
+            self.desliz.ir_a(0.0, desde=direccion * self.DISTANCIA)
         else:
             self.desliz.fijar(0.0)
         self.updateGeometry()
@@ -1876,9 +1689,7 @@ class Paginas(QWidget):
 
     def ubicar(self) -> None:
         if self.lista:
-            d = round(self.desliz.x)
-            self.lista[self.actual].setGeometry(self.rect().translated(d, 0) if self.horizontal
-                                                else self.rect().translated(0, d))
+            self.lista[self.actual].setGeometry(self.rect().translated(0, round(self.desliz.x)))
 
     def sizeHint(self) -> QSize:
         return self.lista[self.actual].sizeHint() if self.lista else super().sizeHint()
@@ -2016,7 +1827,6 @@ class VistaPrevia(QWidget):
         super().__init__()
         self.setMinimumSize(280, 392)
         self.cartel = m.Cartel()
-        self.con_imagen = False
         self.cuadros: list = []
         self.entrada = self.salida = self.bucle = None
         self.clave, self.estado, self.duracion, self.fase = None, "listo", 5.0, "entrada"
@@ -2034,15 +1844,15 @@ class VistaPrevia(QWidget):
         self.config, self.aviso_isla = config, aviso_isla or {}
         self.donde = config["avisos_en"] if aviso_isla else "mascota"
         dpr = self.devicePixelRatioF()
-        clave = (json.dumps(config["aspecto"], sort_keys=True), config["imagen"], estado, config["tamano"], dpr)
+        clave = (json.dumps(config["aspecto"], sort_keys=True), estado, config["tamano"], dpr)
         if clave != self.clave:  # otra mascota u otro estado: el aviso vuelve a empezar
             self.clave = clave
-            aspecto, imagen, tamano = config["aspecto"], config["imagen"], config["tamano"]
-            self.cuadros = m.cargar_cuadros(aspecto, imagen, estado, tamano, dpr)
+            aspecto, tamano = config["aspecto"], config["tamano"]
+            self.cuadros = m.cargar_cuadros(aspecto, estado, tamano, dpr)
             self.bucle = None
-            propia = not imagen and sprites.tiene_entrada(aspecto)
-            self.entrada = m.cargar_cuadros(aspecto, imagen, "entrada", tamano, dpr) if propia else None
-            self.salida = m.cargar_cuadros(aspecto, imagen, "salida", tamano, dpr) if propia else None
+            propia = sprites.tiene_entrada(aspecto)
+            self.entrada = m.cargar_cuadros(aspecto, "entrada", tamano, dpr) if propia else None
+            self.salida = m.cargar_cuadros(aspecto, "salida", tamano, dpr) if propia else None
             self.fase = "entrada"
             self.reloj.restart()
         self.duracion = config["duracion"]
@@ -2050,7 +1860,6 @@ class VistaPrevia(QWidget):
         self.cartel.tema = config["tema"]
         self.cartel.estilo = config["aspecto"]["estilo"]
         self.cartel.medir(mensaje, resumen, meta, botones)
-        self.con_imagen = bool(config["imagen"])
         self.update()
 
     def avance(self, t: float, retraso: float) -> float:
@@ -2125,7 +1934,7 @@ class VistaPrevia(QWidget):
         if t <= 0 or pm is None:
             return
         sw, sh = pm.width() / pm.devicePixelRatio(), pm.height() / pm.devicePixelRatio()
-        hueco = m.Cartel.hueco(sh, self.con_imagen)  # la mascota parada sobre el vidrio, como en la pantalla
+        hueco = m.Cartel.hueco(sh)  # la mascota parada sobre el vidrio, como en la pantalla
         # (debajo de la isla, si está: si no entra todo, que no la tape; lo que sobre se corta abajo)
         arriba = techo + max(0.0, (r.bottom() - techo - sh - hueco - self.cartel.alto) / 2)
         cx = r.center().x()
@@ -2186,7 +1995,7 @@ class Ajustes(QWidget):
         idiomas.usar(self.config["idioma"])  # antes de cualquier texto
         self.setWindowTitle(t("Ajustes de WaveMascot"))
         self.setWindowIcon(bandeja.icono_mascota("terracota", grande=m.MAC))
-        self.estado_vista, self.pagina, self.parte, self.aparecio = "listo", 0, "estilo", False
+        self.estado_vista, self.pagina, self.aparecio = "listo", 0, False
         self.sonidos = m.Sonidos(self)
         self.timer_guardar = QTimer(self, singleShot=True, interval=300, timeout=self.guardar)
         # El modo nuevo se aplica (guardar y abrir la compañera) cuando la animación ya terminó.
@@ -2194,7 +2003,7 @@ class Ajustes(QWidget):
         self.version, self.actualizando = None, False
         self.respuesta_version.connect(self.al_responder_version)
 
-        # Barra lateral | título y páginas | vista previa (que en Mascota se corre y deja lugar al probador).
+        # Barra lateral | título y páginas | vista previa.
         raiz = QHBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.setSpacing(0)
@@ -2313,9 +2122,7 @@ class Ajustes(QWidget):
         self.boton_nm.marcar(m.no_molestar_ahora(self.config))
         caja.addWidget(self.boton_nm)
         caja.addSpacing(14)
-        claves = list(PAGINAS)
-        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()],
-                              grupos={claves.index(clave): t(titulo) for clave, titulo in GRUPOS_NAV.items()})
+        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()])
         self.nav.elegido.connect(self.ir_a)
         caja.addWidget(self.nav, 1)
         caja.addSpacing(10)
@@ -2477,6 +2284,7 @@ class Ajustes(QWidget):
                 m.guardar_config(disco)
             except OSError as e:
                 m.log(f"[ajustes] no se pudo guardar: {e}")
+            self.reflejar_destinos()
             return
         self.cambio()
 
@@ -2631,19 +2439,26 @@ class Ajustes(QWidget):
         self.franja.raise_()
 
     def pagina_avisos(self) -> QWidget:
-        """Lo que vale para los dos módulos: dónde llegan los avisos, qué eventos avisan y cuándo callarse."""
+        """Qué eventos avisan, con qué sonido, y cuándo callarse."""
         pagina, caja = self.hoja()
 
-        caja.addWidget(seccion("Dónde llegan"))
+        self.sin_avisos = ayuda("Así no te va a llegar ningún aviso: la Dynamic Island y la mascota están apagadas.")
+        self.sin_avisos.setContentsMargins(0, 0, 0, 12)
+        caja.addWidget(self.sin_avisos)
+        self.bloque_donde = QWidget()  # solo si están las dos: con una sola no hay nada que elegir
+        donde = QVBoxLayout(self.bloque_donde)
+        donde.setContentsMargins(0, 0, 0, 16)
+        donde.setSpacing(6)
+        donde.addWidget(seccion("Dónde llegan"))
         grupo = Grupo()
-        caja.addWidget(grupo)
+        donde.addWidget(grupo)
         self.seg_avisos_en = segmentado({"mascota": "Mascota", "isla": "Dynamic Island", "ambas": "Las dos"},
                                         lambda v: self.cambiar("avisos_en", v))
         grupo.agregar(Fila("Quién avisa", self.seg_avisos_en, info=t(
-            "Mascota: el cartel de siempre. Dynamic Island: la isla se estira con el aviso (si está apagada, avisa "
-            "la mascota). Los permisos se eligen en su propia sección.")))
+            "Dynamic Island: la isla se estira con el aviso; la mascota solo avisa si la isla no está a la vista. "
+            "Los permisos se eligen en su propia sección.")))
+        caja.addWidget(self.bloque_donde)
 
-        caja.addSpacing(16)
         caja.addWidget(seccion("Eventos"))
         grupo = Grupo()
         caja.addWidget(grupo)
@@ -2693,16 +2508,6 @@ class Ajustes(QWidget):
         self.umbral.valueChanged.connect(lambda v: self.cambiar("umbral_segundos", v))
         avanzado.agregar_fila(Fila("Avisar «terminó» solo si la tarea duró más de", self.umbral,
                                    self.valor_umbral, debajo=True))
-        self.textos = {}
-        for evento, titulo in (("Stop", "Cuando termina (Stop)"), ("Notification", "Cuando necesita algo (Notification)")):
-            campo = QLineEdit(placeholderText=t("Vacío = texto automático"), clearButtonEnabled=True)
-            campo.textChanged.connect(lambda texto, ev=evento: self.cambiar_mensaje(ev, texto))
-            self.textos[evento] = campo
-            avanzado.agregar_fila(Fila(titulo, campo, debajo=True))
-        ayuda_mensajes = avanzado.agregar_fila(Fila("", alto=38, detalle=t(
-            "Podés usar {mensaje} (el texto original del aviso, por ejemplo «Necesito permiso para usar Bash»), "
-            "{proyecto} y {chat}.")))
-        ayuda_mensajes.detalle.show()  # (sin título, el texto va en su lugar y arranca oculto)
         caja.addWidget(avanzado)
         caja.addStretch(1)
         return pagina
@@ -2719,13 +2524,12 @@ class Ajustes(QWidget):
         caja.addWidget(grupo)
         self.isla["permisos"], fila_isla = opcion(
             "La Dynamic Island", lambda v: self.cambiar_isla("permisos", v),
-            info=t("La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota."))
+            info=t("La pastilla se alarga con Permitir y Denegar."))
         grupo.agregar(fila_isla)
-        self.permisos, fila_permisos = opcion(
+        self.permisos, self.fila_permisos = opcion(
             "El cartel de la mascota", lambda v: self.cambiar("permisos_desde_mascota", v),
             info=t("Si la isla también aprueba permisos y está a la vista, el pedido va a la isla."))
-        grupo.agregar(fila_permisos)
-        caja.addWidget(ayuda("Podés prender más de uno: vale la primera respuesta."))
+        grupo.agregar(self.fila_permisos)
 
         caja.addSpacing(16)
         avanzado = Desplegable("Avanzado")
@@ -2738,184 +2542,106 @@ class Ajustes(QWidget):
         caja.addStretch(1)
         return pagina
 
-    def pagina_cartel(self) -> QWidget:
-        """Cómo aparece la mascota al avisar: el modo, dónde, cuánto tiempo y qué dice el cartel."""
+    def pagina_mascota(self) -> QWidget:
+        """La mascota entera en una página: prenderla, su estilo y su color, dónde aparece y, plegado, el resto."""
         pagina, caja = self.hoja()
         grupo = Grupo()
         caja.addWidget(grupo)
-        self.seg_modo = segmentado({"aviso": "Aviso", "compania": "Compañera"}, self.cambiar_modo)
-        grupo.agregar(Fila("Modo", self.seg_modo, info=t(
-            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre el Dock (arrastrala a donde "
-            "quieras), crece para avisarte y se duerme si se termina el límite de uso." if m.MAC else
-            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a "
-            "donde quieras), crece para avisarte y se duerme si se termina el límite de uso.")))
-        self.plegable_vida = Plegable(False)  # lo de la compañera: solo se ve en ese modo
-        self.vida_propia, fila_vida = opcion("Vida propia", self.cambiar_vida, info=t(
-            "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock."
-            if m.MAC else "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada "
-            "sobre la barra de tareas."))
-        self.plegable_vida.agregar(fila_vida)
-        grupo.agregar(self.plegable_vida)
+        self.mascota, fila_mascota = opcion("Mostrar la mascota", self.cambiar_mascota, info=t(
+            "Un personaje que aparece en una esquina con cada aviso. Apagada no sale nunca: los avisos y los "
+            "permisos quedan en la Dynamic Island."))
+        grupo.agregar(fila_mascota)
+
+        caja.addSpacing(16)
+        caja.addWidget(seccion("Estilo y color"))
+        tarjeta, interior = self.tarjeta()
+        self.galeria_estilos = Galeria(QSize(72, 63), ancho=93)
+        self.galeria_estilos.elegido.connect(self.cambiar_estilo)
+        interior.addWidget(self.galeria_estilos)
+        cabeza = QHBoxLayout()
+        cabeza.setSpacing(6)
+        self.nombre_color = QLabel()
+        cabeza.addWidget(self.nombre_color)
+        cabeza.addWidget(BotonInfo(t("Cada estilo guarda su propio color. También son los de los ojos de la Dynamic "
+                                     "Island y los de esta ventana.")))
+        cabeza.addStretch(1)
+        interior.addLayout(cabeza)
+        self.grupo_color = QButtonGroup(self)
+        self.muestras = {}
+        filas_color = [[]]  # por tono, y los neutros en otra fila
+        for color_id in sprites.ORDEN_COLORES:
+            if color_id is None:
+                filas_color.append([])
+            else:
+                filas_color[-1].append(color_id)
+        for colores in filas_color:
+            interior.addLayout(self.fila_de_muestras(colores, self.grupo_color, self.muestras, "color"))
+        self.bloque_piel = QWidget()  # solo el Ninja: la cara se le ve por la franja de la máscara
+        piel = QVBoxLayout(self.bloque_piel)
+        piel.setContentsMargins(0, 8, 0, 0)
+        piel.setSpacing(6)
+        self.nombre_piel = QLabel()
+        piel.addWidget(self.nombre_piel)
+        self.grupo_piel = QButtonGroup(self)
+        self.muestras_piel = {}
+        piel.addLayout(self.fila_de_muestras(sprites.PIELES, self.grupo_piel, self.muestras_piel, "piel"))
+        interior.addWidget(self.bloque_piel)
+        caja.addWidget(tarjeta)
+
+        self.bloque_mascota = QWidget()  # lo que solo importa si aparece
+        resto = QVBoxLayout(self.bloque_mascota)
+        resto.setContentsMargins(0, 16, 0, 0)
+        resto.setSpacing(16)
+        grupo = Grupo()
         self.selector = SelectorEsquina()
         self.selector.cambio.connect(lambda e: self.cambiar("esquina", e))
         fila_esquina = grupo.agregar(Fila("Esquina de la pantalla", self.selector, alto=146))
         self.nombre_esquina = fila_esquina.detalle
         self.nombre_esquina.show()
+        resto.addWidget(grupo)
+
+        avanzado = Desplegable("Avanzado")
+        self.seg_modo = segmentado({"aviso": "Aviso", "compania": "Compañera"}, self.cambiar_modo)
+        avanzado.agregar_fila(Fila("Modo", self.seg_modo, info=t(
+            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre el Dock (arrastrala a donde "
+            "quieras), crece para avisarte y se duerme si se termina el límite de uso." if m.MAC else
+            "Aviso: aparece desde el borde y se va sola. Compañera: vive sobre la barra de tareas (arrastrala a "
+            "donde quieras), crece para avisarte y se duerme si se termina el límite de uso.")))
+        self.tamano = QSlider(Qt.Orientation.Horizontal, minimum=m.TAMANOS[0], maximum=m.TAMANOS[1], pageStep=1)
+        self.valor_tamano = valor()
+        self.tamano.valueChanged.connect(lambda v: self.cambiar("tamano", v))
+        avanzado.agregar_fila(Fila("Tamaño", self.tamano, self.valor_tamano))
         self.duracion = QSlider(Qt.Orientation.Horizontal, minimum=2, maximum=30)
         self.valor_duracion = valor()
         self.duracion.valueChanged.connect(lambda v: self.cambiar("duracion", v))
-        grupo.agregar(Fila("Duración en pantalla", self.duracion, self.valor_duracion))
-
-        caja.addSpacing(16)
-        avanzado = Desplegable("Qué muestra el cartel")
-        self.contenido = {}
-        for clave, texto in NOMBRES_CONTENIDO.items():
-            interruptor, fila_contenido = opcion(texto, lambda v, c=clave: self.cambiar_grupo("contenido", c, v))
-            self.contenido[clave] = interruptor
-            avanzado.agregar_fila(fila_contenido)
-        self.enfocar, fila_enfocar = opcion("Botón «Ir a la terminal» en el cartel",
-                                            lambda v: self.cambiar("boton_enfocar", v))
-        avanzado.agregar_fila(fila_enfocar)
-        caja.addWidget(avanzado)
+        avanzado.agregar_fila(Fila("Duración en pantalla", self.duracion, self.valor_duracion))
+        self.vestuario = {}
+        for parte, texto in VESTUARIO.items():
+            combo = self.vestuario[parte] = QComboBox()
+            combo.setMinimumWidth(150)
+            for clave, nombre in sprites.OPCIONES[parte].items():
+                combo.addItem(t(nombre), clave)
+            combo.currentIndexChanged.connect(lambda _, p=parte, cb=combo: self.cambiar_aspecto(p, cb.currentData()))
+            avanzado.agregar_fila(Fila(texto, combo))
+        self.resumen, fila_resumen = opcion("Mostrar el último mensaje de Claude",
+                                            lambda v: self.cambiar_grupo("contenido", "resumen", v))
+        avanzado.agregar_fila(fila_resumen)
+        resto.addWidget(avanzado)
+        caja.addWidget(self.bloque_mascota)
         caja.addStretch(1)
         return pagina
 
-    def pagina_mascota(self) -> QWidget:
-        """El probador: la mascota grande arriba y, abajo, cada cosa que se le puede cambiar en su pestaña."""
-        pagina, caja = self.hoja()
-        caja.setSpacing(10)
-
-        arriba = QHBoxLayout()
-        arriba.setSpacing(8)
-        arriba.addStretch(1)
-        self.botones_vestuario = QWidget()
-        botones = QHBoxLayout(self.botones_vestuario)
-        botones.setContentsMargins(0, 0, 0, 0)
-        botones.setSpacing(6)
-        botones.addWidget(QPushButton(t("Al azar"), clicked=self.al_azar))
-        botones.addWidget(QPushButton(t("Sacar todo"), clicked=self.sacar_todo))
-        arriba.addWidget(self.botones_vestuario)
-        caja.addLayout(arriba)
-
-        self.escenario = Escenario()
-        self.escenario.anterior.connect(lambda: self.ciclar(-1))
-        self.escenario.siguiente.connect(lambda: self.ciclar(1))
-        caja.addWidget(self.escenario)
-        caja.addWidget(ayuda("La mascota de siempre, dibujada a tu gusto: estilo, color, vestuario o una imagen "
-                             "propia."))
-        grupo = Grupo()
-        self.tamano = QSlider(Qt.Orientation.Horizontal, minimum=m.TAMANOS[0], maximum=m.TAMANOS[1], pageStep=1)
-        self.valor_tamano = valor()
-        self.valor_tamano.setFixedWidth(120)
-        self.tamano.valueChanged.connect(lambda v: self.cambiar("tamano", v))
-        grupo.agregar(Fila("Tamaño", self.tamano, self.valor_tamano))
-        caja.addWidget(grupo)
-        caja.addSpacing(8)
-
-        clasico = QWidget()
-        cc = QVBoxLayout(clasico)
-        cc.setContentsMargins(0, 0, 0, 0)
-        cc.setSpacing(10)
-        self.seg_partes = segmentado(PARTES, self.ver_parte, suave=True)
-        cc.addWidget(self.seg_partes, 0, Qt.AlignmentFlag.AlignLeft)
-        self.aviso_imagen = ayuda("Estás usando una imagen propia: elegí cualquier prenda o color para "
-                                  "volver a la mascota dibujada.")
-        cc.addWidget(self.aviso_imagen)
-        self.galerias = {}
-        self.partes = Paginas(horizontal=True, distancia=30)
-        for clave in PARTES:
-            self.partes.agregar(self.parte_probador(clave))
-        cc.addWidget(self.partes)
-        caja.addWidget(clasico)
-        caja.addStretch(1)
-        return pagina
-
-    def parte_probador(self, clave: str) -> QWidget:
-        """La tarjeta de una pestaña del probador: estilo, color, cada parte del vestuario o una imagen propia."""
-        tarjeta, caja = self.tarjeta()
-        if clave == "estilo":
-            cabeza = QHBoxLayout()
-            cabeza.setSpacing(6)
-            cabeza.addWidget(QLabel(t("BETA"), objectName="beta"))
-            cabeza.addWidget(BotonInfo(t("Cambia la cara de la mascota y cómo aparece, festeja y se va. El vestuario "
-                                         "se mantiene.")))
-            cabeza.addStretch(1)
-            caja.addLayout(cabeza)
-            self.galeria_estilos = Galeria(QSize(96, 84), ancho=118)
-            self.galeria_estilos.elegido.connect(self.cambiar_estilo)
-            caja.addWidget(self.galeria_estilos)
-        elif clave == "color":
-            cabeza = QHBoxLayout()
-            cabeza.setSpacing(6)
-            self.nombre_color = QLabel()
-            self.color_de = QLabel(objectName="detalle")
-            cabeza.addWidget(self.nombre_color)
-            cabeza.addWidget(self.color_de)
-            cabeza.addWidget(BotonInfo(t("Cada estilo guarda su propio color: cambiar este no cambia el de los otros.")))
-            cabeza.addStretch(1)
-            caja.addLayout(cabeza)
-            self.grupo_color = QButtonGroup(self)
-            self.muestras = {}
-            filas_color = [[]]  # por tono, y los neutros en otra fila
-            for color_id in sprites.ORDEN_COLORES:
-                if color_id is None:
-                    filas_color.append([])
-                else:
-                    filas_color[-1].append(color_id)
-            for colores in filas_color:
-                muestras = QHBoxLayout()
-                muestras.setSpacing(4)
-                for color_id in colores:
-                    muestra = MuestraColor(color_id)
-                    muestra.clicked.connect(lambda _, c=color_id: self.cambiar_aspecto("color", c))
-                    self.grupo_color.addButton(muestra)
-                    self.muestras[color_id] = muestra
-                    muestras.addWidget(muestra)
-                muestras.addStretch(1)
-                caja.addLayout(muestras)
-            self.bloque_piel = QWidget()  # solo el Ninja: la cara se le ve por la franja de la máscara
-            piel = QVBoxLayout(self.bloque_piel)
-            piel.setContentsMargins(0, 8, 0, 0)
-            piel.setSpacing(6)
-            cabeza_piel = QHBoxLayout()
-            cabeza_piel.setSpacing(6)
-            cabeza_piel.addWidget(seccion("Piel"))
-            self.nombre_piel = QLabel(objectName="detalle")
-            cabeza_piel.addWidget(self.nombre_piel)
-            cabeza_piel.addStretch(1)
-            piel.addLayout(cabeza_piel)
-            fila_piel = QHBoxLayout()
-            fila_piel.setSpacing(4)
-            self.grupo_piel = QButtonGroup(self)
-            self.muestras_piel = {}
-            for piel_id in sprites.PIELES:
-                muestra = MuestraColor(piel_id, pieles=True)
-                muestra.clicked.connect(lambda _, c=piel_id: self.cambiar_aspecto("piel", c))
-                self.grupo_piel.addButton(muestra)
-                self.muestras_piel[piel_id] = muestra
-                fila_piel.addWidget(muestra)
-            fila_piel.addStretch(1)
-            piel.addLayout(fila_piel)
-            caja.addWidget(self.bloque_piel)
-        elif clave == "imagen":
-            self.galeria_imagenes = Galeria(QSize(72, 63), ancho=118)
-            self.galeria_imagenes.elegido.connect(self.elegir_imagen)
-            caja.addWidget(self.galeria_imagenes)
-            botones = QHBoxLayout()
-            botones.addWidget(QPushButton(t("Agregar PNG/GIF…"), clicked=self.agregar_imagen))
-            self.quitar = QPushButton(t("Quitar"), clicked=self.quitar_imagen)
-            botones.addWidget(self.quitar)
-            botones.addWidget(BotonInfo(t("Una imagen propia reemplaza a la mascota dibujada en los tres estados (los "
-                                          "GIF animados también andan). Se guarda una copia en ~/.wavemascot/imagenes.")))
-            botones.addStretch(1)
-            caja.addLayout(botones)
-        else:  # cabeza, ropa o accesorio
-            lados = {"cabeza": QSize(64, 48), "ropa": QSize(72, 50), "accesorio": QSize(64, 36)}
-            galeria = Galeria(lados[clave])
-            galeria.elegido.connect(lambda opcion_elegida, p=clave: self.cambiar_aspecto(p, opcion_elegida))
-            self.galerias[clave] = galeria
-            caja.addWidget(galeria)
-        return tarjeta
+    def fila_de_muestras(self, claves, grupo: QButtonGroup, guardar: dict, parte: str) -> QHBoxLayout:
+        """Una fila de circulitos de color (o de piel) que se eligen de a uno."""
+        muestras = QHBoxLayout()
+        muestras.setSpacing(4)
+        for clave in claves:
+            muestra = guardar[clave] = MuestraColor(clave, pieles=parte == "piel")
+            muestra.clicked.connect(lambda _, c=clave: self.cambiar_aspecto(parte, c))
+            grupo.addButton(muestra)
+            muestras.addWidget(muestra)
+        muestras.addStretch(1)
+        return muestras
 
     def pagina_general(self) -> QWidget:
         pagina, caja = self.hoja()
@@ -2940,15 +2666,12 @@ class Ajustes(QWidget):
         caja.addWidget(seccion("En toda la app"))
         grupo = Grupo()
         caja.addWidget(grupo)
-        # Cada uno junta dos opciones que antes estaban por separado (la de la isla y la de la mascota).
+        # Junta dos opciones que antes estaban por separado (la de la isla y la de la mascota).
         self.pantalla_completa, fila_pc = opcion(
             "Silencio en pantalla completa", self.cambiar_pantalla_completa,
             info=t("Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana "
                    "maximizada no cuenta."))
         grupo.agregar(fila_pc)
-        self.seguir_mouse, fila_mouse = opcion("Los ojos siguen al mouse", self.cambiar_seguir_mouse,
-                                               info=t("Los de la mascota y los de la Dynamic Island."))
-        grupo.agregar(fila_mouse)
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Ícono en la barra de menús" if m.MAC else "Ícono junto al reloj"))
@@ -2956,10 +2679,10 @@ class Ajustes(QWidget):
         caja.addWidget(grupo)
         self.inicio, fila_inicio = opcion(
             "Abrir al iniciar sesión" if m.MAC else "Abrir al iniciar Windows", self.cambiar_inicio,
-            info=t("Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes, silenciar "
-                   "los avisos o cambiar de modo." if m.MAC else
+            info=t("Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes o silenciar "
+                   "los avisos." if m.MAC else
                    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho "
-                   "para silenciar o cambiar de modo."))
+                   "para silenciar los avisos."))
         grupo.agregar(fila_inicio)
 
         caja.addSpacing(16)
@@ -2993,32 +2716,15 @@ class Ajustes(QWidget):
         columna.addWidget(self.probar)
         return self.columna_vista
 
-    def ver_parte(self, clave: str) -> None:
-        """Otra pestaña del probador: la tarjeta nueva llega desde el lado hacia el que se movió la marca."""
-        claves = list(PARTES)
-        antes, ahora = claves.index(self.parte), claves.index(clave)
-        self.parte = clave
-        self.partes.mostrar(ahora, 1 if ahora > antes else -1, True, C["fondo"])
-
-    def ciclar(self, paso: int) -> None:
-        """Las flechas del probador: el estilo de al lado."""
-        estilos = list(sprites.ESTILOS)
-        actual = self.config["aspecto"]["estilo"]
-        i = estilos.index(actual) if actual in estilos else 0
-        self.cambiar_estilo(estilos[(i + paso) % len(estilos)])
-
     # datos <-> controles
 
     def cargar_en_controles(self) -> None:
         c = self.config
         self.cargar_isla()
-        grupos = {"contenido": self.contenido}
-        controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.seguir_mouse,
-                     self.vida_propia,
+        controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.mascota,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
-                     self.espera, self.enfocar, *self.textos.values(), *self.sonidos_evento.values(),
-                     self.buscar_versiones, *self.pantalla_estado.values(),
-                     *(w for g in grupos.values() for w in g.values())]
+                     self.espera, self.resumen, *self.sonidos_evento.values(), self.buscar_versiones,
+                     *self.pantalla_estado.values()]
         for control in controles:
             control.blockSignals(True)
         self.selector.esquina = c["esquina"]
@@ -3027,24 +2733,18 @@ class Ajustes(QWidget):
         self.volumen.setValue(c["volumen"] if c["sonido"] else 0)  # en 0: sin sonido
         self.tamano.setValue(c["tamano"])
         self.inicio.setChecked(bandeja.inicio_automatico())
-        for evento, campo in self.textos.items():
-            campo.setText(c["mensajes"][evento])
-        for grupo, controles_grupo in grupos.items():
-            for clave, interruptor in controles_grupo.items():
-                interruptor.setChecked(c[grupo][clave])
+        self.mascota.setChecked(c["mascota"])
+        self.resumen.setChecked(c["contenido"]["resumen"])
         nm = c["no_molestar"]
         self.no_molestar.setChecked(nm["activo"])
         self.desde.setTime(QTime.fromString(nm["desde"], "HH:mm"))
         self.hasta.setTime(QTime.fromString(nm["hasta"], "HH:mm"))
-        # Las opciones que juntan dos: prendidas solo si las dos lo están (al tocarlas se igualan).
+        # Junta dos: prendida solo si las dos lo están (al tocarla se igualan).
         self.pantalla_completa.setChecked(nm["pantalla_completa"] and c["barra"]["pantalla_completa"])
-        self.seguir_mouse.setChecked(c["vida"]["mirada"] and c["barra"]["seguir_mouse"])
-        self.vida_propia.setChecked(all(c["vida"][clave] for clave in VIDA_PROPIA))
         self.enfocada.setChecked(c["omitir_si_enfocada"])
         self.umbral.setValue(c["umbral_segundos"])
         self.permisos.setChecked(c["permisos_desde_mascota"])
         self.espera.setValue(c["espera_permiso"])
-        self.enfocar.setChecked(c["boton_enfocar"])
         for estado, combo in self.sonidos_evento.items():
             combo.setCurrentIndex(max(0, combo.findData(c["sonidos"][estado])))
         for estado, interruptor in self.pantalla_estado.items():
@@ -3052,62 +2752,47 @@ class Ajustes(QWidget):
         self.seg_modo.elegir(c["modo"], animar=False)
         self.seg_avisos_en.elegir(c["avisos_en"], animar=False)
         self.seg_tema.elegir(c["tema"], animar=False)
-        self.plegable_vida.abrir(c["modo"] == "compania", animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
         self.buscar_versiones.setChecked(c["actualizaciones"]["buscar"])
         for control in controles:
             control.blockSignals(False)
-        self.cargar_galerias()
+        self.cargar_aspecto()
         self.actualizar_etiquetas()
         self.refrescar_vista()
 
-    def cargar_galerias(self) -> None:
-        """Miniaturas del vestuario con el aspecto actual (cada una prueba una opción)."""
+    def cargar_aspecto(self) -> None:
+        """El estilo, el color y el vestuario elegidos, en sus controles (las miniaturas, con el aspecto actual)."""
         dpr = self.devicePixelRatioF()
         aspecto = self.config["aspecto"]
-        usando_imagen = bool(self.config["imagen"])
-        for parte, galeria in self.galerias.items():
-            opciones = [(clave, t(nombre), miniatura({**aspecto, parte: clave}, parte, dpr))
-                        for clave, nombre in sprites.OPCIONES[parte].items()]
-            galeria.cargar(opciones, None if usando_imagen else aspecto[parte])
-        imagenes = [("", t("Mascota dibujada"), miniatura(aspecto, "entera", dpr, escala=1.5))]
-        imagenes += [(ruta.name, ruta.stem, miniatura_imagen(ruta, QSize(72, 63), dpr)) for ruta in m.listar_imagenes()]
-        self.galeria_imagenes.cargar(imagenes, self.config["imagen"])
-        self.quitar.setEnabled(usando_imagen)
-        self.aviso_imagen.setVisible(usando_imagen)
-        estilos = [(e, t(nombre), miniatura(sprites.con_estilo(aspecto, e), "entera", dpr))
-                   for e, nombre in sprites.ESTILOS.items()]
-        self.galeria_estilos.cargar(estilos, None if usando_imagen else aspecto["estilo"])
-        for grupo, muestras, elegido in ((self.grupo_color, self.muestras, aspecto["color"]),
-                                         (self.grupo_piel, self.muestras_piel, aspecto["piel"])):
-            grupo.setExclusive(False)  # un grupo exclusivo no deja des-elegir a todos
-            for clave, muestra in muestras.items():
-                muestra.setChecked(clave == elegido and not usando_imagen)
-            grupo.setExclusive(True)
+        self.galeria_estilos.cargar([(e, t(nombre), miniatura(sprites.con_estilo(aspecto, e), dpr, escala=1.5))
+                                     for e, nombre in sprites.ESTILOS.items()], aspecto["estilo"])
+        self.muestras[aspecto["color"]].setChecked(True)
+        self.muestras_piel[aspecto["piel"]].setChecked(True)
         self.bloque_piel.setVisible(aspecto["estilo"] == "ninja")
+        for parte, combo in self.vestuario.items():
+            combo.blockSignals(True)
+            combo.setCurrentIndex(max(0, combo.findData(aspecto[parte])))
+            combo.blockSignals(False)
         self.icono_cabecera.poner(aspecto)  # los ojos de la mascota elegida
-        if usando_imagen:
-            nombre = Path(self.config["imagen"]).stem
-        else:
-            nombre = f"{t(sprites.ESTILOS[aspecto['estilo']])} · {t(sprites.COLORES[aspecto['color']][0])}"
-        self.escenario.mostrar(aspecto, self.config["imagen"], nombre)
 
     def actualizar_etiquetas(self) -> None:
         c = self.config
         self.nombre_esquina.setText(t(NOMBRES_ESQUINA[c["esquina"]]))
         self.valor_duracion.setText(f"{round(c['duracion'])} s")
         self.valor_volumen.setText(f"{c['volumen']} %" if c["sonido"] else t("Sin sonido"))
-        self.valor_tamano.setText(f"{t(NOMBRES_TAMANO.get(c['tamano'], ''))} · {m.LADO_ARTE * c['tamano']} px")
-        self.nombre_color.setText("" if c["imagen"] else t(sprites.COLORES[c["aspecto"]["color"]][0]))
-        self.color_de.setText("· " + t("de {estilo}", estilo=t(sprites.ESTILOS[c["aspecto"]["estilo"]])))
-        self.nombre_piel.setText(t(sprites.PIELES[c["aspecto"]["piel"]][0]))
+        self.valor_tamano.setText(t(NOMBRES_TAMANO.get(c["tamano"], "")))
+        self.nombre_color.setText(f"{t('Color')}: {t(sprites.COLORES[c['aspecto']['color']][0])}")
+        self.nombre_piel.setText(f"{t('Piel')}: {t(sprites.PIELES[c['aspecto']['piel']][0])}")
+        self.bloque_mascota.setVisible(c["mascota"])
+        self.fila_permisos.setVisible(c["mascota"])
         self.probar.setText(t("Probar aviso «{estado}»", estado=t(NOMBRES_ESTADO[self.estado_vista])))
         self.valor_umbral.setText(t("Siempre") if not c["umbral_segundos"] else m.formato_duracion(c["umbral_segundos"]))
         self.valor_espera.setText(f"{c['espera_permiso']} s")
-        self.fila_espera.setEnabled(c["permisos_desde_mascota"] or c["barra"]["permisos"])  # el cartel o la isla
+        self.fila_espera.setEnabled(c["mascota"] and c["permisos_desde_mascota"]
+                                    or c["barra"]["permisos"])  # el cartel o la isla
+        self.reflejar_destinos()
         for control in (self.desde, self.hasta):
             control.setEnabled(c["no_molestar"]["activo"])
-        self.plegable_vida.abrir(c["modo"] == "compania", animar=self.isVisible())
         for estado in ESTADOS_ORDEN:  # Límite y Error comparten interruptor en la pantalla
             interruptor = self.pantalla_estado[estado]
             interruptor.blockSignals(True)
@@ -3117,35 +2802,28 @@ class Ajustes(QWidget):
             self.tabla.escuchar[estado].setEnabled(c["sonido"])
         self.tabla.cabeceras["sonido"].setEnabled(c["sonido"])
 
-    def mensaje_de_ejemplo(self) -> str:
-        automatico = t(AUTOMATICO[self.estado_vista])
-        plantilla = self.config["mensajes"].get(m.EVENTO_POR_ESTADO.get(self.estado_vista), "")
-        if not plantilla.strip():
-            return automatico
-        ejemplo = {clave: t(texto) for clave, texto in EJEMPLO.items()}
-        return m.aplicar_plantilla(plantilla, {"mensaje": automatico, **ejemplo}) or automatico
+    def reflejar_destinos(self) -> None:
+        """Avisos: "Quién avisa" solo si están las dos, y una advertencia si no está ninguna."""
+        isla, mascota = self.config["barra"]["activa"], self.config["mascota"]
+        self.bloque_donde.setVisible(isla and mascota)
+        self.sin_avisos.setVisible(not isla and not mascota)
 
     def refrescar_vista(self) -> None:
         c, estado = self.config, self.estado_vista
-        datos = ["2 min 05 s" if c["contenido"]["duracion"] and estado == "listo" else "",
-                 t(EJEMPLO["proyecto"]) if c["contenido"]["proyecto"] else "",
-                 t(EJEMPLO["chat"]) if c["contenido"]["chat"] else ""]
+        mensaje, chat, proyecto = t(AUTOMATICO[estado]), t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])
+        datos = ["2 min 05 s" if estado == "listo" else "", proyecto, chat]
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
-        if c["boton_enfocar"] and estado != "renovado":  # la renovación no es de ninguna sesión
+        if estado != "renovado":  # la renovación no es de ninguna sesión
             botones.append("enfocar")
         if estado == "renovado":
             datos = ["", "", ""]
         aviso_isla = None
         if estado == "renovado" and c["avisos_en"] != "mascota":
-            aviso_isla = {"estado": estado, "mensaje": self.mensaje_de_ejemplo()[:120], "ventana": 0,
-                          "titulo": "Claude Code", "detalle": ""}
-        elif c["avisos_en"] != "mascota":  # como lo arma el hook (mascota.main): el chat o el proyecto, y abajo
-            chat, proyecto = t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])  # el mensaje, cuánto duró y el proyecto
-            aviso_isla = {"estado": estado, "mensaje": self.mensaje_de_ejemplo()[:120], "ventana": 1,
-                          "titulo": chat if c["contenido"]["chat"] else proyecto,
-                          "detalle": " · ".join(d for d in (datos[0], proyecto if c["contenido"]["chat"]
-                                                            and c["contenido"]["proyecto"] else "") if d)}
-        self.vista.mostrar(c, estado, self.mensaje_de_ejemplo()[:120],
+            aviso_isla = {"estado": estado, "mensaje": mensaje, "ventana": 0, "titulo": "Claude Code", "detalle": ""}
+        elif c["avisos_en"] != "mascota":  # como lo arma el hook (mascota.main): el chat y, abajo, el mensaje,
+            aviso_isla = {"estado": estado, "mensaje": mensaje, "ventana": 1, "titulo": chat,  # cuánto duró y el
+                          "detalle": " · ".join(d for d in datos[:2] if d)}                     # proyecto
+        self.vista.mostrar(c, estado, mensaje,
                            t(RESUMEN_EJEMPLO[estado]) if c["contenido"]["resumen"] else "",
                            " · ".join(d for d in datos if d), botones, aviso_isla)
 
@@ -3153,10 +2831,6 @@ class Ajustes(QWidget):
 
     def cambiar(self, clave: str, nuevo) -> None:
         self.config[clave] = nuevo
-        self.cambio()
-
-    def cambiar_mensaje(self, evento: str, texto: str) -> None:
-        self.config["mensajes"][evento] = texto
         self.cambio()
 
     def cambiar_grupo(self, grupo: str, clave: str, nuevo) -> None:
@@ -3178,24 +2852,20 @@ class Ajustes(QWidget):
         self.config["barra"]["pantalla_completa"] = activo
         self.cambio()
 
-    def cambiar_seguir_mouse(self, activo: bool) -> None:
-        """Los ojos de la compañera y los de la isla, juntos."""
-        self.config["vida"]["mirada"] = activo
-        self.config["barra"]["seguir_mouse"] = activo
-        self.cambio()
-
-    def cambiar_vida(self, activo: bool) -> None:
-        """Vida propia de la compañera: reposo, caminatitas y esperar chiquita, todo junto."""
-        for clave in VIDA_PROPIA:
-            self.config["vida"][clave] = activo
-        self.cambio()
-
     def cambiar_volumen(self, volumen: int) -> None:
         """El volumen hace también de interruptor: en 0 no suena nada (y se recuerda el volumen de antes)."""
         self.config["sonido"] = volumen > 0
         if volumen > 0:
             self.config["volumen"] = volumen
         self.cambio()
+
+    def cambiar_mascota(self, prendida: bool) -> None:
+        """El interruptor de la mascota: se guarda al instante, como en el menú del ícono."""
+        m.prender_mascota(self.config, prendida)
+        self.seg_avisos_en.elegir(self.config["avisos_en"], animar=False)
+        self.cambio()
+        self.guardar()
+        self.timer_modo.start()
 
     def cambiar_modo(self, modo: str) -> None:
         self.cambiar("modo", modo)
@@ -3208,24 +2878,22 @@ class Ajustes(QWidget):
         self.timer_modo.stop()
         if self.timer_guardar.isActive():  # la compañera y el ícono leen config.json
             self.guardar()
-        if self.config["modo"] == "compania":  # si ya está abierta, la nueva se cierra sola
+        if self.config["mascota"] and self.config["modo"] == "compania":  # si ya está abierta, la nueva se cierra sola
             m.lanzar_desacoplado([str(m.DIR / "mascota.py"), "--compania"])
 
     def cambiar_aspecto(self, parte: str, opcion: str) -> None:
-        """Elegir un color o una prenda vuelve a la mascota dibujada si había una imagen propia.
-        El color queda guardado para el estilo elegido (normalizar lo copia a "colores")."""
+        """Un color, una piel o una prenda. El color queda guardado para el estilo elegido (normalizar lo copia
+        a "colores")."""
         self.config["aspecto"][parte] = opcion
         self.config["aspecto"] = sprites.normalizar(self.config["aspecto"])
-        self.config["imagen"] = ""
-        self.cargar_galerias()
+        self.cargar_aspecto()
         self.cambio()
 
     def cambiar_estilo(self, estilo: str) -> None:
         """Otro estilo: su cara, sus animaciones y su color guardado; la ventana toma sus colores."""
         self.config["aspecto"] = sprites.con_estilo(self.config["aspecto"], estilo)
-        self.config["imagen"] = ""
         aplicar_tema(self.config["tema"], estilo)
-        self.cargar_galerias()
+        self.cargar_aspecto()
         self.cambio()
 
     def cambio(self) -> None:
@@ -3244,57 +2912,6 @@ class Ajustes(QWidget):
         self.actualizar_etiquetas()
         self.refrescar_vista()
 
-    def al_azar(self) -> None:
-        for parte, opciones in sprites.OPCIONES.items():
-            self.config["aspecto"][parte] = random.choice(list(opciones))
-        self.config["aspecto"] = sprites.normalizar(self.config["aspecto"])  # el color, solo para este estilo
-        self.config["imagen"] = ""
-        self.cargar_galerias()
-        self.cambio()
-
-    def sacar_todo(self) -> None:
-        a = self.config["aspecto"]
-        self.config["aspecto"] = sprites.normalizar({**sprites.ASPECTO_DEFECTO, **{
-            clave: a[clave] for clave in ("color", "colores", "estilo", "piel")}})
-        self.config["imagen"] = ""
-        self.cargar_galerias()
-        self.cambio()
-
-    def elegir_imagen(self, nombre: str) -> None:
-        self.config["imagen"] = nombre
-        self.cargar_galerias()
-        self.cambio()
-
-    def agregar_imagen(self) -> None:
-        ruta, _ = QFileDialog.getOpenFileName(self, t("Elegí una imagen para la mascota"), str(Path.home()),
-                                              t("Imágenes") + " (*.png *.gif)")
-        if not ruta:
-            return
-        origen = Path(ruta)
-        if origen.stat().st_size > 20_000_000 or not QImageReader(str(origen)).canRead():
-            QMessageBox.warning(self, t("Imagen no válida"),
-                                t("No pude leer esa imagen. Probá con un PNG o GIF de menos de 20 MB."))
-            return
-        m.IMAGENES.mkdir(parents=True, exist_ok=True)
-        base = re.sub(r"[^\w\- ]", "", origen.stem).strip()[:40] or "propia"
-        destino, n = m.IMAGENES / f"{base}{origen.suffix.lower()}", 2
-        while destino.exists():
-            destino, n = m.IMAGENES / f"{base}-{n}{origen.suffix.lower()}", n + 1
-        shutil.copyfile(origen, destino)
-        self.elegir_imagen(destino.name)
-
-    def quitar_imagen(self) -> None:
-        nombre = self.config["imagen"]
-        if not nombre:
-            return
-        respuesta = QMessageBox.question(self, t("Quitar imagen"),
-                                         t("¿Quitar «{nombre}»? Tu archivo original no se toca.",
-                                           nombre=Path(nombre).stem))
-        if respuesta != QMessageBox.StandardButton.Yes:
-            return
-        (m.IMAGENES / nombre).unlink(missing_ok=True)  # es la copia guardada en ~/.wavemascot/imagenes
-        self.elegir_imagen("")
-
     def cambiar_inicio(self, activar: bool) -> None:
         self.setCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -3311,33 +2928,41 @@ class Ajustes(QWidget):
             self.inicio.blockSignals(False)
 
     def restablecer(self) -> None:
-        if QMessageBox.question(self, t("Restablecer"), t("¿Volver a los valores por defecto? "
-                                "Las imágenes propias quedan guardadas.")) != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, t("Restablecer"), t("¿Volver a los valores por defecto?")) != QMessageBox.StandardButton.Yes:
             return
         idioma = self.config["idioma"]
         self.config = json.loads(json.dumps(m.CONFIG_DEFECTO))  # copia profunda
         self.config["idioma"] = idioma  # el idioma elegido se queda
         self.config["aspecto"] = sprites.normalizar(self.config["aspecto"])
         self.config["actualizaciones"]["ignorada"] = ""
-        disco = m.cargar_config()["barra"]
+        disco = m.cargar_config()
         for clave in ("activa", "lugares", "pantalla"):  # prendida o apagada y donde la dejaste, como estaba
-            self.config["barra"][clave] = disco[clave]
+            self.config["barra"][clave] = disco["barra"][clave]
+        m.prender_mascota(self.config, disco["mascota"])  # (la mascota también)
         aplicar_tema(self.config["tema"], self.config["aspecto"]["estilo"])
         self.cargar_en_controles()
         self.cambio()
 
     def sincronizar(self) -> None:
-        """El modo y No molestar también se cambian desde el ícono o el menú de la compañera: se reflejan
-        acá."""
+        """La mascota, su modo y No molestar también se cambian desde el ícono o el menú de la compañera: se
+        reflejan acá."""
         disco = m.cargar_config()
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
         self.boton_nm.marcar(m.no_molestar_ahora(disco))
         self.config["barra"]["activa"] = disco["barra"]["activa"]
         self.cargar_isla()
-        if disco["modo"] != self.config["modo"] and not self.timer_guardar.isActive():
-            self.config["modo"] = disco["modo"]
+        if self.timer_guardar.isActive():
+            return self.reflejar_destinos()
+        if any(disco[clave] != self.config[clave] for clave in ("mascota", "modo", "avisos_en")):
+            for clave in ("mascota", "modo", "avisos_en"):
+                self.config[clave] = disco[clave]
+            self.mascota.blockSignals(True)
+            self.mascota.setChecked(disco["mascota"])
+            self.mascota.blockSignals(False)
             self.seg_modo.elegir(disco["modo"])
-            self.actualizar_etiquetas()
+            self.seg_avisos_en.elegir(disco["avisos_en"], animar=False)
+            self.refrescar_vista()
+        self.actualizar_etiquetas()
 
     def guardar(self) -> None:
         self.timer_guardar.stop()
@@ -3359,6 +2984,9 @@ class Ajustes(QWidget):
 
     def probar_aviso(self) -> None:
         self.guardar()  # el aviso de prueba lee config.json, igual que uno real
+        if not self.config["mascota"] and not self.config["barra"]["activa"]:
+            self.estado_guardado.setText(t("Prendé la Dynamic Island o la mascota para ver el aviso"))
+            return
         m.lanzar_desacoplado([str(m.DIR / "mascota.py"), f"--estado={self.estado_vista}", "--forzar",
                               "--detalle=" + t("Prueba desde ajustes")])
 

@@ -223,7 +223,8 @@ def aviso_de_version(info: dict, config: dict) -> dict:
 
 def revisar_y_avisar(forzar: bool = False) -> dict | None:
     """Lo que hace el ícono del reloj de vez en cuando: si hay versión nueva y no se avisó, Wave avisa una vez.
-    Devuelve la versión nueva (o None) para que el menú del ícono ofrezca actualizar."""
+    Devuelve la versión nueva (o None) para que el menú del ícono ofrezca actualizar. Con la mascota apagada
+    el aviso lo da el ícono: vuelve con "avisar" prendido (bandeja.al_encontrar_version)."""
     import idiomas
     import ventanas
 
@@ -240,7 +241,9 @@ def revisar_y_avisar(forzar: bool = False) -> dict | None:
     if m.silenciada(config) or (nm["activo"] and m.en_franja(nm["desde"], nm["hasta"])) or ventanas.pantalla_completa():
         return info  # se avisa en la próxima vuelta
     idiomas.usar(config["idioma"])
-    m.lanzar_ventana(aviso_de_version(info, config))
     marcar_avisada(version)
+    if not config["mascota"]:
+        return {**info, "avisar": True}
+    m.lanzar_ventana(aviso_de_version(info, config))
     m.log(f"[actualización] Wave avisó de la versión {version}")
     return info

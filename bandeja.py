@@ -129,12 +129,12 @@ class Bandeja(QSystemTrayIcon):
         self.accion_reactivar = menu.addAction("")
         self.accion_reactivar.triggered.connect(lambda: self.silenciar(0))
         menu.addSeparator()
-        self.accion_compania = menu.addAction("")
-        self.accion_compania.setCheckable(True)
-        self.accion_compania.toggled.connect(self.cambiar_modo)
         self.accion_barra = menu.addAction("")
         self.accion_barra.setCheckable(True)
         self.accion_barra.toggled.connect(self.cambiar_barra)
+        self.accion_mascota = menu.addAction("")
+        self.accion_mascota.setCheckable(True)
+        self.accion_mascota.toggled.connect(self.cambiar_mascota)
         self.accion_inicio = menu.addAction("")
         self.accion_inicio.setCheckable(True)
         self.accion_inicio.toggled.connect(self.cambiar_inicio)
@@ -151,6 +151,8 @@ class Bandeja(QSystemTrayIcon):
         self.menu = menu
         self.setContextMenu(menu)
         self.activated.connect(self.al_activar)
+        self.messageClicked.connect(self.al_tocar_mensaje)
+        self.mensaje_de_version = False  # el último mensaje del sistema ofrecía una versión nueva
 
         m.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         self.vigia = QFileSystemWatcher([str(m.CONFIG_DIR)])  # config.json se reemplaza al guardar
@@ -189,6 +191,15 @@ class Bandeja(QSystemTrayIcon):
     def al_encontrar_version(self, info) -> None:
         self.nueva = info
         self.actualizar()
+        if info and info.get("avisar"):  # la mascota está apagada: lo dice el ícono
+            self.mensaje_de_version = True
+            self.showMessage(t("¡Hay una versión nueva de WaveMascot!"),
+                             t("Versión {version}", version=info["version"]) + " · "
+                             + t("Tenés la {version}", version=m.__version__), self.icono_normal, 12000)
+
+    def al_tocar_mensaje(self) -> None:
+        if self.mensaje_de_version:
+            self.actualizar_app()
 
     def actualizar_app(self) -> None:
         if os.name == "nt":
@@ -210,7 +221,7 @@ class Bandeja(QSystemTrayIcon):
         for accion, texto in ((self.accion_ajustes, "Abrir ajustes"), (self.accion_probar, "Probar aviso"),
                               (self.accion_no_molestar, "No molestar"),
                               (self.accion_hora, "Silenciar por 1 hora"),
-                              (self.accion_compania, "Modo compañera (fija en pantalla)"),
+                              (self.accion_mascota, "Mascota"),
                               (self.accion_barra, "Dynamic Island (barra de sesiones)"),
                               (self.accion_inicio, "Abrir al iniciar Windows"), (self.accion_salir, "Salir")):
             accion.setText(t(texto))
@@ -241,7 +252,7 @@ class Bandeja(QSystemTrayIcon):
         self.accion_reactivar.setVisible(silenciada and not no_molestar)  # silenciada por una hora
         self.accion_reactivar.setText(t("Reactivar avisos ({estado})", estado=estado))
         for accion, marcada in ((self.accion_inicio, inicio_automatico()),
-                                (self.accion_compania, config["modo"] == "compania"),
+                                (self.accion_mascota, config["mascota"]),
                                 (self.accion_no_molestar, no_molestar),
                                 (self.accion_barra, config["barra"]["activa"])):
             accion.blockSignals(True)
@@ -277,6 +288,7 @@ class Bandeja(QSystemTrayIcon):
         if barra.hay_pantalla_completa() or not barra.debe_esconderse():
             return  # aparece (o se esconde por la pantalla completa, que es otra cosa)
         m.log("[bandeja] isla prendida sin chats activos: no aparece hasta que se mueva uno")
+        self.mensaje_de_version = False
         self.showMessage("WaveMascot",
                          t("No tenés ningún chat activo y está activado \"{opcion}\", así que la Dynamic Island no "
                            "va a aparecer aunque la prendas. Vuelve sola apenas un chat se mueve.",
@@ -311,12 +323,12 @@ class Bandeja(QSystemTrayIcon):
         m.log(f"[bandeja] silenciado_hasta={hasta:.0f}")
         self.actualizar()
 
-    def cambiar_modo(self, compania: bool) -> None:
-        """La compañera se va sola al ver modo "aviso" en la config; al activarla hay que abrirla."""
+    def cambiar_mascota(self, prendida: bool) -> None:
+        """La compañera abierta se va sola al ver la mascota apagada en la config; al prenderla hay que abrirla."""
         config = m.cargar_config()
-        config["modo"] = "compania" if compania else "aviso"
+        m.prender_mascota(config, prendida)
         m.guardar_config(config)
-        if compania:
+        if prendida and config["modo"] == "compania":
             abrir_compania()
         self.actualizar()
 
@@ -359,7 +371,8 @@ def main() -> int:
     bandeja = Bandeja()
     bandeja.show()
     m.log("[bandeja] ícono junto al reloj activo")
-    if m.cargar_config()["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
+    config = m.cargar_config()
+    if config["mascota"] and config["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
         abrir_compania()
     codigo = app.exec()
     servidor.close()

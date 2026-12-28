@@ -94,7 +94,7 @@ class Buscar(unittest.TestCase):
             a.buscar(forzar=True)
 
     def test_avisa_una_sola_vez_y_respeta_ahora_no(self):
-        config = json.loads(json.dumps(m.CONFIG_DEFECTO))
+        config = {**json.loads(json.dumps(m.CONFIG_DEFECTO)), "mascota": True}
         with mock.patch.object(a, "bajar", return_value=json.dumps(RELEASE).encode()), \
                 mock.patch.object(m, "cargar_config", return_value=config), \
                 mock.patch("ventanas.pantalla_completa", return_value=False), \

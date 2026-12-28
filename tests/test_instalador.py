@@ -74,6 +74,18 @@ class Instalador(unittest.TestCase):
     def leer(self) -> dict:
         return json.loads(self.settings.read_text(encoding="utf-8"))
 
+    def test_actualizar_no_cambia_la_mascota_de_quien_nunca_toco_los_ajustes(self):
+        """Sin config.json valían los valores de antes (la mascota avisa); los nuevos son solo para los nuevos."""
+        config = Path(self.tmp.name) / ".wavemascot" / "config.json"
+        instalador.conservar_mascota({})  # instalación nueva
+        instalador.conservar_mascota({"version": "1.5.0"})
+        self.assertFalse(config.exists())
+        instalador.conservar_mascota({"version": "1.4.13"})
+        self.assertEqual(json.loads(config.read_text(encoding="utf-8")), {"mascota": True, "avisos_en": "mascota"})
+        config.write_text('{"tema": "claro"}', encoding="utf-8")  # ya tenía la suya: no se toca
+        instalador.conservar_mascota({"version": "1.4.13"})
+        self.assertEqual(config.read_text(encoding="utf-8"), '{"tema": "claro"}')
+
     def instalar(self):
         return instalador.configurar("fuente", self.destino, self.claude, sin_inicio=True)
 

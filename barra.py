@@ -809,11 +809,12 @@ class Barra(QWidget):
     def soltar_avisos(self, a_la_mascota: bool = False) -> None:
         """La isla no puede mostrar avisos (se apagó o hay pantalla completa): los próximos van a la mascota.
         Con a_la_mascota (y "Solo la isla"), los que esperaban su turno también (con la mascota ya avisó ella): al apagarla
-        siempre; en pantalla completa, solo si la mascota no se calla ahí (ver revisar_avisos)."""
+        siempre; en pantalla completa, solo si la mascota no se calla ahí (ver revisar_avisos). Con la mascota
+        apagada no van a ningún lado."""
         if self.latido_avisos:
             pedidos.callar(m.AVISOS)
             self.latido_avisos = 0.0
-        if a_la_mascota and self.config["avisos_en"] == "isla":
+        if a_la_mascota and self.config["mascota"] and self.config["avisos_en"] == "isla":
             for d in self.avisos_cola + pedidos.avisos_nuevos(m.AVISOS, time.time()):
                 self.pasar_a_la_mascota(d)
         if self.aviso or self.avisos_cola:
@@ -901,7 +902,7 @@ class Barra(QWidget):
                              else "dormida")
         r = self.rect_cuerpo()
         dx, dy = self.cursor.x() - (r.left() + 30), self.cursor.y() - (r.top() + 15)
-        if (self.isla["seguir_mouse"] and abs(dx) < 420 and -40 < dy < 320
+        if (abs(dx) < 420 and -40 < dy < 320
                 and self.mirada.animo != "dormida"):  # el mouse anda cerca: lo miran
             self.mirada.seguir = (max(-1.0, min(1.0, dx / 120)), max(-1.0, min(1.0, dy / 80)))
         else:

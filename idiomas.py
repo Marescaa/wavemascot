@@ -26,42 +26,28 @@ def t(texto: str, **datos) -> str:
 
 TEXTOS: dict[str, dict[str, str]] = {
     # --- ajustes por módulo (núcleo, Herramienta, Mascota) ---------------------------------
-    "Herramienta": {"en": "Tool", "pt": "Ferramenta"},
     "Avanzado": {"en": "Advanced", "pt": "Avançado"},
     "Dónde llegan": {"en": "Where they arrive", "pt": "Onde chegam"},
     "Las dos": {"en": "Both", "pt": "Os dois"},
-    "Mascota: el cartel de siempre. Dynamic Island: la isla se estira con el aviso (si está apagada, avisa la mascota). Los permisos se eligen en su propia sección.": {"en": "Mascot: the usual card. Dynamic Island: the island stretches with the alert (if it's off, the mascot alerts you). Permissions are chosen in their own section.", "pt": "Mascote: o cartão de sempre. Dynamic Island: a ilha se estica com o aviso (se estiver desligada, o mascote avisa). As permissões são escolhidas na seção delas."},
     "En 0 no suena ningún aviso.": {"en": "At 0 no alert makes a sound.", "pt": "Em 0 nenhum aviso toca som."},
     "Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se contestan en la terminal.": {"en": "When Claude asks for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Claude's questions are answered in the terminal.", "pt": "Quando o Claude pede permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se você não escolher a tempo, o terminal decide. As perguntas do Claude são respondidas no terminal."},
     "Aprobar desde": {"en": "Approve from", "pt": "Aprovar de"},
     "La Dynamic Island": {"en": "The Dynamic Island", "pt": "A Dynamic Island"},
-    "La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota.": {"en": "The pill stretches with Allow and Deny instead of the mascot's card.", "pt": "A pílula se alonga com Permitir e Negar no lugar do cartão do mascote."},
     "El cartel de la mascota": {"en": "The mascot's card", "pt": "O cartão do mascote"},
     "Si la isla también aprueba permisos y está a la vista, el pedido va a la isla.": {"en": "If the island also approves permissions and is on screen, the request goes to the island.", "pt": "Se a ilha também aprova permissões e está à vista, o pedido vai para a ilha."},
-    "Podés prender más de uno: vale la primera respuesta.": {"en": "You can turn on more than one: the first answer wins.", "pt": "Você pode ligar mais de um: vale a primeira resposta."},
-    "Vida propia": {"en": "A life of its own", "pt": "Vida própria"},
-    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the Dock.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre o Dock."},
-    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre la barra de tareas.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the taskbar.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre a barra de tarefas."},
-    "Qué muestra el cartel": {"en": "What the card shows", "pt": "O que o cartão mostra"},
     "En toda la app": {"en": "Across the app", "pt": "Em todo o app"},
     "Silencio en pantalla completa": {"en": "Quiet in full screen", "pt": "Silêncio em tela cheia"},
     "Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana maximizada no cuenta.": {"en": "Games, videos and presentations: no alerts show up and the Dynamic Island hides. A maximized window does not count.", "pt": "Jogos, vídeos e apresentações: não aparecem avisos e a Dynamic Island se esconde. Uma janela maximizada não conta."},
-    "Los de la mascota y los de la Dynamic Island.": {"en": "The mascot's and the Dynamic Island's.", "pt": "Os do mascote e os da Dynamic Island."},
     "Esconderla sin chats activos por": {"en": "Hide it with no active chats for", "pt": "Escondê-la sem chats ativos por"},
     # --- ajustes: barra lateral, tabla de eventos, probador y sonidos nuevos -----------
-    "Anterior": {"en": "Previous", "pt": "Anterior"},
     "Apariencia": {"en": "Appearance", "pt": "Aparência"},
     "Avisos": {"en": "Alerts", "pt": "Avisos"},
     "Cuenco": {"en": "Singing bowl", "pt": "Taça tibetana"},
-    "Cómo aparece": {"en": "How it appears", "pt": "Como aparece"},
     "Eventos": {"en": "Events", "pt": "Eventos"},
     "General": {"en": "General", "pt": "Geral"},
     "Idioma": {"en": "Language", "pt": "Idioma"},
-    "Imagen": {"en": "Image", "pt": "Imagem"},
-    "La mascota de siempre, dibujada a tu gusto: estilo, color, vestuario o una imagen propia.": {"en": "The usual mascot, drawn your way: style, color, outfits or your own image.", "pt": "O mascote de sempre, desenhado do seu jeito: estilo, cor, roupas ou uma imagem própria."},
     "Límite y Error se prenden y se apagan juntos en la pantalla.": {"en": "Limit and Error turn on and off together on screen.", "pt": "Limite e Erro ligam e desligam juntos na tela."},
     "Pantalla": {"en": "Screen", "pt": "Tela"},
-    "Siguiente": {"en": "Next", "pt": "Próximo"},
     "Tocá un evento para verlo en la vista previa.": {"en": "Click an event to see it in the preview.", "pt": "Clique em um evento para vê-lo na pré-visualização."},
     # --- avisos de la mascota --------------------------------------------------------
     "¡Listo!": {"en": "Done!", "pt": "Pronto!"},
@@ -97,8 +83,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Probar aviso": {"en": "Test notice", "pt": "Testar aviso"},
     "Silenciar por 1 hora": {"en": "Mute for 1 hour", "pt": "Silenciar por 1 hora"},
     "Reactivar avisos ({estado})": {"en": "Turn notices back on ({estado})", "pt": "Reativar avisos ({estado})"},
-    "Modo compañera (fija en pantalla)": {"en": "Companion mode (stays on screen)",
-                                          "pt": "Modo companheira (fica na tela)"},
     "Abrir al iniciar Windows": {"en": "Open when Windows starts", "pt": "Abrir ao iniciar o Windows"},
     "Abrir al iniciar sesión": {"en": "Open at login", "pt": "Abrir ao iniciar a sessão"},  # macOS
     "Desinstalar {nombre}…": {"en": "Uninstall {nombre}…", "pt": "Desinstalar {nombre}…"},
@@ -122,9 +106,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Restablecer valores": {"en": "Reset to defaults", "pt": "Restaurar padrões"},
     "Cerrar": {"en": "Close", "pt": "Fechar"},
     "Restablecer": {"en": "Reset", "pt": "Restaurar"},
-    "¿Volver a los valores por defecto? Las imágenes propias quedan guardadas.": {
-        "en": "Go back to the default settings? Your own images stay saved.",
-        "pt": "Voltar às configurações padrão? Suas imagens continuam salvas."},
     # estados (vista previa y sonidos)
     "Listo": {"en": "Done", "pt": "Pronto"},
     "Permiso": {"en": "Permission", "pt": "Permissão"},
@@ -140,20 +121,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Abajo a la derecha": {"en": "Bottom right", "pt": "Inferior direito"},
     "Abajo a la izquierda": {"en": "Bottom left", "pt": "Inferior esquerdo"},
     "Duración en pantalla": {"en": "Time on screen", "pt": "Tempo na tela"},
-    "Resumen del último mensaje": {"en": "Summary of the last message", "pt": "Resumo da última mensagem"},
-    "Duración de la tarea": {"en": "Task duration", "pt": "Duração da tarefa"},
-    "Proyecto o carpeta": {"en": "Project or folder", "pt": "Projeto ou pasta"},
     "Título del chat": {"en": "Chat title", "pt": "Título do chat"},
-    "Cuando termina (Stop)": {"en": "When it finishes (Stop)", "pt": "Quando termina (Stop)"},
-    "Cuando necesita algo (Notification)": {"en": "When it needs something (Notification)",
-                                            "pt": "Quando precisa de algo (Notification)"},
-    "Vacío = texto automático": {"en": "Empty = automatic text", "pt": "Vazio = texto automático"},
-    "Podés usar {mensaje} (el texto original del aviso, por ejemplo «Necesito permiso para usar Bash»), "
-    "{proyecto} y {chat}.": {
-        "en": "You can use {mensaje} (the original notice text, for example “I need permission to use Bash”), "
-              "{proyecto} and {chat}.",
-        "pt": "Você pode usar {mensaje} (o texto original do aviso, por exemplo “Preciso de permissão para usar "
-              "Bash”), {proyecto} e {chat}."},
     "Probar aviso «{estado}»": {"en": "Test “{estado}” notice", "pt": "Testar aviso “{estado}”"},
     "Muestra el aviso real en tu pantalla, con lo guardado.": {
         "en": "Shows the real notice on your screen, with what's saved.",
@@ -203,8 +171,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Avisar «terminó» solo si la tarea duró más de": {"en": "Only notify “done” if the task took longer than",
                                                       "pt": "Só avisar “terminou” se a tarefa durou mais de"},
     "Siempre": {"en": "Always", "pt": "Sempre"},
-    "Botón «Ir a la terminal» en el cartel": {"en": "“Go to terminal” button in the notice",
-                                              "pt": "Botão “Ir ao terminal” no aviso"},
     # pestaña Sonido y estilo
     "Sonido": {"en": "Sound", "pt": "Som"},
     "Volumen": {"en": "Volume", "pt": "Volume"},
@@ -232,18 +198,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "O aviso e esta janela. Destaque pinta o aviso com a cor de cada estado."},
     "Ícono junto al reloj": {"en": "Tray icon", "pt": "Ícone ao lado do relógio"},
     "Ícono en la barra de menús": {"en": "Menu bar icon", "pt": "Ícone na barra de menus"},
-    "Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes, silenciar los avisos o "
-    "cambiar de modo.": {
-        "en": "Click the mascot icon (in the menu bar) to come back to these settings, mute notices or switch "
-              "modes.",
-        "pt": "Clique no ícone do mascote (na barra de menus) para voltar a estas configurações, silenciar os "
-              "avisos ou mudar de modo."},
-    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho para silenciar "
-    "o cambiar de modo.": {
-        "en": "Click the mascot icon (next to the clock) to come back to these settings; right-click to mute or "
-              "switch modes.",
-        "pt": "Clique no ícone do mascote (ao lado do relógio) para voltar a estas configurações; clique com o botão "
-              "direito para silenciar ou mudar de modo."},
     "No se pudo crear el acceso directo de inicio": {"en": "Couldn't create the startup shortcut",
                                                      "pt": "Não foi possível criar o atalho de inicialização"},
     # pestaña Mascota
@@ -261,20 +215,11 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Carmesí": {"en": "Crimson", "pt": "Carmesim"},
     "Bosque": {"en": "Forest", "pt": "Floresta"},
     "Noche": {"en": "Night", "pt": "Noite"},
-    "de {estilo}": {"en": "for {estilo}", "pt": "do {estilo}"},
-    "Cada estilo guarda su propio color: cambiar este no cambia el de los otros.": {
-        "en": "Each style keeps its own color: changing this one doesn't change the others.",
-        "pt": "Cada estilo guarda a própria cor: mudar esta não muda a dos outros."},
-    "Estilo": {"en": "Style", "pt": "Estilo"},
-    "BETA": {"en": "BETA", "pt": "BETA"},
     "Clásico": {"en": "Classic", "pt": "Clássico"},
     "Sakura": {"en": "Sakura", "pt": "Sakura"},
     "Ninja": {"en": "Ninja", "pt": "Ninja"},
     "Robot": {"en": "Robot", "pt": "Robô"},
     "Hamburguesa": {"en": "Burger", "pt": "Hambúrguer"},
-    "Cambia la cara de la mascota y cómo aparece, festeja y se va. El vestuario se mantiene.": {
-        "en": "Changes the mascot's face and how it shows up, celebrates and leaves. The outfit stays.",
-        "pt": "Muda o rosto do mascote e como ele aparece, comemora e vai embora. A roupa continua."},
     "Piel": {"en": "Skin", "pt": "Pele"},
     "Clara": {"en": "Light", "pt": "Clara"},
     "Trigueña": {"en": "Tan", "pt": "Morena clara"},
@@ -285,25 +230,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Mediana": {"en": "Medium", "pt": "Média"},
     "Grande": {"en": "Large", "pt": "Grande"},
     "Enorme": {"en": "Huge", "pt": "Enorme"},
-    "Mascota dibujada": {"en": "Drawn mascot", "pt": "Mascote desenhado"},
-    "Agregar PNG/GIF…": {"en": "Add PNG/GIF…", "pt": "Adicionar PNG/GIF…"},
-    "Quitar": {"en": "Remove", "pt": "Remover"},
-    "Una imagen propia reemplaza a la mascota dibujada en los tres estados (los GIF animados también andan). "
-    "Se guarda una copia en ~/.wavemascot/imagenes.": {
-        "en": "Your own image replaces the drawn mascot in every state (animated GIFs work too). A copy is saved in "
-              "~/.wavemascot/imagenes.",
-        "pt": "Uma imagem própria substitui o mascote desenhado em todos os estados (GIFs animados também "
-              "funcionam). Uma cópia é salva em ~/.wavemascot/imagenes."},
-    "Elegí una imagen para la mascota": {"en": "Choose an image for the mascot", "pt": "Escolha uma imagem para o mascote"},
-    "Imágenes": {"en": "Images", "pt": "Imagens"},
-    "Imagen no válida": {"en": "Invalid image", "pt": "Imagem inválida"},
-    "No pude leer esa imagen. Probá con un PNG o GIF de menos de 20 MB.": {
-        "en": "I couldn't read that image. Try a PNG or GIF under 20 MB.",
-        "pt": "Não consegui ler essa imagem. Tente um PNG ou GIF com menos de 20 MB."},
-    "Quitar imagen": {"en": "Remove image", "pt": "Remover imagem"},
-    "¿Quitar «{nombre}»? Tu archivo original no se toca.": {
-        "en": "Remove “{nombre}”? Your original file is not touched.",
-        "pt": "Remover “{nombre}”? Seu arquivo original não é alterado."},
     # pestaña Vestuario
     "Cabeza": {"en": "Head", "pt": "Cabeça"},
     "Ropa": {"en": "Clothes", "pt": "Roupa"},
@@ -326,11 +252,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Lentes de sol": {"en": "Sunglasses", "pt": "Óculos de sol"},
     "Auriculares": {"en": "Headphones", "pt": "Fones"},
     "Flor": {"en": "Flower", "pt": "Flor"},
-    "Estás usando una imagen propia: elegí cualquier prenda o color para volver a la mascota dibujada.": {
-        "en": "You're using your own image: pick any outfit or color to go back to the drawn mascot.",
-        "pt": "Você está usando uma imagem própria: escolha qualquer roupa ou cor para voltar ao mascote desenhado."},
-    "Al azar": {"en": "Random", "pt": "Aleatório"},
-    "Sacar todo": {"en": "Remove all", "pt": "Tirar tudo"},
 
     # --- instalador ------------------------------------------------------------------
     "Abre los ajustes de {nombre}": {"en": "Opens the {nombre} settings", "pt": "Abre as configurações do {nombre}"},
@@ -555,9 +476,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Los ojos de tu mascota': {
         "en": "Your mascot's eyes",
         "pt": 'Os olhos do seu mascote'},
-    'Los ojos siguen al mouse': {
-        "en": 'The eyes follow the mouse',
-        "pt": 'Os olhos seguem o mouse'},
     'Mostrar la Dynamic Island': {
         "en": 'Show the Dynamic Island',
         "pt": 'Mostrar a Dynamic Island'},
@@ -813,4 +731,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": '1 próprio'},
     "Esperar mi respuesta": {"en": "Wait for my answer", "pt": "Esperar minha resposta"},
     "Silencia todos los avisos (pantalla y sonido) hasta que lo apagues": {"en": "Mutes every notification (screen and sound) until you turn it off", "pt": "Silencia todos os avisos (tela e som) até você desligar"},
+    "Así no te va a llegar ningún aviso: la Dynamic Island y la mascota están apagadas.": {"en": "You won't get any notifications like this: both the Dynamic Island and the mascot are off.", "pt": "Assim nenhum aviso vai chegar: a Dynamic Island e a mascote estão desligadas."},
+    "Cada estilo guarda su propio color. También son los de los ojos de la Dynamic Island y los de esta ventana.": {"en": "Each style keeps its own color. They're also used for the Dynamic Island's eyes and for this window.", "pt": "Cada estilo guarda a sua própria cor. Também valem para os olhos da Dynamic Island e para esta janela."},
+    "Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes o silenciar los avisos.": {"en": "Click the mascot icon (in the menu bar) to get back to these settings or to mute notifications.", "pt": "Clique no ícone da mascote (na barra de menus) para voltar a estes ajustes ou silenciar os avisos."},
+    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho para silenciar los avisos.": {"en": "Click the mascot icon (next to the clock) to get back to these settings; right-click to mute notifications.", "pt": "Clique no ícone da mascote (ao lado do relógio) para voltar a estes ajustes; clique com o botão direito para silenciar os avisos."},
+    "Dynamic Island: la isla se estira con el aviso; la mascota solo avisa si la isla no está a la vista. Los permisos se eligen en su propia sección.": {"en": "Dynamic Island: the island stretches to show the notification; the mascot only steps in when the island isn't visible. Permissions have their own section.", "pt": "Dynamic Island: a ilha se estica com o aviso; a mascote só avisa se a ilha não estiver à vista. As permissões têm sua própria seção."},
+    "Estilo y color": {"en": "Style and color", "pt": "Estilo e cor"},
+    "La pastilla se alarga con Permitir y Denegar.": {"en": "The pill grows to show Allow and Deny.", "pt": "A pílula se alonga com Permitir e Negar."},
+    "Mostrar el último mensaje de Claude": {"en": "Show Claude's last message", "pt": "Mostrar a última mensagem do Claude"},
+    "Mostrar la mascota": {"en": "Show the mascot", "pt": "Mostrar a mascote"},
+    "Prendé la Dynamic Island o la mascota para ver el aviso": {"en": "Turn on the Dynamic Island or the mascot to see it", "pt": "Ligue a Dynamic Island ou a mascote para ver o aviso"},
+    "Un personaje que aparece en una esquina con cada aviso. Apagada no sale nunca: los avisos y los permisos quedan en la Dynamic Island.": {"en": "A character that pops up in a corner with each notification. When off it never shows: notifications and permissions stay in the Dynamic Island.", "pt": "Um personagem que aparece em um canto a cada aviso. Desligada, nunca aparece: os avisos e as permissões ficam na Dynamic Island."},
+    "¿Volver a los valores por defecto?": {"en": "Go back to the default settings?", "pt": "Voltar aos valores padrão?"},
 }
