@@ -319,6 +319,9 @@ class Prueba:
         return self.abrir(["foot", "-T", nombre, *opciones, "bash", "-c", guion], nombre)
 
     def con_foco(self, nombre: str) -> bool:
+        if self.nombre == "xfce":  # xterm puede recibir el foco antes de empezar a anotarlo: se le pregunta a X11
+            r = subprocess.run(["xdotool", "getwindowfocus", "getwindowname"], capture_output=True, text=True)
+            return r.stdout.strip() == nombre
         try:
             visto = re.findall(rb"\x1b\[([IO])", (self.carpeta / f"foco-{nombre}").read_bytes())
         except OSError:

@@ -40,7 +40,7 @@ def hooks_planos(settings: dict) -> list:
 class Instalador(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        raiz = Path(self.tmp.name)
+        raiz = Path(self.tmp.name).resolve()  # (en macOS la carpeta temporal es un enlace)
         self.claude = raiz / ".claude"
         self.destino = raiz / "Programs" / "WaveMascot"
         self.destino.mkdir(parents=True)
@@ -460,7 +460,7 @@ class InstaladorLinux(Instalador):
         super().setUp()
         self.linux = mock.patch.multiple(instalador, MAC=False, LINUX=True)
         self.linux.start()
-        self.raiz = Path(self.tmp.name)
+        self.raiz = Path(self.tmp.name).resolve()
         self.menu = self.raiz / ".local" / "share" / "applications" / "wavemascot.desktop"
         self.inicio = self.raiz / ".config" / "autostart" / "wavemascot.desktop"
 

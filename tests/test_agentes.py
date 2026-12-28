@@ -43,7 +43,7 @@ class Codex(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.raiz = Path(self.tmp.name)
+        self.raiz = Path(self.tmp.name).resolve()  # (en macOS la carpeta temporal es un enlace)
         self.ahora = time.time()
 
     def rollout(self, ident: str, lineas: list[str], dia: float | None = None, mtime: float | None = None) -> Path:
@@ -240,7 +240,7 @@ class HooksDeCodex(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.raiz = Path(self.tmp.name)
+        self.raiz = Path(self.tmp.name).resolve()  # (en macOS la carpeta temporal es un enlace)
         self.destino = self.raiz / "WaveMascot"
         self.destino.mkdir()
         entorno = mock.patch.dict(os.environ, {"CODEX_HOME": str(self.raiz / "codex")})
