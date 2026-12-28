@@ -156,6 +156,9 @@ class Escritorios(unittest.TestCase):
 
 @unittest.skipUnless(LINUX, "solo Linux")
 class Instalacion(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(os.chdir, os.getcwd())  # desinstalar se cambia de carpeta
+
     def test_desktop_con_caracteres_raros(self):
         """Lo que entiende GLib del .desktop tiene que ser la ruta tal cual."""
         with tempfile.TemporaryDirectory() as carpeta:
