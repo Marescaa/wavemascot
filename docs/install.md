@@ -129,12 +129,13 @@ which most desktops include. Wayland doesn't let an app know which window has th
 | **Sway**, **Hyprland** | their own socket | ✓ |
 | Others (labwc, older GNOME…) | – | only with X11 windows |
 
-On X11 (Xfce, i3…) all of it works, with nothing extra.
+On X11 (Xfce, for example) all of it works, with nothing extra.
 
 **On GNOME, log out and back in after installing**, so it loads the extension. It only tells WaveMascot which windows are open,
 which one has the focus and whether it's in full screen, and brings one to the front when you click a chat; nothing leaves your
 computer. To install without it: `./install.sh --no-extension`, or `./WaveMascot/WaveMascot instalar --sin-extension`. You can turn it off
-in the Extensions app, and uninstalling removes it.
+in the Extensions app, and uninstalling removes it. Updates
+remember that you left it out: to add it later, uninstall and install again.
 
 GNOME doesn't show tray icons without another extension (AppIndicator, which Ubuntu includes): open the settings from the
 applications menu, the gear on the island or `/wavemascot`.

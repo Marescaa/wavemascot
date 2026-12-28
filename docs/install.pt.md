@@ -136,12 +136,13 @@ quase todos os ambientes trazem. O Wayland também não deixa um app saber qual 
 | **Sway**, **Hyprland** | o próprio socket deles | ✓ |
 | Outros (labwc, GNOME mais antigo…) | – | só com janelas do X11 |
 
-No X11 (Xfce, i3…) tudo funciona, sem nada extra.
+No X11 (Xfce, por exemplo) tudo funciona, sem nada extra.
 
 **No GNOME, saia da sessão e entre de novo depois de instalar**, para carregar a extensão. Ela só conta ao WaveMascot quais janelas
 existem, qual está em foco e se está em tela cheia, e traz uma para a frente quando você clica num chat; nada sai do seu computador.
 Para instalar sem ela: `./install.sh --no-extension`, ou `./WaveMascot/WaveMascot instalar --sin-extension`. Dá para desligá-la no
-app Extensões, e ao desinstalar ela é apagada.
+app Extensões, e ao desinstalar ela é apagada. As atualizações lembram que você não a quis: para adicioná-la
+depois, desinstale e instale de novo.
 
 O GNOME não mostra ícones ao lado do relógio sem outra extensão (AppIndicator, que o Ubuntu já traz): abra as configurações pelo
 menu de aplicativos, pela engrenagem da ilha ou com `/wavemascot`.

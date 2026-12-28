@@ -137,12 +137,13 @@ al frente. [Robin Madsen (@superrob)](https://github.com/superrob) encontró có
 | **Sway**, **Hyprland** | su propio socket | ✓ |
 | Otros (labwc, GNOME más viejo…) | – | solo con ventanas de X11 |
 
-En X11 (Xfce, i3…) anda todo, sin nada extra.
+En X11 (Xfce, por ejemplo) anda todo, sin nada extra.
 
 **En GNOME, cerrá la sesión y volvé a entrar después de instalar**, para que cargue la extensión. Solo le cuenta a WaveMascot qué
 ventanas hay, cuál tiene el foco y si está en pantalla completa, y trae una al frente cuando tocás un chat; nada sale de tu compu.
 Para instalar sin ella: `./install.sh --no-extension`, o `./WaveMascot/WaveMascot instalar --sin-extension`. Se apaga desde la
-app Extensiones, y al desinstalar se borra.
+app Extensiones, y al desinstalar se borra. Al actualizar se acuerda de que no la quisiste: para sumarla después,
+desinstalá y volvé a instalar.
 
 GNOME no muestra íconos junto al reloj sin otra extensión (AppIndicator, que Ubuntu ya trae): abrí los ajustes desde el menú de
 aplicaciones, el engranaje de la isla o `/wavemascot`.
