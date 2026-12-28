@@ -25,7 +25,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mascota as m  # noqa: E402
 import actualizacion  # noqa: E402
-import celular  # noqa: E402
 import idiomas  # noqa: E402
 import sprites  # noqa: E402
 import ventanas  # noqa: E402
@@ -62,11 +61,10 @@ CANAL_AJUSTES = m.CANAL + "-ajustes"
 NOMBRES_ESTADO = {"listo": "Listo", "permiso": "Permiso", "pensando": "Pensando", "subagente": "Subagente",
                   "limite": "Límite", "renovado": "Renovado", "error": "Error"}
 ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "renovado", "error")
-ESTADOS_CELULAR = ("listo", "permiso", "subagente", "limite", "renovado", "error")  # "pensando" no llega al celular
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
-# Las secciones, agrupadas como los módulos: arriba lo que comparten (avisos, permisos, celular), después la
+# Las secciones, agrupadas como los módulos: arriba lo que comparten (avisos, permisos), después la
 # Herramienta (isla, uso, proyectos) y la Mascota (cómo se ve y cómo aparece); General va abajo de todo.
-PAGINAS = {"avisos": ("Avisos", "campana"), "permisos": ("Permisos", "escudo"), "celular": ("Celular", "celular"),
+PAGINAS = {"avisos": ("Avisos", "campana"), "permisos": ("Permisos", "escudo"),
            "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"), "proyectos": ("Proyectos", "rama"),
            "mascota": ("Apariencia", "cara"), "cartel": ("Cómo aparece", "globo"),
            "general": ("General", "engranaje")}
@@ -145,7 +143,7 @@ QPushButton#enlace { background: transparent; border: none; color: %(acento)s; p
 QPushButton#enlace:hover { color: %(acento2)s; }
 QLabel#beta { background: %(acento)s; color: %(sobre)s; font-size: 7pt; font-weight: 700; border-radius: 4px;
               padding: 0 5px; }
-QLabel#codigo { color: %(acento)s; font-size: 22pt; font-weight: 700; }
+
 QFrame#franja { background: %(panel)s; border: 1px solid %(acento)s; border-radius: 12px; }
 QLabel#franja_titulo { font-size: 11pt; font-weight: 600; }
 QPushButton { background: %(campo)s; border: 1px solid %(borde)s; border-radius: 16px; padding: 7px 16px; }
@@ -1043,9 +1041,6 @@ def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
         p.setPen(lapiz(color, 1.5))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawArc(QRectF(-3.4, -1.6, 6.8, 5.6), 200 * 16, 140 * 16)
-    elif nombre == "celular":
-        p.drawRoundedRect(QRectF(-4.8, -7.5, 9.6, 15), 2.4, 2.4)
-        p.drawLine(QPointF(-1.4, 4.6), QPointF(1.4, 4.6))
     elif nombre == "isla":  # la pastilla, con sus dos ojitos
         p.drawRoundedRect(QRectF(-8, -4.5, 16, 9), 4.5, 4.5)
         p.setBrush(QColor(color))
@@ -1591,7 +1586,7 @@ class Desplegable(Grupo):
 
 
 class TablaEventos(QWidget):
-    """Una fila por cada aviso con lo que hace en la pantalla, qué sonido usa y si llega al celular.
+    """Una fila por cada aviso con lo que hace en la pantalla y qué sonido usa.
     La fila elegida (la que se ve en la vista previa) tiene una marca que se desliza de una a otra."""
 
     elegido = pyqtSignal(str)
@@ -1607,14 +1602,13 @@ class TablaEventos(QWidget):
         cabecera.setSpacing(0)
         cabecera.addStretch(1)
         self.cabeceras = {}
-        for clave, texto, ancho in (("pantalla", "Pantalla", self.COLUMNA), ("sonido", "Sonido", self.SONIDO),
-                                    ("celular", "Celular", self.COLUMNA)):
+        for clave, texto, ancho in (("pantalla", "Pantalla", self.COLUMNA), ("sonido", "Sonido", self.SONIDO)):
             etiqueta = QLabel(t(texto), objectName="columna", alignment=Qt.AlignmentFlag.AlignCenter)
             etiqueta.setFixedWidth(ancho)
             self.cabeceras[clave] = etiqueta
             cabecera.addWidget(etiqueta)
         caja.addLayout(cabecera)
-        self.filas, self.pantalla, self.sonido, self.escuchar, self.celular = {}, {}, {}, {}, {}
+        self.filas, self.pantalla, self.sonido, self.escuchar = {}, {}, {}, {}
         for estado in ESTADOS_ORDEN:
             fila_evento = QWidget()
             fila_evento.setMinimumHeight(44)
@@ -1637,11 +1631,6 @@ class TablaEventos(QWidget):
             fila_sonido.addWidget(combo, 1)
             fila_sonido.addWidget(self.escuchar[estado])
             linea.addWidget(sonido)
-            if estado in ESTADOS_CELULAR:
-                self.celular[estado] = Interruptor()
-                linea.addWidget(self.celda(self.celular[estado], self.COLUMNA))
-            else:
-                linea.addWidget(self.celda(QLabel("—", objectName="columna"), self.COLUMNA))
             self.filas[estado] = fila_evento
             for widget in (fila_evento, *fila_evento.findChildren(QWidget)):
                 widget.installEventFilter(self)
@@ -2187,7 +2176,6 @@ class VistaPrevia(QWidget):
 
 class Ajustes(QWidget):
     idioma_cambiado = pyqtSignal(str)
-    respuesta_telegram = pyqtSignal(str, object)  # (qué se pidió, resultado o texto del error)
     respuesta_version = pyqtSignal(str, object)   # búsqueda y descarga de la versión nueva
 
     def __init__(self):
@@ -2203,11 +2191,6 @@ class Ajustes(QWidget):
         self.timer_guardar = QTimer(self, singleShot=True, interval=300, timeout=self.guardar)
         # El modo nuevo se aplica (guardar y abrir la compañera) cuando la animación ya terminó.
         self.timer_modo = QTimer(self, singleShot=True, interval=450, timeout=self.aplicar_modo)
-        # Conectar Telegram: el código que se le muestra a la persona y la consulta al servidor hasta que
-        # se lo manda al bot.
-        self.codigo, self.consultando, self.fin_codigo = "", False, 0.0
-        self.timer_estado = QTimer(self, interval=2500, timeout=self.consultar_estado)
-        self.respuesta_telegram.connect(self.al_responder_telegram)
         self.version, self.actualizando = None, False
         self.respuesta_version.connect(self.al_responder_version)
 
@@ -2266,9 +2249,6 @@ class Ajustes(QWidget):
         self.nav.setFocus()  # el foco inicial va a las secciones, no al botón de No molestar de arriba
         self.estado_guardado.setText(t("Los cambios se guardan solos"), animar=False)
         self.buscar_version()
-        if self.config["celular"]["llave"] and self.config["celular"]["conectado"]:
-            llave = self.config["celular"]["llave"]  # ¿sigue conectado? (pudo mandar /stop desde Telegram)
-            self.en_segundo_plano("inicial", lambda: celular.estado(llave))
         m.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         self.vigia = QFileSystemWatcher([str(m.CONFIG_DIR)], self)
         self.vigia.directoryChanged.connect(lambda _: QTimer.singleShot(300, self.sincronizar))
@@ -2328,7 +2308,7 @@ class Ajustes(QWidget):
         caja.addSpacing(16)
         # El botón rápido: silencia todo hasta apagarlo. (El silencio por horario está en Avisos.)
         self.boton_nm = BotonNoMolestar()
-        self.boton_nm.setToolTip(t("Silencia todos los avisos (pantalla, sonido y Telegram) hasta que lo apagues"))
+        self.boton_nm.setToolTip(t("Silencia todos los avisos (pantalla y sonido) hasta que lo apagues"))
         self.boton_nm.toggled.connect(self.cambiar_no_molestar)
         self.boton_nm.marcar(m.no_molestar_ahora(self.config))
         caja.addWidget(self.boton_nm)
@@ -2676,22 +2656,15 @@ class Ajustes(QWidget):
         nombres = {"ninguno": t("Sin sonido"), **{c: t(n) for c, (n, _) in sprites.SONIDOS.items()}}
         self.tabla = grupo.agregar(TablaEventos(nombres))
         self.tabla.elegido.connect(self.ver_estado)
-        self.pantalla_estado, self.sonidos_evento, self.cel_estados = self.tabla.pantalla, self.tabla.sonido, \
-            self.tabla.celular
+        self.pantalla_estado, self.sonidos_evento = self.tabla.pantalla, self.tabla.sonido
         for estado in ESTADOS_ORDEN:
             self.tabla.pantalla[estado].toggled.connect(
                 lambda v, e=estado: self.cambiar_grupo("eventos", m.EVENTO_POR_ESTADO[e], v))
             combo = self.tabla.sonido[estado]
             combo.currentIndexChanged.connect(lambda _, e=estado, cb=combo: self.cambiar_sonido(e, cb.currentData()))
             self.tabla.escuchar[estado].clicked.connect(lambda _=False, e=estado: self.escuchar(e))
-            if estado in self.tabla.celular:
-                self.tabla.celular[estado].toggled.connect(lambda v, e=estado: self.cambiar_estado_celular(e, v))
         for estado in ("limite", "error"):  # los dos salen del mismo hook (StopFailure)
             self.tabla.pantalla[estado].setToolTip(t("Límite y Error se prenden y se apagan juntos en la pantalla."))
-        self.fila_sin_celular = grupo.agregar(Fila(
-            "", QPushButton(t("Conectar con Telegram"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
-                            clicked=lambda: self.ir_a(list(PAGINAS).index("celular"))),
-            detalle=t("Para recibir avisos en el celular, conectá Telegram.")))
         caja.addWidget(ayuda("Tocá un evento para verlo en la vista previa."))
 
         caja.addSpacing(16)
@@ -2735,7 +2708,7 @@ class Ajustes(QWidget):
         return pagina
 
     def pagina_permisos(self) -> QWidget:
-        """Aprobar o denegar sin ir a la terminal: los tres lugares juntos (antes, uno en cada sección)."""
+        """Aprobar o denegar sin ir a la terminal: los dos lugares juntos."""
         pagina, caja = self.hoja()
         caja.addWidget(ayuda("Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la "
                              "terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se "
@@ -2752,11 +2725,6 @@ class Ajustes(QWidget):
             "El cartel de la mascota", lambda v: self.cambiar("permisos_desde_mascota", v),
             info=t("Si la isla también aprueba permisos y está a la vista, el pedido va a la isla."))
         grupo.agregar(fila_permisos)
-        self.cel_permisos, fila_cel = opcion(
-            "Telegram", lambda v: self.cambiar_grupo("celular", "permisos", v),
-            info=t("Te llega el comando completo con los botones Permitir y Denegar. Hace falta conectar Telegram "
-                   "en la sección Celular."))
-        grupo.agregar(fila_cel)
         caja.addWidget(ayuda("Podés prender más de uno: vale la primera respuesta."))
 
         caja.addSpacing(16)
@@ -2764,13 +2732,8 @@ class Ajustes(QWidget):
         self.espera = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=120, singleStep=5, pageStep=15)
         self.valor_espera = valor()
         self.espera.valueChanged.connect(lambda v: self.cambiar("espera_permiso", v))
-        self.fila_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta en la compu", self.espera,
+        self.fila_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta", self.espera,
                                                       self.valor_espera))
-        self.cel_espera = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=m.ESPERA_TELEGRAM_MAX // 60, pageStep=1)
-        self.cel_valor_espera = valor()
-        self.cel_espera.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "espera_permisos", v * 60))
-        self.fila_cel_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta en Telegram", self.cel_espera,
-                                                          self.cel_valor_espera))
         caja.addWidget(avanzado)
         caja.addStretch(1)
         return pagina
@@ -2954,92 +2917,6 @@ class Ajustes(QWidget):
             caja.addWidget(galeria)
         return tarjeta
 
-    def pagina_celular(self) -> QWidget:
-        pagina, caja = self.hoja()
-
-        caja.addWidget(seccion("Telegram"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        self.cel_activo = Interruptor()
-        self.cel_activo.toggled.connect(lambda v: self.cambiar_grupo("celular", "activo", v))
-        grupo.agregar(Fila("Mandarme los avisos a Telegram", self.cel_activo, detalle=t(
-            "Te manda los avisos a Telegram, con Wave animada: te enterás aunque no estés en la compu. Te escribe "
-            "el bot oficial, @WaveNotificationBot.")))
-        conexion = QWidget()
-        cx = QVBoxLayout(conexion)
-        cx.setContentsMargins(16, 10, 14, 12)
-        cx.setSpacing(8)
-        self.cel_estado = QLabel(objectName="valor", wordWrap=True)
-        cx.addWidget(self.cel_estado)
-
-        self.cel_desconectado = QWidget()
-        boton = fila(QPushButton(t("Conectar con Telegram"), objectName="primario", clicked=self.conectar_telegram))
-        boton.setContentsMargins(0, 0, 0, 0)
-        boton.addStretch(1)
-        self.cel_conectar = boton.itemAt(0).widget()
-        self.cel_desconectado.setLayout(boton)
-        cx.addWidget(self.cel_desconectado)
-
-        # Mientras espera: el código, el botón que abre el bot y cómo seguir.
-        self.cel_esperando = QWidget()
-        espera = QVBoxLayout(self.cel_esperando)
-        espera.setContentsMargins(0, 0, 0, 0)
-        espera.setSpacing(6)
-        espera.addWidget(QLabel(t("Tu código:")))
-        self.cel_codigo = QLabel(objectName="codigo")
-        self.cel_codigo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        espera.addWidget(self.cel_codigo)
-        botones = fila(QPushButton(t("Abrir @WaveNotificationBot"), objectName="primario",
-                                   clicked=lambda: self.abrir_enlace(celular.enlace_bot(self.codigo))),
-                       QPushButton(t("Copiar código"), clicked=lambda: QApplication.clipboard().setText(self.codigo)),
-                       QPushButton(t("Cancelar"), clicked=self.cancelar_codigo), espacio=8)
-        botones.addStretch(1)
-        espera.addLayout(botones)
-        espera.addWidget(ayuda("Se abre Telegram con el código listo: tocá «Iniciar» y listo. También podés "
-                               "escribirle el código al bot. Vence en 15 minutos."))
-        cx.addWidget(self.cel_esperando)
-
-        self.cel_conectado = QWidget()
-        conectado = fila(QPushButton(t("Mandar un aviso de prueba"), clicked=self.probar_telegram),
-                         QPushButton(t("Desconectar"), clicked=self.desconectar_telegram), espacio=8)
-        conectado.setContentsMargins(0, 0, 0, 0)
-        conectado.addStretch(1)
-        self.cel_conectado.setLayout(conectado)
-        cx.addWidget(self.cel_conectado)
-        grupo.agregar(conexion)
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Avisos"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        self.cel_ausente, fila_ausente = opcion(
-            "Solo si no estoy usando la compu", lambda v: self.cambiar_grupo("celular", "solo_ausente", v),
-            info=t("Si estás en la compu te avisa solo la mascota, así no te llega todo dos veces. El silencio y el "
-                   "«no molestar» también valen para Telegram."))
-        grupo.agregar(fila_ausente)
-        self.cel_gif, fila_gif = opcion("Con Wave animada (GIF)", lambda v: self.cambiar_grupo("celular", "gif", v))
-        grupo.agregar(fila_gif)
-        grupo.agregar(Fila("Qué avisos te llegan", QPushButton(
-            t("Elegir en Avisos"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
-            clicked=lambda: self.ir_a(list(PAGINAS).index("avisos")))))
-        grupo.agregar(Fila("Aprobar permisos desde Telegram", QPushButton(
-            t("Elegir en Permisos"), objectName="enlace", cursor=Qt.CursorShape.PointingHandCursor,
-            clicked=lambda: self.ir_a(list(PAGINAS).index("permisos")))))
-
-        caja.addSpacing(16)
-        avanzado = Desplegable("Avanzado")
-        self.cel_minutos = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=30, pageStep=5)
-        self.cel_valor_minutos = valor()
-        self.cel_minutos.valueChanged.connect(lambda v: self.cambiar_grupo("celular", "minutos", v))
-        self.fila_minutos = avanzado.agregar_fila(Fila("Sin tocar el mouse ni el teclado por",
-                                                       self.cel_minutos, self.cel_valor_minutos, debajo=True))
-        caja.addWidget(avanzado)
-        caja.addSpacing(8)
-        caja.addWidget(ayuda("Los avisos pasan por el servidor de WaveMascot para llegar a Telegram; no se guardan. "
-                             "Para dejar de recibirlos: Desconectar, o mandale /stop al bot."))
-        caja.addStretch(1)
-        return pagina
-
     def pagina_general(self) -> QWidget:
         pagina, caja = self.hoja()
 
@@ -3140,9 +3017,7 @@ class Ajustes(QWidget):
                      self.vida_propia,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
                      self.espera, self.enfocar, *self.textos.values(), *self.sonidos_evento.values(),
-                     self.cel_activo, self.cel_ausente, self.cel_minutos, self.cel_gif, self.buscar_versiones,
-                     self.cel_permisos, self.cel_espera,
-                     *self.cel_estados.values(), *self.pantalla_estado.values(),
+                     self.buscar_versiones, *self.pantalla_estado.values(),
                      *(w for g in grupos.values() for w in g.values())]
         for control in controles:
             control.blockSignals(True)
@@ -3180,15 +3055,6 @@ class Ajustes(QWidget):
         self.plegable_vida.abrir(c["modo"] == "compania", animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
         self.buscar_versiones.setChecked(c["actualizaciones"]["buscar"])
-        cel = c["celular"]
-        self.cel_activo.setChecked(cel["activo"])
-        self.cel_ausente.setChecked(cel["solo_ausente"])
-        self.cel_minutos.setValue(cel["minutos"])
-        self.cel_gif.setChecked(cel["gif"])
-        self.cel_permisos.setChecked(cel["permisos"])
-        self.cel_espera.setValue(round(cel["espera_permisos"] / 60))
-        for estado, interruptor in self.cel_estados.items():
-            interruptor.setChecked(cel["estados"][estado])
         for control in controles:
             control.blockSignals(False)
         self.cargar_galerias()
@@ -3250,30 +3116,6 @@ class Ajustes(QWidget):
             self.sonidos_evento[estado].setEnabled(c["sonido"])
             self.tabla.escuchar[estado].setEnabled(c["sonido"])
         self.tabla.cabeceras["sonido"].setEnabled(c["sonido"])
-        self.actualizar_celular()
-
-    def actualizar_celular(self) -> None:
-        cel = self.config["celular"]
-        conectado = bool(cel["llave"] and cel["conectado"])
-        self.cel_desconectado.setVisible(not conectado and not self.codigo)
-        self.cel_esperando.setVisible(not conectado and bool(self.codigo))
-        self.cel_conectado.setVisible(conectado)
-        self.cel_activo.setEnabled(conectado)
-        self.cel_permisos.setEnabled(conectado)
-        self.fila_sin_celular.setVisible(not conectado)
-        self.tabla.cabeceras["celular"].setEnabled(conectado)
-        for interruptor in self.cel_estados.values():
-            interruptor.setEnabled(conectado)
-        self.cel_codigo.setText(celular.codigo_visible(self.codigo))
-        if conectado:
-            self.cel_estado.setText(t("✓ Conectado al Telegram de {nombre}", nombre=cel["nombre"]) if cel["nombre"]
-                                    else t("✓ Conectado a Telegram"))
-        elif not self.codigo and self.cel_conectar.isEnabled():
-            self.cel_estado.setText(t("Sin conectar: tocá el botón, se abre Telegram y tocás «Iniciar»."))
-        self.cel_valor_minutos.setText(f"{cel['minutos']} min")
-        self.cel_valor_espera.setText(f"{round(cel['espera_permisos'] / 60)} min")
-        self.fila_cel_espera.setEnabled(cel["permisos"] and conectado)
-        self.fila_minutos.setEnabled(cel["solo_ausente"])
 
     def mensaje_de_ejemplo(self) -> str:
         automatico = t(AUTOMATICO[self.estado_vista])
@@ -3319,10 +3161,6 @@ class Ajustes(QWidget):
 
     def cambiar_grupo(self, grupo: str, clave: str, nuevo) -> None:
         self.config[grupo][clave] = nuevo
-        self.cambio()
-
-    def cambiar_estado_celular(self, estado: str, activo: bool) -> None:
-        self.config["celular"]["estados"][estado] = activo
         self.cambio()
 
     def cambiar_sonido(self, estado: str, sonido: str) -> None:
@@ -3476,12 +3314,10 @@ class Ajustes(QWidget):
         if QMessageBox.question(self, t("Restablecer"), t("¿Volver a los valores por defecto? "
                                 "Las imágenes propias quedan guardadas.")) != QMessageBox.StandardButton.Yes:
             return
-        idioma, cel = self.config["idioma"], self.config["celular"]
+        idioma = self.config["idioma"]
         self.config = json.loads(json.dumps(m.CONFIG_DEFECTO))  # copia profunda
         self.config["idioma"] = idioma  # el idioma elegido se queda
         self.config["aspecto"] = sprites.normalizar(self.config["aspecto"])
-        for clave in ("llave", "conectado", "nombre"):  # y Telegram sigue conectado
-            self.config["celular"][clave] = cel[clave]
         self.config["actualizaciones"]["ignorada"] = ""
         disco = m.cargar_config()["barra"]
         for clave in ("activa", "lugares", "pantalla"):  # prendida o apagada y donde la dejaste, como estaba
@@ -3641,121 +3477,8 @@ class Ajustes(QWidget):
         self.franja.hide()
         self.boton_novedad.setVisible(False)
 
-    # Telegram
-
     def abrir_enlace(self, url: str) -> None:
         QDesktopServices.openUrl(QUrl(url))
-
-    def en_segundo_plano(self, pedido: str, funcion) -> None:
-        """Las llamadas al servidor van en otro hilo, así la ventana no se congela esperando la red.
-        Al terminar llega respuesta_telegram(pedido, resultado) o (pedido + "_error", ErrorCelular)."""
-        def correr():
-            try:
-                resultado, tipo = funcion(), pedido
-            except celular.ErrorCelular as e:
-                resultado, tipo = e, pedido + "_error"
-            except Exception as e:  # nunca un error suelto en un hilo
-                m.log(f"[ajustes] Telegram: {e!r}")
-                resultado, tipo = celular.ErrorCelular(str(e)), pedido + "_error"
-            try:
-                self.respuesta_telegram.emit(tipo, resultado)
-            except RuntimeError:
-                pass  # la ventana ya se cerró
-        threading.Thread(target=correr, daemon=True).start()
-
-    def conectar_telegram(self) -> None:
-        """Pide un código (y, la primera vez, registra esta instalación en el servidor)."""
-        self.cel_conectar.setEnabled(False)
-        self.cel_estado.setText(t("Preparando tu código…"))
-        llave = self.config["celular"]["llave"]
-        if llave:
-            self.en_segundo_plano("codigo", lambda: celular.nuevo_codigo(llave))
-        else:
-            self.en_segundo_plano("registro", celular.registrar)
-
-    def cancelar_codigo(self) -> None:
-        self.timer_estado.stop()
-        self.codigo = ""
-        self.actualizar_celular()
-
-    def consultar_estado(self) -> None:
-        if time.time() > self.fin_codigo:
-            self.cancelar_codigo()
-            self.cel_estado.setText(t("El código venció. Tocá «Conectar con Telegram» para sacar otro."))
-            return
-        if not self.consultando:
-            self.consultando = True
-            llave = self.config["celular"]["llave"]
-            self.en_segundo_plano("estado", lambda: celular.estado(llave))
-
-    def marcar_conexion(self, conectado: bool, nombre: str = "") -> None:
-        cel = self.config["celular"]
-        cel.update(conectado=conectado, nombre=nombre if conectado else "")
-        if conectado:
-            cel["activo"] = True
-        self.cargar_en_controles()
-        self.guardar()
-
-    def al_responder_telegram(self, tipo: str, resultado) -> None:
-        if tipo in ("registro", "codigo"):
-            if tipo == "registro":  # la llave se guarda enseguida: identifica a esta compu en el servidor
-                self.config["celular"].update(llave=resultado["llave"], conectado=False, nombre="")
-                self.guardar()
-            self.codigo = resultado["codigo"]
-            self.fin_codigo = time.time() + 15 * 60
-            self.cel_conectar.setEnabled(True)
-            self.actualizar_celular()
-            self.cel_estado.setText(t("Esperando que le mandes el código al bot…"))
-            self.timer_estado.start()
-            self.abrir_enlace(celular.enlace_bot(self.codigo))
-        elif tipo == "codigo_error" and resultado.estado == 401:
-            self.config["celular"]["llave"] = ""  # el servidor ya no conoce esta compu: se registra de nuevo
-            self.en_segundo_plano("registro", celular.registrar)
-        elif tipo in ("registro_error", "codigo_error"):
-            self.cel_conectar.setEnabled(True)
-            self.cel_estado.setText(t("No pude conectarme con el servidor de WaveMascot ({error}). Probá de nuevo "
-                                      "en un rato.", error=resultado))
-        elif tipo == "estado":
-            self.consultando = False
-            if resultado.get("conectado") and self.timer_estado.isActive():
-                self.timer_estado.stop()
-                self.codigo = ""
-                self.marcar_conexion(True, resultado.get("nombre") or "")
-        elif tipo == "estado_error":
-            self.consultando = False  # se reintenta en la próxima vuelta del timer
-        elif tipo == "inicial" and not resultado.get("conectado"):
-            self.marcar_conexion(False)
-            self.cel_estado.setText(t("Telegram se desconectó (¿le mandaste /stop al bot?). Conectalo de nuevo "
-                                      "cuando quieras."))
-        elif tipo == "inicial_error" and resultado.estado == 401:
-            self.config["celular"]["llave"] = ""
-            self.marcar_conexion(False)
-        elif tipo == "prueba":
-            self.cel_estado.setText(t("✓ Mensaje enviado: mirá tu Telegram."))
-        elif tipo == "prueba_error":
-            if resultado.datos.get("conectado") is False:
-                self.marcar_conexion(False)
-            self.cel_estado.setText(t("No se pudo mandar ({error}).", error=resultado))
-
-    def probar_telegram(self) -> None:
-        self.guardar()
-        c, estado = self.config, self.estado_vista
-        aviso = {"estado": estado, "mensaje": self.mensaje_de_ejemplo(), "resumen": t(RESUMEN_EJEMPLO[estado]),
-                 "meta": t("Prueba desde ajustes"), "aspecto": c["aspecto"], "imagen": c["imagen"],
-                 "gif": c["celular"]["gif"]}
-        llave = c["celular"]["llave"]
-        self.cel_estado.setText(t("Mandando…"))
-        self.en_segundo_plano("prueba", lambda: celular.enviar(llave, aviso))
-
-    def desconectar_telegram(self) -> None:
-        if QMessageBox.question(self, t("Desconectar"), t("¿Dejar de mandar avisos a Telegram? Podés volver a "
-                                "conectarlo cuando quieras.")) != QMessageBox.StandardButton.Yes:
-            return
-        llave = self.config["celular"]["llave"]
-        self.en_segundo_plano("desconectar", lambda: celular.desconectar(llave))
-        self.config["celular"].update(llave="", conectado=False, nombre="", activo=False)
-        self.cargar_en_controles()
-        self.cambio()
 
     def cambiar_idioma(self, idioma: str) -> None:
         """Guarda el idioma y pide rearmar la ventana con los textos nuevos."""

@@ -666,7 +666,7 @@ class Barra(QWidget):
         lista = [d for d in lista if d["clave"] in self.tomados]
         antes = self.pedido
         if self.pedido and self.pedido["clave"] not in self.tomados:
-            self.pedido = None  # se contestó en otro lado (terminal, cartel, Telegram) o se le pasó el tiempo
+            self.pedido = None  # se contestó en otro lado (terminal, cartel) o se le pasó el tiempo
         if not self.pedido and not self.hecho and lista:
             self.mostrar_pedido(lista[0])
         self.en_cola = max(0, len(lista) - (1 if self.pedido else 0))

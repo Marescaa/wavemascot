@@ -120,7 +120,7 @@ class Bandeja(QSystemTrayIcon):
         self.accion_probar = menu.addAction("")
         self.accion_probar.triggered.connect(self.probar)
         menu.addSeparator()
-        # No molestar: un interruptor que silencia los avisos (pantalla, sonido y Telegram) hasta apagarlo.
+        # No molestar: un interruptor que silencia los avisos (pantalla y sonido) hasta apagarlo.
         self.accion_no_molestar = menu.addAction("")
         self.accion_no_molestar.setCheckable(True)
         self.accion_no_molestar.toggled.connect(lambda activo: self.silenciar(INDEFINIDO if activo else 0))

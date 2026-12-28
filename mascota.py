@@ -93,9 +93,6 @@ AVISOS_EN = ("mascota", "isla", "ambas")
 # ("Renovacion" no es un hook de Claude Code: lo dispara la bandeja cuando se renueva el límite de uso.)
 EVENTOS = ("Stop", "Notification", "UserPromptSubmit", "SubagentStop", "StopFailure", "Renovacion")
 NO_SE_APRUEBAN = ("AskUserQuestion", "ExitPlanMode")  # no son permisos de verdad: los responde la terminal
-# Lo más que el hook PermissionRequest espera tu respuesta en Telegram: Claude Code lo corta a los 600 s
-# (el timeout que pone el instalador), así que queda margen para devolver la decisión.
-ESPERA_TELEGRAM_MAX = 540
 ESQUINAS = ("arriba-derecha", "arriba-izquierda", "abajo-derecha", "abajo-izquierda")
 
 PIXEL_ASSET = sprites.ESCALA  # cada pixel de arte ocupa 4x4 en los GIF dibujados
@@ -136,13 +133,6 @@ CONFIG_DEFECTO = {
                 "limite": "pausa", "error": "descenso", "renovado": "amanecer"},
     "tema": "oscuro",
     "idioma": idiomas.POR_DEFECTO,  # en, es o pt: la banderita de los ajustes
-    # Avisos a Telegram (celular.py) por el bot oficial: la llave de esta instalación en el servidor y el
-    # nombre de quien la vinculó en Telegram.
-    "celular": {"activo": False, "llave": "", "conectado": False, "nombre": "", "solo_ausente": True, "minutos": 3,
-                "gif": True, "estados": {"listo": True, "permiso": True, "subagente": False, "limite": True,
-                                         "error": True, "renovado": True},
-                # Permitir / Denegar desde Telegram, y cuántos segundos se espera tu respuesta.
-                "permisos": True, "espera_permisos": 240},
     # Buscar versiones nuevas (actualizacion.py); "ignorada": la versión a la que le dijiste "Ahora no".
     "actualizaciones": {"buscar": True, "ignorada": ""},
     # La barra de sesiones arriba al centro (barra.py): siempre a la vista (menos en pantalla completa);
@@ -280,18 +270,6 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     posicion = datos.get("posicion")
     if isinstance(posicion, list) and len(posicion) == 2 and all(isinstance(v, int) for v in posicion):
         config["posicion"] = posicion
-    celular = datos.get("celular")
-    if isinstance(celular, dict):
-        cel = config["celular"]
-        for clave, defecto in cel.items():
-            if clave != "estados" and type(celular.get(clave)) is type(defecto):
-                cel[clave] = celular[clave]
-        cel["minutos"] = min(60, max(1, cel["minutos"]))
-        cel["espera_permisos"] = min(ESPERA_TELEGRAM_MAX, max(60, cel["espera_permisos"]))
-        if isinstance(celular.get("estados"), dict):
-            for estado in cel["estados"]:
-                if isinstance(celular["estados"].get(estado), bool):
-                    cel["estados"][estado] = celular["estados"][estado]
     return config
 
 
@@ -353,16 +331,11 @@ def normalizar_estado(valor: str) -> str:
 
 
 def avisar_renovacion(config: dict) -> None:
-    """"Se renovaron tus tokens", en la pantalla y en Telegram. Sigue los interruptores del aviso de
+    """"Se renovaron tus tokens". Sigue los interruptores del aviso de
     evento; no se calla porque la terminal tenga el foco."""
     evento = {"hook_event_name": "Renovacion"}
     mensaje = t("¡Se renovaron tus tokens!")
     sonido = config["sonidos"].get("renovado", "ninguno") if config["sonido"] else ""
-    motivo_celular = motivo_para_no_mandar_al_celular(config, evento, "renovado", ventanas.segundos_inactivo())
-    if not motivo_celular:
-        mandar_al_celular({"estado": "renovado", "sesion": "renovacion", "mensaje": mensaje, "resumen": "",
-                           "meta": "", "aspecto": config["aspecto"], "imagen": config["imagen"],
-                           "gif": config["celular"]["gif"]})
     motivo = motivo_para_no_avisar(config, evento, "renovado", None, 0)
     if motivo:
         log(f"renovación del límite: no se avisa porque {motivo}")
@@ -600,7 +573,7 @@ def resumen_para(evento: dict) -> str:
 
 
 def detalle_permiso(evento: dict) -> str:
-    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (Telegram, la isla y el cartel),
+    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (la isla y el cartel),
     con lo invisible a la vista."""
     entrada = evento.get("tool_input") or {}
     return marcar_invisibles(next((entrada[c].strip() for c in ("command", "file_path", "url", "pattern",
@@ -723,32 +696,6 @@ def destinos_aviso(config: dict, isla_lista: bool) -> tuple[bool, bool]:
     donde = config["avisos_en"]
     a_isla = donde != "mascota" and isla_lista
     return donde != "isla" or not a_isla, a_isla
-
-
-def motivo_para_no_mandar_al_celular(config: dict, evento: dict, estado: str,
-                                     inactivo: float | None = None) -> str:
-    """Por qué este aviso no va a Telegram, o "" si va. inactivo: segundos sin tocar mouse ni teclado."""
-    cel = config["celular"]
-    if not (cel["activo"] and cel["llave"] and cel["conectado"]):
-        return "Telegram no está activado"
-    nombre = evento.get("hook_event_name") or ""
-    if nombre in config["eventos"] and not config["eventos"][nombre]:
-        return f"el evento {nombre} está desactivado"
-    if not cel["estados"].get(estado):
-        return f"Telegram no avisa «{estado}»"
-    if silenciada(config):
-        return "avisos silenciados"
-    nm = config["no_molestar"]
-    if nm["activo"] and en_franja(nm["desde"], nm["hasta"]):
-        return f"no molestar ({nm['desde']}-{nm['hasta']})"
-    if cel["solo_ausente"] and inactivo is not None and inactivo < cel["minutos"] * 60:
-        return f"estás en la compu (última actividad hace {inactivo:.0f} s)"
-    return ""
-
-
-def mandar_al_celular(aviso: dict) -> None:
-    """Lanza celular.py desacoplado: la conexión con Telegram nunca demora a Claude Code."""
-    lanzar_desacoplado([str(DIR / "celular.py"), "--aviso=" + json.dumps(aviso, ensure_ascii=False)])
 
 
 def aplicar_plantilla(plantilla: str, valores: dict) -> str:
@@ -2103,26 +2050,21 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.responder(None)  # que la terminal muestre su diálogo de siempre
 
         def revisar_permiso(self) -> None:
-            """El pedido se resolvió en otro lado (Telegram) o el hook dejó de esperar: el cartel pierde los
-            botones, dice qué pasó y se va."""
+            """El hook dejó de esperar (se contestó en la terminal o se cerró): el cartel se va."""
             conexion = self.conexion_permiso
             if not conexion:
                 return
             try:
                 if not conexion.poll(0):
                     return
-                mensaje = conexion.recv()
+                conexion.recv()
             except (EOFError, OSError):
-                mensaje = {}
+                pass
             self.conexion_permiso, self.respuesta = None, None
-            decision = mensaje.get("resuelto") if isinstance(mensaje, dict) else None
-            texto = {"allow": t("Permitido desde Telegram ✓"), "deny": t("Denegado desde Telegram")}.get(decision)
-            log(f"permiso: resuelto fuera de la mascota ({decision or 'sin respuesta'})")
-            self.cartel.medir(texto or self.mensaje, self.cartel.resumen)
+            log("permiso: el hook ya no espera")
+            self.cartel.medir(self.mensaje, self.cartel.resumen)
             self.maquetar()
-            self.total = self.restante = 1500 if texto else 0
-            if texto:
-                self.marcar_respuesta(decision)
+            self.total = self.restante = 0
             self.update()
 
         def menu_compania(self, donde) -> None:
@@ -2431,44 +2373,13 @@ def main() -> int:
                     "ventana": anfitriona,
                     "sonido": config["sonidos"].get("permiso", "ninguno") if config["sonido"] else ""}
 
-        chat, proy = "", ""
-        # Telegram decide aparte: aunque la mascota no se muestre (la terminal tiene el foco, una pregunta
-        # que se contesta en la terminal), el celular avisa si no estás en la compu. Las pruebas no van.
-        motivo_celular = ("es una prueba" if args.forzar or not evento else
-                          motivo_para_no_mandar_al_celular(config, evento, estado, ventanas.segundos_inactivo()))
-        # Un pedido de permiso de verdad va con los botones Permitir / Denegar (en vez del aviso común).
-        telegram = None
-        if (not motivo_celular and nombre == "PermissionRequest" and config["celular"]["permisos"]
-                and evento.get("tool_name") not in NO_SE_APRUEBAN):
-            chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
-                                                         or "", proyecto(evento)))
-            import celular
-            telegram = {"llave": config["celular"]["llave"], "idioma": config["idioma"],
-                        "espera": config["celular"]["espera_permisos"],
-                        "texto": celular.texto_permiso(mensaje_para(estado, evento), detalle_permiso(evento),
-                                                       " · ".join(d for d in (proy, chat if chat != proy else "") if d))}
-            celular.repetido(f"{evento.get('session_id') or ''}|permiso")  # el aviso común de este permiso no va
-            log(f"evento={nombre}: pedido de permiso a Telegram (espera {telegram['espera']} s)")
-        elif not motivo_celular:
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
-            datos_cel = [formato_duracion(duracion) if duracion is not None else "", proy if proy != chat else "", chat]
-            mandar_al_celular({"estado": estado, "sesion": evento.get("session_id") or "",
-                               "mensaje": args.mensaje or mensaje_configurado(estado, evento, config, chat, proy),
-                               "resumen": resumen_para(evento), "meta": " · ".join(d for d in datos_cel if d),
-                               "aspecto": config["aspecto"], "imagen": config["imagen"],
-                               "gif": config["celular"]["gif"]})
-            log(f"evento={nombre} estado={estado}: mandado a Telegram")
-        elif config["celular"]["activo"]:
-            log(f"evento={nombre} estado={estado}: no va a Telegram porque {motivo_celular}")
-
         if motivo and not silencioso:
             log(f"evento={nombre} estado={estado}: no se avisa porque {motivo}")
-            if telegram or isla:  # el cartel no se muestra, pero Telegram o la isla sí esperan
-                responder_permiso(None, config["espera_permiso"], telegram, isla)
+            if isla:  # el cartel no se muestra, pero la isla sí espera
+                responder_permiso(None, config["espera_permiso"], isla)
             return 0
 
-        if not chat and not proy:
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
+        chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
         contenido = config["contenido"]
         # Del dato más corto al más largo: si no entra, se corta el título del chat y no la duración.
         varias = sesiones_activas() > 1  # con varias sesiones a la vez, el proyecto se muestra siempre
@@ -2495,7 +2406,7 @@ def main() -> int:
             f"modo={aviso['modo']} tema={aviso['tema']} sonido={sonido or 'no'}"
             + (f" (silencioso: {motivo})" if silencioso else ""))
         if nombre == "PermissionRequest":
-            responder_permiso(aviso, config["espera_permiso"], telegram, isla)
+            responder_permiso(aviso, config["espera_permiso"], isla)
         elif silencioso:
             lanzar_ventana(aviso)
         else:
@@ -2546,25 +2457,21 @@ def direccion_permiso() -> str:
     return str(Path(tempfile.gettempdir()) / f"wavemascot-permiso-{os.getpid()}")
 
 
-def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = None,
-                      isla: dict | None = None) -> None:
+def responder_permiso(aviso: dict | None, espera: int, isla: dict | None = None) -> None:
     """PermissionRequest: espera tu respuesta en la Dynamic Island o en el cartel de la mascota (Permitir /
-    Denegar) y, si no estás en la compu, también en Telegram; lo primero que llegue se le devuelve a Claude
-    Code y el otro lado se entera (la isla y el cartel se cierran, el mensaje de Telegram pierde los botones).
+    Denegar) y se la devuelve a Claude Code.
     Si nadie responde a tiempo no se devuelve nada y decide el diálogo de siempre de la terminal.
 
     Si la isla toma el pedido (contesta que lo está mostrando), el cartel no sale: un solo par de botones.
-    aviso: el cartel de la mascota (None si no se muestra). telegram: {"llave", "texto", "idioma", "espera"}.
-    isla: lo que muestra la isla (ver main), None si no va."""
+    aviso: el cartel de la mascota (None si no se muestra). isla: lo que muestra la isla (ver main), None si no va."""
     from multiprocessing.connection import Listener
 
-    total = max(espera, telegram["espera"]) if telegram else espera
     resultado: dict = {}
     listo, candado = threading.Event(), threading.Lock()
     vista = threading.Event()   # la isla ya muestra el pedido
     fase = ["esperando"]        # de la isla: esperando -> tomada (lo muestra) o rendida (va el cartel)
     clave = ""                  # la del pedido: la isla la devuelve en cada respuesta
-    pendientes = [int(bool(aviso)) + int(bool(telegram)) + int(bool(isla))]
+    pendientes = [int(bool(aviso)) + int(bool(isla))]
 
     def decidir(decision: str, origen: str) -> None:
         with candado:
@@ -2582,7 +2489,7 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
         try:
             with oyente.accept() as conexion:
                 resultado["mostrado"] = True
-                fin = time.time() + total + 5
+                fin = time.time() + espera + 5
                 while time.time() < fin and not listo.is_set():
                     if conexion.poll(0.3):
                         mensaje = conexion.recv()
@@ -2590,33 +2497,8 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
                             decidir(mensaje["decision"], "mascota")
                         elif "decision" in mensaje:  # se fue sin elegir (se venció su cartel)
                             break
-                if resultado.get("origen") == "telegram":  # que el cartel diga que se resolvió en el celu
-                    conexion.send({"resuelto": resultado["decision"]})
         except (OSError, EOFError):
             pass
-        termino()
-
-    def por_telegram() -> None:
-        import celular
-        try:
-            resultado["telegram"] = celular.pedir_permiso(telegram["llave"], telegram["texto"], telegram["idioma"],
-                                                          telegram["espera"])
-        except celular.ErrorCelular as e:
-            log(f"permiso: no se pudo mandar a Telegram ({e})")
-            termino()
-            return
-        fin = time.time() + telegram["espera"]
-        while not listo.is_set() and time.time() < fin:
-            try:
-                decision = celular.esperar_permiso(telegram["llave"], resultado["telegram"],
-                                                   int(min(20, max(1, fin - time.time()))))
-            except celular.ErrorCelular as e:  # sin conexión un momento: se reintenta
-                log(f"permiso: Telegram no respondió ({e})")
-                time.sleep(3)
-                continue
-            if decision:
-                decidir(decision, "telegram")
-                return
         termino()
 
     def por_la_isla() -> None:
@@ -2647,10 +2529,8 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
         pedidos.borrar(PEDIDOS, os.getpid())
         termino()
 
-    hilo_mascota = direccion = None
+    direccion = None
     inicio = time.time()
-    if telegram:  # Telegram no espera a ver si la isla toma el pedido
-        threading.Thread(target=por_telegram, daemon=True).start()
     if isla:
         import pedidos
         try:
@@ -2671,42 +2551,31 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
             if aviso:
                 aviso = None
                 termino()  # el cartel no va a esperar nada
-    if aviso and listo.is_set():  # Telegram ya contestó mientras se esperaba a la isla: no hace falta cartel
-        aviso = None
     if aviso:
         direccion = direccion_permiso()
         oyente = Listener(direccion, authkey=CLAVE_PERMISO)
-        aviso.update(respuesta=direccion, duracion=total)
+        aviso.update(respuesta=direccion, duracion=espera)
         lanzar_ventana(aviso)
-        hilo_mascota = threading.Thread(target=por_la_mascota, daemon=True)
-        hilo_mascota.start()
-    # Si en 8 s no apareció el cartel ni salió el mensaje de Telegram, no se espera: decide la terminal.
+        threading.Thread(target=por_la_mascota, daemon=True).start()
+    # Si en 8 s no apareció el cartel ni lo tomó la isla, no se espera: decide la terminal.
     listo.wait(8)
-    if resultado.get("mostrado") or resultado.get("telegram"):
-        listo.wait(total + 5)
+    if resultado.get("mostrado"):
+        listo.wait(espera + 5)
     decision, origen = resultado.get("decision"), resultado.get("origen")
     if isla:
         import pedidos
         pedidos.borrar(PEDIDOS, os.getpid())  # la isla se cierra sola al no verlo más
-    if resultado.get("telegram") and origen != "telegram":
-        import celular
-        try:
-            celular.cerrar_permiso(telegram["llave"], resultado["telegram"], "compu" if decision else "vencido", decision)
-        except celular.ErrorCelular as e:
-            log(f"permiso: no se pudo cerrar el mensaje de Telegram ({e})")
-    if hilo_mascota:
-        hilo_mascota.join(1.5)  # le avisa al cartel si se resolvió por Telegram
     if direccion and os.name != "nt":
         try:
             os.unlink(direccion)  # el socket del permiso (os._exit no deja que lo borre multiprocessing)
         except OSError:
             pass
     if decision not in ("allow", "deny"):
-        log("permiso: sin respuesta en la mascota ni en Telegram, decide la terminal")
+        log("permiso: sin respuesta, decide la terminal")
         return
     salida = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": decision}}}
     if decision == "deny":
-        donde = {"telegram": "Telegram", "isla": "the WaveMascot Dynamic Island"}.get(origen, "WaveMascot")
+        donde = "the WaveMascot Dynamic Island" if origen == "isla" else "WaveMascot"
         salida["hookSpecificOutput"]["decision"]["message"] = f"The user denied it from {donde}."
     if sys.stdout:
         sys.stdout.write(json.dumps(salida))

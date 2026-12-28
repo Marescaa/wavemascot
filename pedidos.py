@@ -227,7 +227,7 @@ def pendientes(carpeta: Path, ahora: float, vivo=proceso_vivo) -> list[dict]:
             continue
         vence = datos.get("vence")
         if not isinstance(vence, (int, float)) or vence <= ahora:
-            continue  # se le pasó el tiempo a la isla; el hook lo borra al terminar (quizás espera a Telegram)
+            continue  # se le pasó el tiempo a la isla; el hook lo borra al terminar
         lista.append(datos)
     return sorted(lista, key=lambda d: (d.get("creado") or 0, d["pid"]))
 

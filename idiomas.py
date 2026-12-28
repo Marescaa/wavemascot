@@ -38,16 +38,11 @@ TEXTOS: dict[str, dict[str, str]] = {
     "La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota.": {"en": "The pill stretches with Allow and Deny instead of the mascot's card.", "pt": "A pílula se alonga com Permitir e Negar no lugar do cartão do mascote."},
     "El cartel de la mascota": {"en": "The mascot's card", "pt": "O cartão do mascote"},
     "Si la isla también aprueba permisos y está a la vista, el pedido va a la isla.": {"en": "If the island also approves permissions and is on screen, the request goes to the island.", "pt": "Se a ilha também aprova permissões e está à vista, o pedido vai para a ilha."},
-    "Te llega el comando completo con los botones Permitir y Denegar. Hace falta conectar Telegram en la sección Celular.": {"en": "You get the full command with Allow and Deny buttons. Telegram must be connected in the Phone section.", "pt": "Chega o comando completo com os botões Permitir e Negar. É preciso conectar o Telegram na seção Celular."},
     "Podés prender más de uno: vale la primera respuesta.": {"en": "You can turn on more than one: the first answer wins.", "pt": "Você pode ligar mais de um: vale a primeira resposta."},
-    "Esperar mi respuesta en la compu": {"en": "Wait for my answer on the computer", "pt": "Esperar minha resposta no computador"},
-    "Esperar mi respuesta en Telegram": {"en": "Wait for my answer on Telegram", "pt": "Esperar minha resposta no Telegram"},
     "Vida propia": {"en": "A life of its own", "pt": "Vida própria"},
     "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the Dock.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre o Dock."},
     "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre la barra de tareas.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the taskbar.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre a barra de tarefas."},
     "Qué muestra el cartel": {"en": "What the card shows", "pt": "O que o cartão mostra"},
-    "Aprobar permisos desde Telegram": {"en": "Approve permissions from Telegram", "pt": "Aprovar permissões pelo Telegram"},
-    "Elegir en Permisos": {"en": "Choose in Permissions", "pt": "Escolher em Permissões"},
     "En toda la app": {"en": "Across the app", "pt": "Em todo o app"},
     "Silencio en pantalla completa": {"en": "Quiet in full screen", "pt": "Silêncio em tela cheia"},
     "Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana maximizada no cuenta.": {"en": "Games, videos and presentations: no alerts show up and the Dynamic Island hides. A maximized window does not count.", "pt": "Jogos, vídeos e apresentações: não aparecem avisos e a Dynamic Island se esconde. Uma janela maximizada não conta."},
@@ -59,7 +54,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Avisos": {"en": "Alerts", "pt": "Avisos"},
     "Cuenco": {"en": "Singing bowl", "pt": "Taça tibetana"},
     "Cómo aparece": {"en": "How it appears", "pt": "Como aparece"},
-    "Elegir en Avisos": {"en": "Choose in Alerts", "pt": "Escolher em Avisos"},
     "Eventos": {"en": "Events", "pt": "Eventos"},
     "General": {"en": "General", "pt": "Geral"},
     "Idioma": {"en": "Language", "pt": "Idioma"},
@@ -67,8 +61,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "La mascota de siempre, dibujada a tu gusto: estilo, color, vestuario o una imagen propia.": {"en": "The usual mascot, drawn your way: style, color, outfits or your own image.", "pt": "O mascote de sempre, desenhado do seu jeito: estilo, cor, roupas ou uma imagem própria."},
     "Límite y Error se prenden y se apagan juntos en la pantalla.": {"en": "Limit and Error turn on and off together on screen.", "pt": "Limite e Erro ligam e desligam juntos na tela."},
     "Pantalla": {"en": "Screen", "pt": "Tela"},
-    "Para recibir avisos en el celular, conectá Telegram.": {"en": "To get alerts on your phone, connect Telegram.", "pt": "Para receber avisos no celular, conecte o Telegram."},
-    "Qué avisos te llegan": {"en": "Which alerts you get", "pt": "Quais avisos chegam"},
     "Siguiente": {"en": "Next", "pt": "Próximo"},
     "Tocá un evento para verlo en la vista previa.": {"en": "Click an event to see it in the preview.", "pt": "Clique em um evento para vê-lo na pré-visualização."},
     # --- avisos de la mascota --------------------------------------------------------
@@ -200,9 +192,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Aviso: aparece pela borda e vai embora sozinha. Companheira: vive sobre o Dock (arraste para onde "
               "quiser), cresce para avisar e dorme quando o limite de uso acaba."},
     "No molestar": {"en": "Do not disturb", "pt": "Não perturbe"},
-    "Silencia todos los avisos (pantalla, sonido y Telegram) hasta que lo apagues": {
-        "en": "Mutes every notification (screen, sound and Telegram) until you turn it off",
-        "pt": "Silencia todos os avisos (tela, som e Telegram) até você desligar"},
     "Silenciar entre": {"en": "Mute between", "pt": "Silenciar entre"},
     "y": {"en": "and", "pt": "e"},
     "Escribí la hora o cambiala con la ruedita del mouse o las flechas": {
@@ -430,69 +419,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "No se pudo completar:\n\n{error}": {"en": "Couldn't finish:\n\n{error}", "pt": "Não foi possível concluir:\n\n{error}"},
     "Listo.": {"en": "Done.", "pt": "Pronto."},
     # --- avisos al celular (Telegram) ----------------------------------------------------
-    "Te manda los avisos a Telegram, con Wave animada: te enterás aunque no estés en la compu. Te escribe el bot "
-    "oficial, @WaveNotificationBot.": {
-        "en": "Sends your notifications to Telegram, with Wave animated: you'll know even when you're away from the "
-              "computer. They come from the official bot, @WaveNotificationBot.",
-        "pt": "Manda os avisos para o Telegram, com o Wave animado: você fica sabendo mesmo longe do computador. "
-              "Quem escreve é o bot oficial, @WaveNotificationBot."},
-    "Conectar con Telegram": {"en": "Connect Telegram", "pt": "Conectar com o Telegram"},
-    "Tu código:": {"en": "Your code:", "pt": "Seu código:"},
-    "Abrir @WaveNotificationBot": {"en": "Open @WaveNotificationBot", "pt": "Abrir @WaveNotificationBot"},
-    "Copiar código": {"en": "Copy code", "pt": "Copiar código"},
-    "Cancelar": {"en": "Cancel", "pt": "Cancelar"},
-    "Se abre Telegram con el código listo: tocá «Iniciar» y listo. También podés escribirle el código al bot. "
-    "Vence en 15 minutos.": {
-        "en": "Telegram opens with the code ready: tap \u201cStart\u201d and you're done. You can also type the "
-              "code to the bot. It expires in 15 minutes.",
-        "pt": "O Telegram abre com o código pronto: toque em \u201cIniciar\u201d e pronto. Você também pode "
-              "escrever o código para o bot. Ele vence em 15 minutos."},
-    "Los avisos pasan por el servidor de WaveMascot para llegar a Telegram; no se guardan. Para dejar de "
-    "recibirlos: Desconectar, o mandale /stop al bot.": {
-        "en": "Notifications go through the WaveMascot server to reach Telegram; they aren't stored. To stop "
-              "them: Disconnect, or send /stop to the bot.",
-        "pt": "Os avisos passam pelo servidor do WaveMascot para chegar ao Telegram; não são guardados. Para "
-              "parar: Desconectar, ou mande /stop para o bot."},
-    "✓ Conectado al Telegram de {nombre}": {"en": "✓ Connected to {nombre}'s Telegram",
-                                            "pt": "✓ Conectado ao Telegram de {nombre}"},
-    "✓ Conectado a Telegram": {"en": "✓ Connected to Telegram", "pt": "✓ Conectado ao Telegram"},
-    "Sin conectar: tocá el botón, se abre Telegram y tocás «Iniciar».": {
-        "en": "Not connected: tap the button, Telegram opens and you tap \u201cStart\u201d.",
-        "pt": "Não conectado: toque no botão, o Telegram abre e você toca em \u201cIniciar\u201d."},
-    "Preparando tu código…": {"en": "Getting your code…", "pt": "Preparando seu código…"},
-    "El código venció. Tocá «Conectar con Telegram» para sacar otro.": {
-        "en": "The code expired. Tap \u201cConnect Telegram\u201d to get a new one.",
-        "pt": "O código venceu. Toque em \u201cConectar com o Telegram\u201d para gerar outro."},
-    "Esperando que le mandes el código al bot…": {"en": "Waiting for you to send the code to the bot…",
-                                                  "pt": "Esperando você mandar o código para o bot…"},
-    "No pude conectarme con el servidor de WaveMascot ({error}). Probá de nuevo en un rato.": {
-        "en": "Couldn't reach the WaveMascot server ({error}). Try again in a while.",
-        "pt": "Não consegui falar com o servidor do WaveMascot ({error}). Tente de novo daqui a pouco."},
-    "Telegram se desconectó (¿le mandaste /stop al bot?). Conectalo de nuevo cuando quieras.": {
-        "en": "Telegram got disconnected (did you send /stop to the bot?). Connect it again whenever you want.",
-        "pt": "O Telegram foi desconectado (você mandou /stop para o bot?). Conecte de novo quando quiser."},
-    "¿Dejar de mandar avisos a Telegram? Podés volver a conectarlo cuando quieras.": {
-        "en": "Stop sending notifications to Telegram? You can connect it again anytime.",
-        "pt": "Parar de mandar avisos para o Telegram? Você pode conectar de novo quando quiser."},
-    "Celular": {"en": "Phone", "pt": "Celular"},
-    "Telegram": {"en": "Telegram", "pt": "Telegram"},
-    "Mandarme los avisos a Telegram": {"en": "Send my notifications to Telegram", "pt": "Mandar os avisos para o Telegram"},
-    "Mandar un aviso de prueba": {"en": "Send a test notification", "pt": "Mandar um aviso de teste"},
-    "Desconectar": {"en": "Disconnect", "pt": "Desconectar"},
-    "Solo si no estoy usando la compu": {"en": "Only when I'm not using the computer",
-                                         "pt": "Só quando eu não estiver usando o computador"},
-    "Sin tocar el mouse ni el teclado por": {"en": "No mouse or keyboard for", "pt": "Sem mexer no mouse nem no teclado por"},
-    "Si estás en la compu te avisa solo la mascota, así no te llega todo dos veces. El silencio y el «no molestar» "
-    "también valen para Telegram.": {
-        "en": "When you're at the computer only the mascot lets you know, so you don't get everything twice. "
-              "Mute and Do Not Disturb apply to Telegram too.",
-        "pt": "Se você estiver no computador, só o mascote avisa, assim nada chega duas vezes. O silêncio e o "
-              "\u201cnão perturbe\u201d também valem para o Telegram."},
-    "Con Wave animada (GIF)": {"en": "With Wave animated (GIF)", "pt": "Com o Wave animado (GIF)"},
-    "✓ Mensaje enviado: mirá tu Telegram.": {"en": "✓ Message sent: check your Telegram.",
-                                            "pt": "✓ Mensagem enviada: olhe o seu Telegram."},
-    "No se pudo mandar ({error}).": {"en": "Couldn't send it ({error}).", "pt": "Não foi possível mandar ({error})."},
-    "Mandando…": {"en": "Sending…", "pt": "Mandando…"},
     # --- versiones nuevas (actualizacion.py) -----------------------------------------------
     "¡Hay una versión nueva de WaveMascot!": {"en": "There's a new version of WaveMascot!",
                                               "pt": "Tem uma versão nova do WaveMascot!"},
@@ -538,8 +464,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Você tem a versão {version}. Não consegui procurar uma nova ({error})."},
     # --- permisos desde Telegram --------------------------------------------------------------
     "Permisos": {"en": "Permissions", "pt": "Permissões"},
-    "Permitido desde Telegram ✓": {"en": "Allowed from Telegram ✓", "pt": "Permitido pelo Telegram ✓"},
-    "Denegado desde Telegram": {"en": "Denied from Telegram", "pt": "Negado pelo Telegram"},
     # Uso (paneles.py)
     "Analizando…": {
         "en": "Analyzing…",
@@ -887,4 +811,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     '1 propio': {
         "en": '1 of its own',
         "pt": '1 próprio'},
+    "Esperar mi respuesta": {"en": "Wait for my answer", "pt": "Esperar minha resposta"},
+    "Silencia todos los avisos (pantalla y sonido) hasta que lo apagues": {"en": "Mutes every notification (screen and sound) until you turn it off", "pt": "Silencia todos os avisos (tela e som) até você desligar"},
 }

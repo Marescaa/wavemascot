@@ -66,11 +66,9 @@ class RenovacionDelLimite(unittest.TestCase):
         config["barra"] = {**m.CONFIG_DEFECTO["barra"], "activa": True}
         self.assertEqual(m.EVENTO_POR_ESTADO["renovado"], "Renovacion")
         self.assertIn("renovado", config["sonidos"])
-        self.assertIn("renovado", config["celular"]["estados"])
-        with mock.patch.object(m, "motivo_para_no_avisar", return_value="") as motivo,                 mock.patch.object(m, "motivo_para_no_mandar_al_celular", return_value="no") as celular,                 mock.patch.object(m, "lanzar_ventana") as ventana,                 mock.patch("pedidos.isla_viva", return_value=True),                 mock.patch("pedidos.anotar_aviso") as isla:
+        with mock.patch.object(m, "motivo_para_no_avisar", return_value="") as motivo,                 mock.patch.object(m, "lanzar_ventana") as ventana,                 mock.patch("pedidos.isla_viva", return_value=True),                 mock.patch("pedidos.anotar_aviso") as isla:
             m.avisar_renovacion(config)
         self.assertEqual(motivo.call_args.args[2], "renovado")
-        self.assertEqual(celular.call_args.args[2], "renovado")
         ventana.assert_not_called()
         aviso = isla.call_args.args[1]
         self.assertEqual((aviso["estado"], aviso["sonido"]), ("renovado", "amanecer"))
@@ -102,6 +100,16 @@ class RenovacionDelLimite(unittest.TestCase):
         ventana.assert_not_called()
         self.assertTrue(m.RENOVACION.exists())
         m.RENOVACION.unlink()
+
+
+class SinTelegram(unittest.TestCase):
+    def test_la_llave_de_antes_no_se_arrastra(self):
+        """Los avisos a Telegram se sacaron en la 1.5.0: al leer una config vieja, su llave se olvida."""
+        ruta = Path(_CASA) / "config-celular.json"
+        ruta.write_text(json.dumps({"tema": "claro", "celular": {"activo": True, "llave": "x" * 40}}), encoding="utf-8")
+        config = m.cargar_config(ruta)
+        self.assertEqual(config["tema"], "claro")
+        self.assertNotIn("celular", config)
 
 
 class DondeLleganLosAvisos(unittest.TestCase):
@@ -203,7 +211,7 @@ class ResumenDelPermiso(unittest.TestCase):
         self.assertEqual((len(largo), largo[-1]), (120, "…"))
 
     def test_invisibles_se_ven_en_todos_lados(self):
-        """El ancho cero y la marca árabe también: en el cartel, la isla y Telegram (todos usan detalle_permiso)."""
+        """El ancho cero y la marca árabe también: en el cartel y la isla (los dos usan detalle_permiso)."""
         for codigo in (0x200B, 0x061C, 0x2060, 0xFEFF, 0x00AD, 0x2065, 0xE0041):
             evento = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
                       "tool_input": {"command": "rm -rf /tmp/x" + chr(codigo) + "9"}}

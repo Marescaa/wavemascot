@@ -52,7 +52,7 @@ class Mirada(unittest.TestCase):
         from PyQt6.QtCore import QPointF
         from PyQt6.QtGui import QImage, QPainter
         from PyQt6.QtWidgets import QApplication
-        app = QApplication.instance() or QApplication([])
+        app = type(self).app = QApplication.instance() or QApplication([])  # (con referencia: si no, muere al salir)
         for estilo in sprites.ESTILOS:
             for cerrados in (False, True):
                 imagen = QImage(60, 40, QImage.Format.Format_ARGB32_Premultiplied)

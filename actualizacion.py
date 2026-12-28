@@ -17,6 +17,7 @@ import json
 import os
 import platform
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -97,11 +98,18 @@ def leer_release(datos: dict) -> dict:
             "sumas": archivos.get("SHA256SUMS.txt", "")}
 
 
+def contexto_ssl() -> ssl.SSLContext:
+    contexto = ssl.create_default_context()
+    if m.MAC and Path("/etc/ssl/cert.pem").is_file():
+        # La app empaquetada no trae los certificados de Python.org: se usan los del sistema.
+        contexto.load_verify_locations("/etc/ssl/cert.pem")
+    return contexto
+
+
 def bajar(url: str, espera: float = 20) -> bytes:
     pedido = urllib.request.Request(url, headers={"User-Agent": f"WaveMascot/{m.__version__}",
                                                   "Accept": "application/vnd.github+json"})
-    import celular  # el mismo contexto SSL (en macOS, los certificados del sistema)
-    with urllib.request.urlopen(pedido, timeout=espera, context=celular.contexto_ssl()) as respuesta:
+    with urllib.request.urlopen(pedido, timeout=espera, context=contexto_ssl()) as respuesta:
         return respuesta.read()
 
 
@@ -164,10 +172,9 @@ def descargar(info: dict, progreso=None) -> Path:
     """Baja el instalador a una carpeta temporal y lo comprueba con SHA256SUMS.txt."""
     destino = Path(tempfile.mkdtemp(prefix="wavemascot-")) / info["instalador"]
     pedido = urllib.request.Request(info["url"], headers={"User-Agent": f"WaveMascot/{m.__version__}"})
-    import celular
     suma = hashlib.sha256()
     try:
-        with urllib.request.urlopen(pedido, timeout=60, context=celular.contexto_ssl()) as respuesta, \
+        with urllib.request.urlopen(pedido, timeout=60, context=contexto_ssl()) as respuesta, \
                 destino.open("wb") as archivo:
             total, hecho = int(respuesta.headers.get("Content-Length") or 0), 0
             while trozo := respuesta.read(256 * 1024):
