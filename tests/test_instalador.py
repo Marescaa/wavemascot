@@ -88,6 +88,14 @@ class Instalador(unittest.TestCase):
         instalador.conservar_mascota({"version": "1.4.13"})
         self.assertEqual(config.read_text(encoding="utf-8"), '{"tema": "claro"}')
 
+    def test_actualizar_borra_la_llave_de_telegram(self):
+        carpeta = Path(self.tmp.name) / ".wavemascot"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "config.json").write_text(json.dumps({"tema": "claro", "celular": {"llave": "secreta"}}), encoding="utf-8")
+        self.instalar()
+        self.assertEqual(json.loads((carpeta / "config.json").read_text(encoding="utf-8")), {"tema": "claro"})
+        self.assertFalse([a for a in carpeta.rglob("*") if a.is_file() and "secreta" in a.read_text("utf-8", "ignore")])
+
     def instalar(self):
         return instalador.configurar("fuente", self.destino, self.claude, sin_inicio=True)
 

@@ -2,7 +2,8 @@
 
 La isla y Uso leen los transcripts de ~/.claude/projects. Para las capturas no se leen los tuyos:
 se escribe medio año de sesiones de mentira (proyectos, turnos, tokens, herramientas y listas de tareas) en la
-carpeta de usuario temporal, más tres sesiones "de ahora" (dos trabajando y una en espera) para la isla.
+carpeta de usuario temporal, más las sesiones "de ahora" para la isla: dos de Claude Code trabajando, y una de Codex
+y otra de Cursor en espera (otros_agentes).
 Todo sale de una semilla fija: las capturas no cambian entre una corrida y otra salvo por la hora.
 """
 
@@ -24,13 +25,13 @@ HERRAMIENTAS = [("Read", 8), ("Edit", 6), ("Bash", 5), ("Grep", 4), ("Write", 2)
 # Las sesiones de ahora, por idioma: (proyecto, título, estado)
 AHORA = {
     "en": [("shop-frontend", "Add checkout with saved cards"), ("payments-api", "Fix the flaky webhook tests"),
-           ("recipes-app", "Translate onboarding to Portuguese")],
+           ("recipes-app", "Translate onboarding to Portuguese"), ("blog", "New post about caching")],
     "es": [("shop-frontend", "Agregar el pago con tarjetas guardadas"),
            ("payments-api", "Arreglar los tests del webhook que fallan"),
-           ("recipes-app", "Traducir el onboarding al portugués")],
+           ("recipes-app", "Traducir el onboarding al portugués"), ("blog", "Nota nueva sobre la caché")],
     "pt": [("shop-frontend", "Adicionar pagamento com cartões salvos"),
            ("payments-api", "Corrigir os testes instáveis do webhook"),
-           ("recipes-app", "Traduzir o onboarding para português")],
+           ("recipes-app", "Traduzir o onboarding para português"), ("blog", "Post novo sobre cache")],
 }
 
 
@@ -180,9 +181,9 @@ def historia(raiz: Path, ahora: float, semilla: int = 7) -> None:
 
 
 def sesiones_de_ahora(raiz: Path, ahora: float, idioma: str, semilla: int = 11) -> None:
-    """Dos sesiones trabajando (una con lista de tareas, otra con un subagente) y una en espera."""
+    """Dos sesiones trabajando: una con lista de tareas, otra con un subagente."""
     az = random.Random(semilla)
-    (p1, t1), (p2, t2), (p3, t3) = AHORA[idioma]
+    (p1, t1), (p2, t2), *_ = AHORA[idioma]
 
     # 1) Trabajando hace 2 min 40 s, con la lista de tareas por la mitad
     e = Escritor(az, "a1" * 16, p1)
@@ -219,14 +220,27 @@ def sesiones_de_ahora(raiz: Path, ahora: float, idioma: str, semilla: int = 11) 
     sub.guardar(agentes, ahora - 4)
     (agentes / "agent-explore.meta.json").write_text(json.dumps({"finished": False}))
 
-    # 3) En espera: terminó hace 6 minutos
-    e = Escritor(az, "d4" * 16, p3)
-    e.titulo(t3)
-    t = ahora - 40 * 60
-    for _ in range(3):
-        t = e.turno(t, duracion_turno(az)) + az.uniform(60, 200)
-    fin = e.turno(ahora - 6 * 60 - 240, 240)
-    e.guardar(carpeta_de(raiz, p3), fin)
+
+def otros_agentes(casa: Path, ahora: float, idioma: str) -> None:
+    """Una sesión de Codex y otra de Cursor, en espera, en la carpeta de usuario temporal."""
+    (p1, t1), (p2, t2) = AHORA[idioma][2:]
+    ident = "019a0000-0000-7000-8000-000000000001"
+    fin = ahora - 6 * 60
+    uso = {"input_tokens": 212_000, "cached_input_tokens": 168_000, "output_tokens": 9_400}
+    lineas = [(fin - 900, "session_meta", {"id": ident, "session_id": ident, "cwd": f"/home/dev/code/{p1}", "source": "cli"}),
+              (fin - 240, "event_msg", {"type": "task_started"}),
+              (fin - 240, "event_msg", {"type": "user_message", "message": t1}),
+              (fin, "event_msg", {"type": "token_count", "info": {"total_token_usage": uso, "last_token_usage": uso}}),
+              (fin, "event_msg", {"type": "task_complete"})]
+    ruta = casa / ".codex" / "sessions" / f"{datetime.fromtimestamp(ahora):%Y/%m/%d}" / f"rollout-{ident}.jsonl"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text("".join(json.dumps({"timestamp": iso(t), "type": tipo, "payload": datos}) + "\n"
+                            for t, tipo, datos in lineas), encoding="utf-8")
+    os.utime(ruta, (fin, fin))
+    ruta = casa / ".wavemascot" / "cursor" / "demo.json"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps({"titulo": t2, "cwd": f"/home/dev/code/{p2}", "inicio": ahora - 1500,
+                                "prompt": ahora - 700, "fin": ahora - 11 * 60}, ensure_ascii=False), encoding="utf-8")
 
 
 def escribir(raiz: Path, idioma: str = "en", ahora: float | None = None) -> None:

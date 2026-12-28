@@ -44,7 +44,7 @@ except ImportError:  # sin idiomas.py al lado (p. ej. un desinstalador copiado s
     def t(texto: str, **datos) -> str:
         return texto.format(**datos) if datos else texto
 
-VERSION = "1.4.13"
+VERSION = "1.5.0"
 NOMBRE = "WaveMascot"
 CONGELADO = getattr(sys, "frozen", False)
 MAC, LINUX = sys.platform == "darwin", sys.platform.startswith("linux")
@@ -246,8 +246,8 @@ def separar_hooks(grupos: list, es_quitable) -> tuple[list, list]:
 
 def agregar_hooks(settings: dict, tipo: str, destino: Path, tambien=(), eventos=None,
                   agente: str = "") -> tuple[dict, dict]:
-    """Devuelve (settings con los hooks de esos eventos (por defecto HOOKS, los de Claude Code), hooks de versiones anteriores de la mascota que se
-    reemplazaron). Los reemplazados vuelven a su lugar al desinstalar. tambien: otras carpetas de esta
+    """Devuelve (settings con los hooks de esos eventos (por defecto HOOKS, los de Claude Code), hooks de versiones
+    anteriores de la mascota que se reemplazaron). Los reemplazados vuelven a su lugar al desinstalar. tambien: otras carpetas de esta
     misma instalación (WaveMascot.app que se movió de lugar), cuyos hooks no hay que reponer."""
     s = json.loads(json.dumps(settings))  # copia: el original no se toca
     if not isinstance(s.get("hooks"), dict):
@@ -551,6 +551,19 @@ def conservar_mascota(anterior: dict) -> None:
         pass  # sin eso arranca con los valores nuevos: no frena la instalación
 
 
+def olvidar_telegram() -> None:
+    """Los avisos a Telegram se sacaron en la 1.5.0: la llave que vinculaba esta compu con el bot no queda guardada."""
+    ruta = Path.home() / ".wavemascot" / "config.json"
+    try:
+        config = leer_json(ruta)
+        if config and config.pop("celular", None) is not None:
+            temporal = ruta.with_name(f"{ruta.name}.{os.getpid()}.tmp")  # sin backup: la llave seguiría ahí
+            temporal.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            os.replace(temporal, ruta)
+    except (ErrorInstalacion, OSError):
+        pass  # la app igual ya no la lee
+
+
 def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False) -> list[str]:
     """Hooks, /wavemascot, accesos directos y manifiesto (los archivos ya tienen que estar en destino)."""
     destino, claude_dir = destino.resolve(), claude_dir.resolve()
@@ -559,6 +572,7 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
     base = previo or {}
     anterior = leer_json(ruta_manifiesto(destino)) or {}  # reinstalar conserva lo que había ANTES de la 1.ª vez
     conservar_mascota(anterior)
+    olvidar_telegram()
     # macOS: si la app estaba instalada en otro lugar, sus hooks y su LaunchAgent son de esta misma instalación.
     otra = Path(anterior["destino"]) if anterior.get("destino") and anterior.get("tipo") == tipo else None
     otras = [otra] if otra and otra != destino else []

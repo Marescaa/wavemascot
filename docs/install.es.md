@@ -2,8 +2,11 @@
 
 [← Volver al README](../README.es.md) · [English](install.md) · **Español** · [Português](install.pt.md)
 
-Necesitás [Claude Code](https://docs.claude.com/en/docs/claude-code) (CLI, extensión o app de escritorio) y Windows
-10 u 11, o macOS 13 (Ventura) o superior.
+Necesitás [Claude Code](https://docs.claude.com/en/docs/claude-code) (CLI, extensión o app de escritorio), Codex o
+Cursor, y Windows 10 u 11, macOS 13 (Ventura) o superior, o [Linux](#linux).
+
+**Con Codex** hay un paso más después de instalar: abrí Codex, escribí `/hooks` y aprobá los de WaveMascot. Si instalás
+Codex más adelante, tocá **Conectar** en **Ajustes → General**.
 
 ## Windows
 
@@ -12,7 +15,7 @@ Necesitás [Claude Code](https://docs.claude.com/en/docs/claude-code) (CLI, exte
 1. **[Descargá `WaveMascot-Setup.exe`](../../../releases/latest/download/WaveMascot-Setup.exe)** (siempre la
    última versión; también está en [Releases](../../../releases/latest)).
 2. Abrilo y tocá **Sí**. Se instala en `%LOCALAPPDATA%\Programs\WaveMascot`, sin permisos de administrador.
-3. Listo: la próxima vez que Claude Code termine, aparece la mascota. Si ya tenías Claude Code abierto, no hace falta
+3. Listo: la próxima vez que un chat termine, te avisa la isla. Si ya tenías Claude Code abierto, no hace falta
    reiniciarlo. Para verla en español, abrí los ajustes y elegí la banderita.
 
 > Windows SmartScreen puede mostrar «Windows protegió su PC». Elegí **Más información → Ejecutar de todas formas**,
@@ -88,16 +91,59 @@ cd wavemascot
 `--python <ruta a python3>`, `--destination <carpeta>`, `--no-startup` (sin ícono en la barra de menús al iniciar
 sesión).
 
+## Linux
+
+Anda en distribuciones de 64 bits de 2022 en adelante (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36, Arch…), Intel/AMD
+o ARM.
+
+### Opción A: el paquete (recomendada, no necesita Python)
+
+1. Bajá el archivo de tu compu: **[`WaveMascot-Linux-x86_64.tar.gz`](../../../releases/latest/download/WaveMascot-Linux-x86_64.tar.gz)** (Intel o AMD,
+   casi todas las PC) o **[`WaveMascot-Linux-arm64.tar.gz`](../../../releases/latest/download/WaveMascot-Linux-arm64.tar.gz)** (ARM).
+2. En la carpeta donde lo bajaste:
+
+   ```bash
+   tar xzf WaveMascot-Linux-*.tar.gz
+   ./WaveMascot/WaveMascot instalar
+   ```
+
+   Se instala en `~/.local/share/WaveMascot`, sin `sudo`, y lo que descomprimiste se puede borrar. También podés abrir
+   `WaveMascot` con doble clic: pregunta antes de instalar.
+3. Listo: la isla se abre cuando hay un chat activo. Los ajustes están en el menú de aplicaciones, en **WaveMascot**.
+
+Para actualizar, hacé lo mismo con el archivo nuevo.
+
+### Opción B: desde el código fuente (Python 3.10 o superior)
+
+```bash
+git clone https://github.com/Marescaa/wavemascot.git
+cd wavemascot
+./install.sh
+```
+
+Necesita el módulo `venv` de Python (en Debian y Ubuntu, `sudo apt install python3-venv`) y las bibliotecas de Qt para X11
+(en Debian y Ubuntu, `sudo apt install libxcb-cursor0`; el paquete de la opción A ya las trae).
+
+### X11 y Wayland
+
+La isla tiene que elegir su lugar en la pantalla y Wayland no se lo permite a las ventanas, así que en Wayland corre a
+través de XWayland, que casi todos los escritorios traen. Ahí, con las terminales que son ventanas nativas de Wayland
+(GNOME Terminal, Konsole, kitty…), el clic en una sesión no puede traer su ventana al frente, y WaveMascot no puede saber
+si ya la estás mirando ni si hay algo nativo en pantalla completa. En X11 todo eso anda.
+
+GNOME no muestra íconos junto al reloj sin una extensión: abrí los ajustes desde el menú de aplicaciones, el engranaje de
+la isla o `/wavemascot`.
+
 ## Qué hace el instalador en tu compu
 
 - **Copia el programa** a `%LOCALAPPDATA%\Programs\WaveMascot` (Windows) o deja la app en **Aplicaciones** (Mac; si
-  la abrís directo desde el `.dmg`, se copia sola ahí).
+  la abrís directo desde el `.dmg`, se copia sola ahí). En Linux, `~/.local/share/WaveMascot`.
 - **Conecta a Wave con Claude Code**: agrega unas líneas (los *hooks*) a `~/.claude/settings.json` para que Claude
-  Code la llame cuando termina o necesita algo. Lo que ya tenías en ese archivo no se toca, y antes de cambiarlo se
-  guarda una copia de seguridad.
+  Code la llame cuando termina o necesita algo. Si tenés Codex, hace lo mismo en `~/.codex/hooks.json`. Lo que ya tenías
+  en esos archivos no se toca, y antes de cambiarlos se guarda una copia de seguridad.
 - **Crea el comando `/wavemascot`**, que abre los ajustes desde Claude Code.
-- **Pone el ícono de Wave junto al reloj** (Windows) o **en la barra de menús** (Mac, como ítem de inicio) cada vez
-  que prendés la compu.
+- **Pone el ícono de Wave junto al reloj** (Windows, Linux) o **en la barra de menús** (Mac, como ítem de inicio)
+  cada vez que prendés la compu.
 
 No pide permisos de administrador, y si la desinstalás, todo vuelve a quedar como estaba.
 
@@ -114,8 +160,11 @@ No pide permisos de administrador, y si la desinstalás, todo vuelve a quedar co
   dos formas). Si solo arrastrás la app a la papelera, Claude Code sigue andando normal: sus hooks no hacen nada
   mientras la app no esté.
 
-La desinstalación cierra la mascota, quita **solo sus hooks** de `~/.claude/settings.json` (con backup previo; los
-tuyos quedan exactamente como estaban), borra `/wavemascot`, los accesos directos y el programa. Tu configuración en
+- **Linux**: menú de aplicaciones → clic derecho en *WaveMascot* → **Desinstalar WaveMascot**, o
+  `~/.local/share/WaveMascot/WaveMascot desinstalar`. Desde el código: `./uninstall.sh`.
+
+La desinstalación cierra la mascota, quita **solo sus hooks** de `~/.claude/settings.json` y `~/.codex/hooks.json` (con
+backup previo; los tuyos quedan exactamente como estaban), borra `/wavemascot`, los accesos directos y el programa. Tu configuración en
 `~/.wavemascot` se conserva; para borrarla también: `uninstall.ps1 -BorrarConfig` o `uninstall.sh --delete-settings`.
 
 ## Problemas frecuentes
@@ -130,6 +179,11 @@ tuyos quedan exactamente como estaban), borra `/wavemascot`, los accesos directo
   alguna otra app de la barra o abrí los ajustes con `/wavemascot`. Si lo cerraste, abrí WaveMascot desde Aplicaciones.
 - **Mac: me llegan dos avisos**: apagá las notificaciones de tu terminal o de la app de Claude en **Ajustes del
   Sistema → Notificaciones**, así te avisa solo Wave.
-- **Telegram: no llega nada**: por defecto los avisos solo van al celular si hace 3 minutos que no usás la compu;
-  apagá «Solo si no estoy usando la compu» para probar. Si bloqueaste el bot o le mandaste `/stop`, volvé a conectar
-  desde la pestaña **Celular**.
+- **Codex: no llega nada**: abrí Codex, escribí `/hooks` y aprobá los de WaveMascot. En **Ajustes → General** dice si está
+  conectado. Codex no les cuenta a otras apps los errores ni los límites de uso, así que de eso no hay avisos.
+- **Cursor: no llega nada**: corre los hooks de Claude Code solo si está prendido **Include Third-Party Plugins, Skills, and Other Configs**
+  en sus ajustes, en Agents (viene prendido).
+- **Cursor: no pide permiso en la isla**: Cursor no deja que otra app conteste; permití o denegá ahí.
+- **Linux: la isla no se abre**: corré `~/.local/share/WaveMascot/WaveMascot bandeja` en una terminal para ver el error. En
+  Wayland, fijate que esté XWayland (`echo $DISPLAY` tiene que mostrar algo).
+- **Linux: bordes dentados**: tu escritorio no tiene compositor, y sin eso no hay transparencias. Anda igual.

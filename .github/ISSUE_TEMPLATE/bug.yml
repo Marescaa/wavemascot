@@ -42,6 +42,8 @@ body:
         - Windows install.ps1 (source)
         - Mac app (.dmg)
         - Mac install.sh (source)
+        - Linux package (.tar.gz)
+        - Linux install.sh (source)
         - By hand
     validations:
       required: true
@@ -57,8 +59,8 @@ body:
     id: windows
     attributes:
       label: System
-      description: Windows or macOS version (on Mac, also Apple chip or Intel).
-      placeholder: "Windows 11 23H2 / macOS 15.3, Apple M2"
+      description: Windows, macOS or Linux version (on Mac, also Apple chip or Intel; on Linux, the desktop and X11 or Wayland).
+      placeholder: "Windows 11 23H2 / macOS 15.3, Apple M2 / Ubuntu 24.04, GNOME on Wayland"
   - type: dropdown
     id: claude
     attributes:

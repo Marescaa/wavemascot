@@ -6,8 +6,7 @@ Tudo aqui é desenhado pelo próprio app ([`tools/capturas.py`](../tools/captura
 Island e a janela de configurações reais. As sessões e os números de uso são inventados.
 
 **Conteúdo:** [Avisos](#avisos) · [Dynamic Island](#dynamic-island) · [Estilos](#estilos) · [Roupas](#roupas) ·
-[No seu celular](#no-seu-celular) · [Conectar o Telegram](#conectar-o-telegram) · [Configurações](#configurações) ·
-[Tema claro](#tema-claro)
+[Configurações](#configurações) · [Tema claro](#tema-claro)
 
 ## Avisos
 
@@ -21,7 +20,7 @@ Cada estado tem sua animação, seu som e seus botões.
 ### Aviso de versão nova
 
 Quando sai uma versão nova, o Wave avisa uma vez. No Windows, **Atualizar** baixa, verifica e instala mantendo as suas
-configurações; no Mac abre a página de download.
+configurações; no Mac e no Linux abre a página de download.
 
 <img src="capturas/pt/aviso-actualizacion.gif" width="250" alt="Aviso de versão nova com os botões Atualizar e Agora não">
 
@@ -31,7 +30,8 @@ configurações; no Mac abre a página de download.
 
 ## Dynamic Island
 
-A pílula de vidro no topo da tela. Passe o mouse e ela se estica com todas as sessões do Claude Code.
+A pílula de vidro no topo da tela. Passe o mouse e ela se estica com todas as sessões do Claude Code, do
+Codex e do Cursor.
 
 <img src="capturas/pt/isla.gif" width="640" alt="A Dynamic Island se abrindo ao passar o mouse e fechando de novo">
 
@@ -51,7 +51,7 @@ A pílula de vidro no topo da tela. Passe o mouse e ela se estica com todas as s
 
 <img src="capturas/pt/isla-raya.png" width="640" alt="A ilha reduzida a um risquinho no topo da tela">
 
-<sub>A área de trabalho atrás, o desfoque e as sessões são inventados para a imagem; a ilha é a real, desenhada pelo app. No Windows o desfoque é real; no Mac o vidro é tingido.</sub>
+<sub>A área de trabalho atrás, o desfoque e as sessões são inventados para a imagem; a ilha é a real, desenhada pelo app. No Windows o desfoque é real; no Mac e no Linux o vidro é tingido.</sub>
 
 ## Estilos
 
@@ -69,29 +69,13 @@ Cabeças, roupas e acessórios funcionam com todos os estilos.
 
 <img src="vestuario.gif" width="760" alt="Seis combinações de roupas">
 
-## No seu celular
-
-Os avisos chegam ao Telegram com o Wave animado, e os pedidos de permissão trazem **Permitir** e **Negar**.
-Grátis para todos.
-
-<img src="capturas/pt/telegram.gif" width="320" alt="Chat do Telegram: um aviso com o Wave animado e uma permissão aprovada">
-
-<sub>Ilustração: o visual do Telegram é recriado; o GIF do Wave e os textos são os reais.</sub>
-
-## Conectar o Telegram
-
-| | |
-|:---:|:---:|
-| <img src="capturas/pt/ajustes-3-celular.png" width="380" alt="Seção Celular antes de conectar"><br>**Antes de conectar**: um botão e você toca em Iniciar no bot | <img src="capturas/pt/celular-conectado.png" width="380" alt="Seção Celular conectada"><br>**Conectado**: quando mandar e com o Wave animado; quais avisos e Permitir/Negar se escolhem em Avisos e Permissões |
-
 ## Configurações
 
 | | |
 |:---:|:---:|
-| <img src="capturas/pt/ajustes-1-avisos.png" width="380" alt="Seção Avisos"><br>**Avisos** | <img src="capturas/pt/ajustes-2-permisos.png" width="380" alt="Seção Permissões"><br>**Permissões** |
-| <img src="capturas/pt/ajustes-3-celular.png" width="380" alt="Seção Celular"><br>**Celular** | <img src="capturas/pt/ajustes-4-isla.png" width="380" alt="Seção Dynamic Island"><br>**Dynamic Island** |
-| <img src="capturas/pt/ajustes-5-uso.png" width="380" alt="Seção Uso"><br>**Uso** | <img src="capturas/pt/ajustes-7-mascota.png" width="380" alt="Seção Aparência"><br>**Aparência** |
-| <img src="capturas/pt/ajustes-8-cartel.png" width="380" alt="Seção Como aparece"><br>**Como aparece** | <img src="capturas/pt/ajustes-9-general.png" width="380" alt="Seção Geral"><br>**Geral** |
+| <img src="capturas/pt/ajustes-avisos.png" width="380" alt="Seção Avisos"><br>**Avisos** | <img src="capturas/pt/ajustes-permisos.png" width="380" alt="Seção Permissões"><br>**Permissões** |
+| <img src="capturas/pt/ajustes-isla.png" width="380" alt="Seção Dynamic Island"><br>**Dynamic Island** | <img src="capturas/pt/ajustes-uso.png" width="380" alt="Seção Uso"><br>**Uso** |
+| <img src="capturas/pt/ajustes-mascota.png" width="380" alt="Seção Mascote"><br>**Mascote** | <img src="capturas/pt/ajustes-general.png" width="380" alt="Seção Geral"><br>**Geral** |
 
 <sub>A janela é a real; a área de trabalho desfocada atrás, os cantos arredondados, a sombra e os números de uso são recriados.</sub>
 

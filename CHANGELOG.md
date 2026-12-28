@@ -3,6 +3,43 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-28
+
+WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends anything outside your computer.
+
+### Added
+
+- **Linux**: a `.tar.gz` for Intel/AMD and ARM that installs without `sudo`, plus `install.sh` from source. It runs on X11
+  and, on Wayland, through XWayland. With terminals that are native Wayland windows, clicking a session can't bring its
+  window to the front.
+- **Codex**: its sessions on the island (title, tokens, plan and time left), an alert when it finishes, and Allow / Deny.
+  Open Codex once and approve WaveMascot's hooks with `/hooks`. It doesn't report errors or usage limits to other apps, so
+  there are no alerts for those.
+- **Cursor**: its sessions on the island and an alert when it finishes, with nothing to set up. Cursor doesn't let other
+  apps answer its permission requests: those stay in Cursor.
+- **"Works with" in Settings → General**: what WaveMascot is connected to and what's missing, if anything.
+- **A switch for the mascot** in Settings → Mascot. Turned off, everything goes through the Dynamic Island.
+
+### Changed
+
+- **New installs start with just the Dynamic Island**, with the mascot turned off. If you already use WaveMascot, yours
+  stays as you had it.
+- **The mascot takes one short section instead of two**: the switch, style, color and corner, with the rest under Advanced.
+- **Settings and README say exactly what uses the internet**: asking GitHub for the latest version (you can turn it off) and
+  a `git fetch` of your own repositories while the Projects section is open.
+
+### Removed
+
+- **Alerts and permissions on Telegram**, with the Phone section and the server's code. Updating deletes the key that linked
+  your computer to the bot. To unlink the chat on the bot's side too, send it `/stop`. The code is still in the
+  [`con-telegram`](https://github.com/Marescaa/wavemascot/tree/con-telegram) branch.
+- **Mascot options almost nobody needs**: your own image, random look, take everything off, custom alert texts, what the
+  card shows (only the summary can be turned off now), "a life of its own" and "the eyes follow the mouse" (both always on).
+
+### Fixed
+
+- With the mascot turned off, permission requests still reach the Dynamic Island.
+
 ## [1.4.13] - 2026-12-10
 
 ### Added
