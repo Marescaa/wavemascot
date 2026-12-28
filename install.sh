@@ -9,7 +9,8 @@
 #   ./install.sh
 #   ./install.sh --python /opt/homebrew/bin/python3.13 --no-startup
 #
-# Options: --destination DIR, --claude-dir DIR, --python PATH, --no-startup (don't open it at login).
+# Options: --destination DIR, --claude-dir DIR, --python PATH, --no-startup (don't open it at login),
+#          --no-extension (GNOME: without the extension that reads the focus and full screen).
 set -euo pipefail
 
 origen="$(cd "$(dirname "$0")" && pwd)"
@@ -23,17 +24,19 @@ fi
 claude_dir="$HOME/.claude"
 python=""
 sin_inicio=""
+sin_extension=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --destination|--destino) destino="$2"; shift 2 ;;
     --claude-dir) claude_dir="$2"; shift 2 ;;
     --python) python="$2"; shift 2 ;;
     --no-startup|--sin-inicio) sin_inicio="--sin-inicio"; shift ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --no-extension|--sin-extension) sin_extension="--sin-extension"; shift ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
-archivos=(mascota.py ajustes.py bandeja.py sprites.py ventanas.py instalador.py idiomas.py actualizacion.py marco.py animacion.py seguimiento.py agentes.py otras_sesiones.py barra.py estadisticas.py paneles.py ojos.py pedidos.py aviso_isla.py repos.py proyectos.py wrapped.py uninstall.sh
+archivos=(mascota.py ajustes.py bandeja.py sprites.py ventanas.py ventanas_linux.py ventana_ajustada.py instalador.py idiomas.py actualizacion.py marco.py animacion.py seguimiento.py agentes.py otras_sesiones.py barra.py estadisticas.py paneles.py ojos.py pedidos.py aviso_isla.py repos.py proyectos.py wrapped.py uninstall.sh
           requirements.txt LICENSE)
 
 buscar_python() {
@@ -65,6 +68,8 @@ if [ "$(cd "$destino" && pwd)" != "$origen" ]; then
   done
   rm -rf "$destino/assets"
   cp -R "$origen/assets" "$destino/assets"
+  rm -rf "$destino/gnome"
+  if [ -n "$linux" ]; then cp -R "$origen/gnome" "$destino/gnome"; fi
   chmod +x "$destino/uninstall.sh" 2>/dev/null || true
   echo "  Files copied to $destino"
 fi
@@ -93,7 +98,7 @@ if [ -n "$linux" ] && [ -n "${DISPLAY:-}" ]; then
 fi
 
 # Hooks (merge con backup), comando /wavemascot y el ícono al iniciar sesión.
-"$venv_py" "$destino/instalador.py" configurar --tipo fuente --destino "$destino" --claude-dir "$claude_dir" $sin_inicio
+"$venv_py" "$destino/instalador.py" configurar --tipo fuente --destino "$destino" --claude-dir "$claude_dir" $sin_inicio $sin_extension
 
 if [ -z "$sin_inicio" ]; then
   (cd "$destino" && nohup "$venv_py" "$destino/bandeja.py" >/dev/null 2>&1 &)

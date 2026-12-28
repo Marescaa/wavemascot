@@ -3330,6 +3330,9 @@ def ejecutar_ventana() -> int:
     # Un error se registra en el log; no cierra la ventana (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[ajustes] error:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
+    if ventanas.sin_pantalla():  # por ssh: Qt cerraría el proceso de golpe
+        m.log("[ajustes] no hay escritorio donde abrirse")
+        return 0
     identidad_en_barra()  # antes de crear cualquier ventana
     app = QApplication(sys.argv[:1])
     if m.LINUX:  # con esto el escritorio sabe que la ventana es la del menú de aplicaciones (y le pone su ícono)

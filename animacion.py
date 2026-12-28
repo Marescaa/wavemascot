@@ -46,6 +46,11 @@ def reducir_movimiento() -> bool:
                 salida = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceMotion"],
                                         capture_output=True, text=True, timeout=2).stdout.strip()
                 _reducir = salida == "1"
+            elif not _reducir and sys.platform.startswith("linux"):
+                import subprocess
+                salida = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"],
+                                        capture_output=True, text=True, timeout=2).stdout.strip()
+                _reducir = salida == "false"
         except Exception:
             pass
     return _reducir

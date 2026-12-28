@@ -36,6 +36,7 @@ import ojos
 import pedidos
 import seguimiento
 import ventanas
+from ventana_ajustada import VentanaAjustada
 from idiomas import t
 from agentes import NOMBRES
 from aviso_isla import (ALTO_AVISO, ALTO_CHICA, RADIO, ancho_aviso, colores_isla, con_alfa,
@@ -258,7 +259,7 @@ class Desenfoque(QWidget):
             ventanas.poner_debajo(int(self.winId()), int(encima.winId()), *caja)
 
 
-class Barra(QWidget):
+class Barra(VentanaAjustada, QWidget):
     def __init__(self, monitor: seguimiento.Monitor | None = None, leer: bool = True, desenfocar: bool = True):
         super().__init__(None, FLOTANTE)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -269,6 +270,7 @@ class Barra(QWidget):
         self.setMouseTracking(True)
         # (30 px de más abajo: el rebote y la sombra de la isla más alta no se cortan)
         self.resize(ANCHO_ABIERTA + 2 * MARGEN, ARRIBA + CABECERA + MAX_FILAS * FILA + PIE + USO + 14 + MARGEN + 30)
+        ventanas.sin_gestor(self)
 
         self.lector = Lector(monitor or seguimiento.Monitor(HISTORIAL))
         if leer:
@@ -283,6 +285,7 @@ class Barra(QWidget):
         self.abierta = False
         self.encima = False
         self.cursor = QPointF(-999, -999)
+        self.raton_adentro = False             # (solo importa donde no se ve el mouse afuera: Wayland)
         self.reloj = self.arranque = time.monotonic()
         self.fase = 0.0                        # segundos desde que arrancó: el latido y los brillos
         self.trabajando = False
@@ -290,11 +293,7 @@ class Barra(QWidget):
         self.desenfoque_previo = QRectF()      # dónde quedó el desenfoque en el cuadro anterior
         self.clave_quieto, self.foto_quieto = None, (QPoint(), QPixmap())
         self.desenfoque_posible = desenfocar and ventanas.ES_WINDOWS
-        # Linux: solo la isla (y no toda la ventana, que es más grande) recibe el mouse. En Wayland, además, X11
-        # no se entera del mouse mientras está sobre otras ventanas: ahí cuenta si entró o salió de la isla.
-        self.en_x11 = ventanas.ES_LINUX and QGuiApplication.platformName() == "xcb"
-        self.en_wayland = self.en_x11 and bool(os.environ.get("WAYLAND_DISPLAY"))
-        self.zona_clics, self.mouse_adentro, self.recortada = None, False, False
+        self.recortada = False                 # Linux sin compositor: la ventana toma la forma de la isla
         self.vidrio = Desenfoque() if self.desenfoque_posible and self.config["barra"]["desenfoque"] else None
         self.mirada = ojos.Mirada()            # los ojos de la mascota, en vez de un punto de estado
         self.boton_ajustes = QRectF()          # dónde quedaron pintados, para los clics
@@ -399,10 +398,9 @@ class Barra(QWidget):
     def aparecer(self) -> None:
         self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_ARRANQUE)
         self.show()
-        if m.MAC or self.en_x11:
+        self.recortada = ventanas.sin_transparencia()
+        if m.MAC:
             ventanas.ventana_flotante(int(self.winId()))
-            self.zona_clics, self.recortada = None, ventanas.sin_transparencia()
-            self.recortar_clics()
         if not self.vidrio and self.desenfoque_posible and self.isla["desenfoque"]:
             self.vidrio = Desenfoque()  # se pidió mientras estaba escondida
         if self.vidrio and not self.vidrio.prender(self, self.rect_desenfoque()):
@@ -423,7 +421,7 @@ class Barra(QWidget):
         # Vuelve chiquita y sin el mouse encima: al reaparecer no tiene que estar abierta.
         self.timer_abrir.stop()
         self.timer_cerrar.stop()
-        self.encima = self.abierta = False
+        self.encima = self.abierta = self.raton_adentro = False
         self.r_contenido.fijar(0.0)
         self.r_brillo.fijar(0.0)
         # Y desplegada: si vuelve por un permiso, los botones no esperan a que la rayita crezca.
@@ -477,7 +475,7 @@ class Barra(QWidget):
         pantalla = self.pantalla_actual()
         if not pantalla:
             return
-        area = pantalla.availableGeometry()  # si la barra de tareas está arriba, queda debajo de ella
+        area = ventanas.area_libre(pantalla)  # si la barra de tareas está arriba, queda debajo de ella
         borde, k = self.lugar(pantalla)
         if (borde, k) != (self.borde, self.k):
             self.borde, self.k = borde, k
@@ -561,7 +559,7 @@ class Barra(QWidget):
         if not pantalla:
             self.ubicar()
             return
-        area = pantalla.availableGeometry()
+        area = ventanas.area_libre(pantalla)
         borde, k = elegir_lugar(area, cuerpo)
         self.guardar_lugar(pantalla.name(), borde, k)
         # Todo se calcula antes de mover la ventana, que se mueve una sola vez: ya en su lugar nuevo, con el
@@ -943,6 +941,7 @@ class Barra(QWidget):
         """Repinta solo el cuerpo (y lo que ocupaba antes), no la ventana entera, y corre el desenfoque."""
         if not self.isVisible():
             return
+        self.ajustar_ventana()
         if self.recortada:
             forma = QRegion(self.forma().toFillPolygon().toPolygon())
             if forma != self.mask():
@@ -961,6 +960,21 @@ class Barra(QWidget):
             self.r_tapar.ir_a(0.0)
         # (el desenfoque se mueve en paintEvent, junto con lo que se dibuja: si se movía acá, iba un cuadro
         # adelantado y al achicarse asomaba un rectángulo borroso al costado de la pastilla)
+
+    def ajustar_ventana(self) -> None:
+        """Donde el compositor no deja pasar el mouse por lo transparente, la ventana se achica a la pastilla. Se
+        agranda entera al empezar a cambiar y se achica recién al quedarse quieta: así no cambia en cada cuadro. También
+        al apretarla: si creciera con el mouse ya moviéndose, Sway creería que salió y cortaría el arrastre."""
+        recorte = self.recorte()
+        if recorte is None:
+            return
+        quieta = not (self.r_ancho.moviendose or self.r_alto.moviendose or self.r_raya.moviendose or self.apretado
+                      or self.arrastrando)
+        hace_falta = self.rect_cuerpo().adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN)
+        if quieta:
+            self.recortar(hace_falta)
+        elif self.apretado or self.arrastrando or not recorte.contains(hace_falta.intersected(QRectF(self.rect()))):
+            self.recortar(None)
 
     def suavizar(self, dt: float) -> None:
         """La cuenta regresiva baja de a un segundo y se acerca de a poco a la estimación nueva."""
@@ -1202,28 +1216,12 @@ class Barra(QWidget):
         c = self.canto()
         return self.rect_cuerpo().adjusted(c, c, -c, -c)
 
-    def recortar_clics(self) -> None:
-        if not self.en_x11:
-            return
-        zona = self.hacia_el_borde(self.rect_cuerpo(), 10).toAlignedRect()
-        if zona != self.zona_clics:
-            self.zona_clics = zona
-            ventanas.zona_de_clics(int(self.winId()), [QRectF(zona)], self.devicePixelRatioF())
-
-    def enterEvent(self, evento) -> None:
-        self.mouse_adentro = True
-        super().enterEvent(evento)
-
-    def leaveEvent(self, evento) -> None:
-        self.mouse_adentro = False
-        super().leaveEvent(evento)
-
     def revisar_encima(self) -> None:
         if not self.isVisible():
             return
-        self.recortar_clics()
-        self.cursor = QPointF(self.mapFromGlobal(QCursor.pos()))
-        if self.en_wayland and not self.mouse_adentro and not self.arrastrando:
+        if self.raton_adentro or self.apretado or ventanas.ve_el_mouse_afuera():
+            self.cursor = QPointF(self.mapFromGlobal(QCursor.pos()))
+        else:
             self.cursor = QPointF(-999, -999)
         if self.raya and not self.encima and not self.arrastrando:
             # La rayita se despliega si el mouse se queda un momento encima (o contra el borde), no al pasar de
@@ -1260,6 +1258,14 @@ class Barra(QWidget):
             self.mano = mano
             self.setCursor(Qt.CursorShape.PointingHandCursor if mano else Qt.CursorShape.ArrowCursor)
 
+    def showEvent(self, evento) -> None:
+        super().showEvent(evento)
+        ventanas.seguir_mouse(self, lambda adentro: setattr(self, "raton_adentro", adentro))
+
+    def zona_del_mouse(self) -> list[QRectF]:
+        """Donde la ventana recibe el mouse: el cuerpo con la misma holgura que usa revisar_encima."""
+        return [self.hacia_el_borde(self.rect_cuerpo(), 10 if self.abierta else 4)]
+
     def abrir(self, abrir: bool) -> None:
         if abrir == self.abierta:
             return
@@ -1274,6 +1280,8 @@ class Barra(QWidget):
         if evento.button() != Qt.MouseButton.LeftButton:
             return
         punto = QPointF(evento.position())
+        if self.recorte() is not None:  # la ventana pudo cambiar de tamaño después de que salió el evento
+            punto = self.mapFromGlobal(QPointF(evento.globalPosition()))
         self.apretado = (punto, QPointF(evento.globalPosition()))
         self.movido, self.suelto_desde = False, None
         # Solo se vigila (en cuadro) si ahora mismo se ve apretado: con el dedo, un lápiz o una ventana de
@@ -1285,6 +1293,7 @@ class Barra(QWidget):
                           and not (self.pedido and en_boton))
         self.blanco = self.que_hay_en(punto)
         self.timer_abrir.stop()  # que no se abra sola con el botón apretado
+        self.ajustar_ventana()
 
     def mouseMoveEvent(self, evento) -> None:
         if not self.apretado or not evento.buttons() & Qt.MouseButton.LeftButton:
@@ -1315,6 +1324,7 @@ class Barra(QWidget):
         if self.apretado and not self.arrastrando:
             self.esperar_para_abrir()
         self.apretado, self.blanco, self.movido, self.suelto_desde = None, None, False, None
+        self.ajustar_ventana()
 
     def esperar_para_abrir(self) -> None:
         if (self.encima and not self.abierta and self.isla["abrir"] == "mouse"  # si no, recién al tocarla
@@ -1475,7 +1485,9 @@ class Barra(QWidget):
 
     def paintEvent(self, evento) -> None:
         self.fase = time.monotonic() - self.arranque
+        ventanas.recibir_mouse_en(self, self.zona_del_mouse())
         p = QPainter(self)
+        p.translate(-self.desfase())
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         col = self.colores()
@@ -2043,7 +2055,7 @@ def main() -> int:
 
     from PyQt6.QtWidgets import QApplication
 
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     import idiomas
     idiomas.usar(m.cargar_config()["idioma"])
     barra = Barra()

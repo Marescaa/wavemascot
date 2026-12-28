@@ -11,7 +11,8 @@ antes de cada cambio), crea el comando /wavemascot y los accesos directos. Desin
 eso mismo: saca solo los hooks de la mascota y deja el resto como estaba antes de instalar.
 
 En Linux, la carpeta descomprimida del .tar.gz se copia a ~/.local/share/WaveMascot (abrir_linux), con una
-entrada en el menú de aplicaciones y otra para arrancar al iniciar sesión.
+entrada en el menú de aplicaciones y otra para arrancar al iniciar sesión. En GNOME se suma una extensión (la carpeta
+gnome/): es la única manera de saber ahí qué ventana tiene el foco. La idea y el código son de Robin Madsen (@superrob).
 
 En macOS no hay Setup.exe: WaveMascot.app se instala sola la primera vez que se abre (abrir_app).
 El ícono de la barra de menús arranca al iniciar sesión con un LaunchAgent, y el manifiesto vive en
@@ -21,6 +22,7 @@ El ícono de la barra de menús arranca al iniciar sesión con un LaunchAgent, y
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import plistlib
@@ -54,6 +56,7 @@ EXE = "WaveMascot.exe"
 APP = "WaveMascot.app"
 EXE_MAC = Path("Contents") / "MacOS" / NOMBRE  # el ejecutable dentro de WaveMascot.app
 BUNDLE_ID = "io.github.marescaa.wavemascot"  # el de la app y el nombre del LaunchAgent
+EXTENSION = "wavemascot@marescaa.github.io"   # la de GNOME (carpeta gnome/)
 # Evento de Claude Code -> (estado de la mascota, timeout en segundos, async)
 HOOKS = {
     "Stop": ("listo", 10, False),
@@ -71,7 +74,8 @@ HOOKS_CODEX = {
     "SubagentStop": ("subagente", 10, False),
     "PermissionRequest": ("permiso", 180, False),
 }
-ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "instalador.py",
+ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "ventanas_linux.py",
+                   "ventana_ajustada.py", "instalador.py",
                    "idiomas.py", "actualizacion.py", "marco.py",
                    "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
                    "repos.py", "proyectos.py", "wrapped.py")
@@ -440,6 +444,50 @@ def crear_desktop(ruta: Path, tipo: str, destino: Path) -> None:
     os.replace(temporal, ruta)
 
 
+def extension_gnome() -> Path:
+    return datos_linux() / "gnome-shell" / "extensions" / EXTENSION
+
+
+def activar_extension(activar: bool) -> bool:
+    """La suma o la saca de las extensiones prendidas de GNOME (con gsettings: "gnome-extensions enable" no conoce
+    las recién copiadas hasta que se vuelve a entrar a la sesión)."""
+    clave = ["org.gnome.shell", "enabled-extensions"]
+    try:
+        r = subprocess.run(["gsettings", "get", *clave], capture_output=True, text=True, timeout=10, check=True)
+        actuales = ast.literal_eval(r.stdout.strip().removeprefix("@as "))
+        nuevas = [e for e in actuales if e != EXTENSION] + ([EXTENSION] if activar else [])
+        if nuevas != actuales:
+            subprocess.run(["gsettings", "set", *clave, json.dumps(nuevas)], capture_output=True, timeout=10, check=True)
+        return True
+    except (OSError, ValueError, SyntaxError, subprocess.SubprocessError):
+        return False
+
+
+def instalar_extension(origen: Path) -> str:
+    """GNOME: copia la extensión que le cuenta a WaveMascot qué ventana tiene el foco (ver ventanas_linux.py). Al
+    actualizar no la vuelve a prender, por si la apagaste. Devuelve qué hay que contar, o "" si no cambió nada."""
+    def contenido(carpeta: Path) -> dict:
+        return {a.name: a.read_bytes() for a in carpeta.glob("*") if a.is_file()}
+
+    destino = extension_gnome()
+    if not (origen / "extension.js").is_file() or contenido(origen) == contenido(destino):
+        return ""
+    estaba = destino.exists()
+    shutil.rmtree(destino, ignore_errors=True)
+    shutil.copytree(origen, destino)
+    if not estaba and not activar_extension(True):
+        return t("no se pudo prender la extensión de GNOME: prendela desde la app Extensiones")
+    return t("extensión de GNOME instalada: cerrá la sesión y volvé a entrar para que se cargue")
+
+
+def quitar_extension() -> bool:
+    if not extension_gnome().exists():
+        return False
+    activar_extension(False)
+    shutil.rmtree(extension_gnome(), ignore_errors=True)
+    return True
+
+
 def crear_acceso(lnk: Path, partes: list[str], icono: Path, descripcion: str) -> None:
     if MAC:
         crear_agente_inicio(lnk, partes)
@@ -581,7 +629,8 @@ def olvidar_telegram() -> None:
         pass  # la app igual ya no la lee
 
 
-def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False) -> list[str]:
+def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = False,
+               sin_extension: bool = False) -> list[str]:
     """Hooks, /wavemascot, accesos directos y manifiesto (los archivos ya tienen que estar en destino)."""
     destino, claude_dir = destino.resolve(), claude_dir.resolve()
     ruta_settings = claude_dir / "settings.json"
@@ -645,6 +694,12 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
         crear_desktop(entrada_menu(), tipo, destino)
         manifiesto["accesos"].append(str(entrada_menu()))
         informe.append(t("\"{nombre}\" en el menú de aplicaciones", nombre=NOMBRE))
+        if "GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") and not sin_extension:
+            try:
+                informe += [x for x in [instalar_extension((destino / "_internal" if tipo == "exe" else destino)
+                                                           / "gnome")] if x]
+            except OSError as e:  # sin la extensión anda igual (no sabe qué ventana tenés al frente)
+                informe.append(t("no se pudo instalar la extensión de GNOME: {error}", error=e))
     if tipo == "exe" and not (MAC or LINUX):  # en macOS la app ya está en Aplicaciones (y en Launchpad)
         # "WaveMascot" abre el ícono junto al reloj: sin él, el buscador de Windows solo encontraba los ajustes.
         for nombre, programa in ((NOMBRE, "bandeja"),
@@ -721,6 +776,8 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
     if not (MAC or LINUX) and carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
         carpeta_menu().rmdir()
     informe.append(t("acceso de inicio borrado") if MAC else t("accesos directos borrados"))
+    if LINUX and quitar_extension():
+        informe.append(t("extensión de GNOME borrada"))
     if borrar_config:
         shutil.rmtree(Path.home() / ".wavemascot", ignore_errors=True)
         informe.append(t("configuración borrada (~/.wavemascot)"))
@@ -784,7 +841,7 @@ def carpeta_actual() -> Path:
 
 
 def instalar_linux(origen: Path, claude_dir: Path, sin_inicio: bool, preguntar=None,
-                   destino: Path | None = None) -> list[str] | None:
+                   destino: Path | None = None, sin_extension: bool = False) -> list[str] | None:
     """Copia la carpeta descomprimida a ~/.local/share/WaveMascot, la conecta y abre la isla. None si se canceló."""
     destino = (destino or datos_linux() / NOMBRE).resolve()
     if preguntar and not preguntar(destino):
@@ -804,7 +861,7 @@ def instalar_linux(origen: Path, claude_dir: Path, sin_inicio: bool, preguntar=N
                 parte.rename(viejo)
         finally:
             shutil.rmtree(nuevo, ignore_errors=True)
-    informe = configurar("exe", destino, claude_dir, sin_inicio)
+    informe = configurar("exe", destino, claude_dir, sin_inicio, sin_extension)
     if not sin_inicio:
         subprocess.Popen([str(destino / NOMBRE), "bandeja"], cwd=destino, start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1013,6 +1070,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--destino", type=Path)
     p.add_argument("--claude-dir", type=Path, help="carpeta de Claude Code (por defecto ~/.claude)")
     p.add_argument("--sin-inicio", action="store_true", help="sin ícono al iniciar Windows ni accesos del menú")
+    p.add_argument("--sin-extension", action="store_true", help="Linux: sin la extensión de GNOME")
     p.add_argument("--borrar-config", action="store_true", help="al desinstalar, borrar también ~/.wavemascot")
     p.add_argument("--silencioso", action="store_true", help="sin cuadros de diálogo")
     p.add_argument("--dialogos", action="store_true", help=argparse.SUPPRESS)  # con cuadros aunque sea el código
@@ -1026,7 +1084,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.accion == "configurar":
             informe = configurar(a.tipo, a.destino or Path(__file__).resolve().parent,
-                                 a.claude_dir or Path.home() / ".claude", a.sin_inicio)
+                                 a.claude_dir or Path.home() / ".claude", a.sin_inicio, a.sin_extension)
         elif a.accion == "desinstalar":
             destino = a.destino or app_actual() or (Path(sys.executable).parent if CONGELADO
                                                     else Path(__file__).resolve().parent)
@@ -1046,7 +1104,7 @@ def main(argv: list[str] | None = None) -> int:
             if not CONGELADO:
                 raise ErrorInstalacion(t("desde el código fuente se instala con install.sh"))
             informe = instalar_linux(carpeta_actual(), a.claude_dir or Path.home() / ".claude", a.sin_inicio,
-                                     confirmar_instalacion if interactivo else None, a.destino)
+                                     confirmar_instalacion if interactivo else None, a.destino, a.sin_extension)
             if informe is None:
                 return 0
         else:  # instalar (el .exe)

@@ -1,0 +1,80 @@
+name: Linux
+
+# En cada push a main y en cada pull request: las pruebas, el instalador, y WaveMascot andando en escritorios de verdad
+# (sin pantalla). Las capturas quedan en los artefactos de cada corrida.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas (Python 3.10)  # el más viejo que se puede usar; con el de los otros sistemas, en pruebas.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Bibliotecas de Qt
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libpulse0 libxkbcommon0 libfontconfig1 libdbus-1-3
+
+      - name: Dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Pruebas
+        run: python -m unittest discover tests -v
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Instalar y desinstalar
+        run: |
+          app="$HOME/.local/share/WaveMascot"
+          ./install.sh --no-startup
+          test -f "$app/bandeja.py"
+          grep -q wavemascot "$HOME/.claude/settings.json"
+          "$app/uninstall.sh"
+          test ! -e "$app/bandeja.py"
+          ! grep -q wavemascot "$HOME/.claude/settings.json"
+
+  escritorios:
+    name: ${{ matrix.escritorio }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        escritorio: [gnome, kwin, hyprland, sway, labwc, cinnamon, xfce]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Placa de video virtual  # Hyprland no abre sin una
+        if: matrix.escritorio == 'hyprland'
+        run: |
+          uname -r; find /lib/modules/"$(uname -r)" -name 'vkms*' -o -name 'vgem*'
+          sudo modprobe vkms
+          ls -l /dev/dri
+
+      - name: Probar en ${{ matrix.escritorio }}
+        run: |
+          mkdir -p capturas
+          placa=(); [ "${{ matrix.escritorio }}" = hyprland ] && placa=(--privileged -v /run/udev:/run/udev:ro)
+          docker run --rm "${placa[@]}" -v "$PWD:/wavemascot:ro" -v "$PWD/capturas:/capturas" ubuntu:26.10 \
+            /wavemascot/tests/escritorios/en_ubuntu.sh ${{ matrix.escritorio }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.escritorio }}
+          path: capturas
+          if-no-files-found: ignore

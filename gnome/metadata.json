@@ -1,0 +1,7 @@
+{
+  "uuid": "wavemascot@marescaa.github.io",
+  "name": "WaveMascot",
+  "description": "Tells WaveMascot which window has the focus and if it is full screen, and brings your terminal to the front when you click a session. It never reads titles or contents.",
+  "url": "https://github.com/Marescaa/wavemascot",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

@@ -421,9 +421,12 @@ def main() -> int:
     # Un error se registra en el log; no cierra el ícono (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[bandeja] error:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
+    if ventanas.sin_pantalla():  # por ssh: Qt cerraría el proceso de golpe
+        m.log("[bandeja] no hay escritorio donde abrirse")
+        return 0
     if m.MAC:  # solo el ícono de la barra de menús, sin ícono en el Dock
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
     if "--ajustes" in sys.argv[1:]:  # Linux: "WaveMascot" en el menú de aplicaciones
@@ -436,6 +439,8 @@ def main() -> int:
     m.escuchar(servidor, CANAL_BANDEJA)
     # macOS: abrir WaveMascot.app con el ícono ya corriendo le avisa a este proceso (se abren los ajustes).
     ventanas.al_reabrir(m.reabrir_app)
+    if m.LINUX:
+        ventanas.preparar_icono()
     for _ in range(30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
         if m.LINUX or QSystemTrayIcon.isSystemTrayAvailable():
             break  # en Linux puede no haber nunca (GNOME): la isla no espera; si aparece, Qt pone el ícono solo
@@ -447,6 +452,7 @@ def main() -> int:
     if config["mascota"] and config["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
         abrir_compania()
     codigo = app.exec()
+    ventanas.cerrar_icono()
     servidor.close()
     return codigo
 

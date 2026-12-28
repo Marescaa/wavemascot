@@ -340,7 +340,6 @@ TEXTOS: dict[str, dict[str, str]] = {
               "~/.claude/settings.json sem mexer nos que você já tem (antes é salvo um backup)."},
     "No se pudo completar:\n\n{error}": {"en": "Couldn't finish:\n\n{error}", "pt": "Não foi possível concluir:\n\n{error}"},
     "Listo.": {"en": "Done.", "pt": "Pronto."},
-    # --- avisos al celular (Telegram) ----------------------------------------------------
     # --- versiones nuevas (actualizacion.py) -----------------------------------------------
     "¡Hay una versión nueva de WaveMascot!": {"en": "There's a new version of WaveMascot!",
                                               "pt": "Tem uma versão nova do WaveMascot!"},
@@ -384,7 +383,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Tenés la versión {version}. No pude buscar si hay una nueva ({error}).": {
         "en": "You have version {version}. Couldn't check for a new one ({error}).",
         "pt": "Você tem a versão {version}. Não consegui procurar uma nova ({error})."},
-    # --- permisos desde Telegram --------------------------------------------------------------
+    # --- permisos -----------------------------------------------------------------------------
     "Permisos": {"en": "Permissions", "pt": "Permissões"},
     # Uso (paneles.py)
     "Analizando…": {
@@ -752,6 +751,16 @@ TEXTOS: dict[str, dict[str, str]] = {
     "no se pudieron quitar los hooks de Codex: {error}": {"en": "couldn't remove Codex's hooks: {error}", "pt": "não foi possível remover os hooks do Codex: {error}"},
     "no se pudo conectar con Codex: {error}": {"en": "couldn't connect to Codex: {error}", "pt": "não foi possível conectar com o Codex: {error}"},
     "Borrar {archivo}": {"en": "Delete {archivo}", "pt": "Apagar {archivo}"},
+    "extensión de GNOME instalada: cerrá la sesión y volvé a entrar para que se cargue": {
+        "en": "GNOME extension installed: log out and back in to load it",
+        "pt": "extensão do GNOME instalada: saia da sessão e entre de novo para carregá-la"},
+    "no se pudo prender la extensión de GNOME: prendela desde la app Extensiones": {
+        "en": "could not turn on the GNOME extension: turn it on in the Extensions app",
+        "pt": "não foi possível ativar a extensão do GNOME: ative-a no app Extensões"},
+    "no se pudo instalar la extensión de GNOME: {error}": {
+        "en": "could not install the GNOME extension: {error}",
+        "pt": "não foi possível instalar a extensão do GNOME: {error}"},
+    "extensión de GNOME borrada": {"en": "GNOME extension deleted", "pt": "extensão do GNOME apagada"},
     "\"{nombre}\" en el menú de aplicaciones": {"en": "\"{nombre}\" in the applications menu", "pt": "\"{nombre}\" no menu de aplicativos"},
     "[S/n] ": {"en": "[Y/n] ", "pt": "[S/n] "},
     "arranca al iniciar sesión": {"en": "starts at login", "pt": "inicia com a sessão"},
