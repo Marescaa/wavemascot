@@ -38,7 +38,7 @@ WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends 
 
 ### Fixed
 
-- With the mascot turned off, permission requests still reach the Dynamic Island.
+- **Turning off "Tell me when there's a new version" now really stops the check**: opening the settings still asked GitHub.
 
 ## [1.4.13] - 2026-12-10
 

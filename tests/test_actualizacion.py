@@ -139,5 +139,15 @@ class Descargar(unittest.TestCase):
             a.descargar(info)
 
 
+class Interruptor(unittest.TestCase):
+    def test_apagado_los_ajustes_no_consultan_a_github(self):
+        import ajustes
+        for buscar, forzar, consulta in ((False, False, False), (False, True, True), (True, False, True)):
+            ventana = mock.Mock(config={"actualizaciones": {"buscar": buscar}})
+            with mock.patch.object(ajustes.threading, "Thread") as hilo:
+                ajustes.Ajustes.buscar_version(ventana, forzar)
+            self.assertEqual(hilo.called, consulta, (buscar, forzar))
+
+
 if __name__ == "__main__":
     unittest.main()

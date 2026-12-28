@@ -3046,6 +3046,8 @@ class Ajustes(QWidget):
     def buscar_version(self, forzar: bool = False) -> None:
         self.estado_version.setText(t("Buscando…") if forzar else t("Tenés la versión {version}.",
                                                                      version=m.__version__))
+        if not forzar and not self.config["actualizaciones"]["buscar"]:
+            return  # apagado: no se consulta nada hasta que toques Buscar ahora
         self.boton_buscar.setEnabled(False)
 
         def correr():
