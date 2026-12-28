@@ -161,6 +161,14 @@ class MascotaApagada(unittest.TestCase):
             config = self.leer(datos)
             self.assertEqual((config["mascota"], config["avisos_en"]), esperado, datos)
 
+    def test_guardar_otra_cosa_no_la_prende(self):
+        """Mover la isla o silenciar en una instalación nueva guarda la config entera: la mascota sigue apagada."""
+        ruta = Path(_CASA) / "config-nueva.json"
+        config = m.cargar_config(ruta)
+        config["barra"]["pantalla"] = "X"
+        m.guardar_config(config, ruta)
+        self.assertFalse(m.cargar_config(ruta)["mascota"])
+
     def test_prenderla_y_apagarla(self):
         config = self.leer()
         m.prender_mascota(config, True)

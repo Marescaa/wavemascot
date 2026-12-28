@@ -23,7 +23,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 aca="$(cd "$(dirname "$0")" && pwd)"
-if [ -z "$destino" ] && [ -f "$aca/instalador.py" ] && [ -x "$aca/venv/bin/python" ]; then
+if [ -z "$destino" ] && [ -f "$aca/instalador.py" ] && [ -f "$aca/instalacion.json" ]; then
   destino="$aca"  # la copia que quedó en la carpeta donde se instaló, sea cual sea
 fi
 cd "$HOME"  # para poder borrar la carpeta aunque este script esté adentro
