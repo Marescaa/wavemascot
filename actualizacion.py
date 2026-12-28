@@ -85,6 +85,9 @@ def archivo_para_esta_compu(nombres: list[str]) -> str:
     if m.MAC:
         chip = "AppleSilicon" if platform.machine().lower() in ("arm64", "aarch64") else "Intel"
         return next((n for n in nombres if chip in n and n.endswith(".dmg")), "")
+    if m.LINUX:
+        chip = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+        return next((n for n in nombres if n == f"WaveMascot-Linux-{chip}.tar.gz"), "")
     return "WaveMascot-Setup.exe" if "WaveMascot-Setup.exe" in nombres else ""
 
 
@@ -103,6 +106,12 @@ def contexto_ssl() -> ssl.SSLContext:
     if m.MAC and Path("/etc/ssl/cert.pem").is_file():
         # La app empaquetada no trae los certificados de Python.org: se usan los del sistema.
         contexto.load_verify_locations("/etc/ssl/cert.pem")
+    if m.LINUX and m.CONGELADO:  # cada distribución los guarda en otro lado
+        for ruta in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem",
+                     "/etc/ssl/cert.pem"):
+            if Path(ruta).is_file():
+                contexto.load_verify_locations(ruta)
+                break
     return contexto
 
 

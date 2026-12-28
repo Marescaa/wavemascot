@@ -1,7 +1,7 @@
 #!/bin/bash
-# Uninstalls WaveMascot on macOS (installed with install.sh or with WaveMascot.app).
+# Uninstalls WaveMascot on macOS and Linux (installed with install.sh, WaveMascot.app or the Linux download).
 #
-# Closes the mascot, removes only its hooks from ~/.claude/settings.json (with a backup first; yours
+# Closes the mascot, removes only its hooks from ~/.claude/settings.json and Codex (with a backup first; yours
 # stay as they were), and deletes the /wavemascot command, the login item and the program. Your
 # settings (~/.wavemascot) are kept unless you pass --delete-settings.
 #
@@ -24,7 +24,9 @@ while [ $# -gt 0 ]; do
 done
 cd "$HOME"  # para poder borrar la carpeta aunque este script esté adentro
 
-if [ -z "$destino" ]; then
+if [ -z "$destino" ] && [ "$(uname -s)" = Linux ]; then
+  destino="${XDG_DATA_HOME:-$HOME/.local/share}/WaveMascot"
+elif [ -z "$destino" ]; then
   # Instalada con la app: el manifiesto de ~/.wavemascot dice dónde está.
   manifiesto="$HOME/.wavemascot/instalacion.json"
   if [ -f "$manifiesto" ]; then
@@ -35,6 +37,8 @@ fi
 
 if [ -x "$destino/Contents/MacOS/WaveMascot" ]; then  # WaveMascot.app
   "$destino/Contents/MacOS/WaveMascot" desinstalar --destino "$destino" "${opciones[@]}"
+elif [ -x "$destino/WaveMascot" ] && [ -d "$destino/_internal" ]; then  # la descarga de Linux
+  "$destino/WaveMascot" desinstalar --destino "$destino" "${opciones[@]}"
 else
   origen="$destino"
   [ -f "$origen/instalador.py" ] || origen="$(cd "$(dirname "$0")" && pwd)"

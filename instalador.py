@@ -10,6 +10,9 @@ Agrega los hooks a ~/.claude/settings.json sin tocar los que ya tenías (guarda 
 antes de cada cambio), crea el comando /wavemascot y los accesos directos. Desinstalar revierte
 eso mismo: saca solo los hooks de la mascota y deja el resto como estaba antes de instalar.
 
+En Linux, la carpeta descomprimida del .tar.gz se copia a ~/.local/share/WaveMascot (abrir_linux), con una
+entrada en el menú de aplicaciones y otra para arrancar al iniciar sesión.
+
 En macOS no hay Setup.exe: WaveMascot.app se instala sola la primera vez que se abre (abrir_app).
 El ícono de la barra de menús arranca al iniciar sesión con un LaunchAgent, y el manifiesto vive en
 ~/.wavemascot porque la app firmada no se puede modificar por dentro.
@@ -44,7 +47,7 @@ except ImportError:  # sin idiomas.py al lado (p. ej. un desinstalador copiado s
 VERSION = "1.4.13"
 NOMBRE = "WaveMascot"
 CONGELADO = getattr(sys, "frozen", False)
-MAC = sys.platform == "darwin"
+MAC, LINUX = sys.platform == "darwin", sys.platform.startswith("linux")
 MANIFIESTO = "instalacion.json"   # qué se instaló y qué había antes (para desinstalar)
 MARCA = "wavemascot"          # aparece en el /wavemascot que crea el instalador
 EXE = "WaveMascot.exe"
@@ -87,7 +90,18 @@ def appdata() -> Path:
 def acceso_inicio() -> Path:
     if MAC:  # macOS: un LaunchAgent de la sesión del usuario
         return Path.home() / "Library" / "LaunchAgents" / f"{BUNDLE_ID}.plist"
+    if LINUX:
+        return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "wavemascot.desktop"
     return appdata() / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / f"{NOMBRE}.lnk"
+
+
+def datos_linux() -> Path:
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+
+
+def entrada_menu() -> Path:
+    """Linux: "WaveMascot" en el menú de aplicaciones."""
+    return datos_linux() / "applications" / "wavemascot.desktop"
 
 
 def carpeta_codex() -> Path:
@@ -133,7 +147,7 @@ def pythonw() -> str:
 def lanzador(tipo: str, destino: Path, programa: str) -> list[str]:
     """Cómo se ejecuta cada parte: "pythonw mascota.py" (fuente) o "WaveMascot.exe mascota" (exe)."""
     if tipo == "exe":
-        return [str(destino / (EXE_MAC if MAC else EXE))] + ([] if programa == "mascota" else [programa])
+        return [str(destino / (EXE_MAC if MAC else NOMBRE if LINUX else EXE))] + ([] if programa == "mascota" else [programa])
     return [pythonw(), str(destino / f"{programa}.py")]
 
 
@@ -148,7 +162,7 @@ def linea_de_comando(partes: list[str], *args: str) -> str:
 def comando_hook(tipo: str, destino: Path, estado: str, agente: str = "") -> str:
     partes = lanzador(tipo, destino, "mascota")
     comando = linea_de_comando(partes, "--estado", estado, *(("--agente", agente) if agente else ()))
-    if MAC:  # en macOS se desinstala arrastrando a la papelera: si la app ya no está, el hook no hace nada
+    if MAC or LINUX:  # en macOS se desinstala arrastrando a la papelera: si la app ya no está, no hace nada
         return f"[ -e {shlex.quote(Path(partes[-1]).as_posix())} ] && {comando} || true"
     return comando
 
@@ -161,7 +175,8 @@ def es_hook_nuestro(hook) -> bool:
     """Un hook de la mascota (de esta instalación o de otra versión anterior)."""
     c = comando_normalizado(hook)
     return (("/mascota.py" in c and "--estado" in c) or "wavemascot.exe" in c or "mascotaclaude.exe" in c
-            or "wavemascot.app/contents/macos/wavemascot" in c)
+            or "wavemascot.app/contents/macos/wavemascot" in c
+            or bool(re.search(r"/wavemascot[\"']? --estado", c)))  # Linux
 
 
 def de_esta_instalacion(destino: Path):
@@ -384,6 +399,30 @@ def crear_agente_inicio(plist: Path, partes: list[str]) -> None:
     os.replace(temporal, plist)
 
 
+def crear_desktop(ruta: Path, tipo: str, destino: Path) -> None:
+    """Linux: la entrada de inicio (abre la isla y el ícono) o la del menú (además abre los ajustes)."""
+    def comando(partes: list[str]) -> str:  # las reglas de Exec=: comillas, con barra adelante de " ` $ y \\
+        citadas = ('"' + re.sub(r'(["`$\\])', r"\\\1", p) + '"' if re.search(r"[^\w@+=:,./-]", p) else p for p in partes)
+        return " ".join(citadas).replace("\\", "\\\\").replace("%", "%%")
+
+    menu = ruta == entrada_menu()
+    icono = (destino / "_internal" if tipo == "exe" else destino) / "assets" / "icono.png"
+    lineas = ["[Desktop Entry]", "Type=Application", f"Name={NOMBRE}", "Comment=Claude Code, Codex, Cursor",
+              f"Exec={comando(lanzador(tipo, destino, 'bandeja') + (['--ajustes'] if menu else []))}",
+              f"Icon={icono}", "Terminal=false", "Categories=Development;Utility;", f"StartupWMClass={NOMBRE}"]
+    if menu:
+        sacar = (lanzador(tipo, destino, "desinstalar") if tipo == "exe"
+                 else [*lanzador(tipo, destino, "instalador"), "desinstalar", "--dialogos"])
+        lineas += ["Actions=desinstalar;", "", "[Desktop Action desinstalar]",
+                   f"Name={t('Desinstalar {nombre}', nombre=NOMBRE)}", f"Exec={comando(sacar)}"]
+    else:
+        lineas.append("X-GNOME-Autostart-enabled=true")
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(f"{ruta.name}.{os.getpid()}.tmp")
+    temporal.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    os.replace(temporal, ruta)
+
+
 def crear_acceso(lnk: Path, partes: list[str], icono: Path, descripcion: str) -> None:
     if MAC:
         crear_agente_inicio(lnk, partes)
@@ -409,15 +448,31 @@ def apunta_a(lnk: Path, destino: Path) -> bool:
         return False
     texto = " ".join(d.decode(c, errors="ignore") for d, c in
                      ((datos, "utf-16-le"), (datos[1:], "utf-16-le"), (datos, "latin-1"))).lower()
-    if MAC:  # el LaunchAgent es un .plist de texto, con barras normales
+    if MAC or LINUX:  # el LaunchAgent y el .desktop son de texto, con barras normales
         return Path(destino).as_posix().lower().rstrip("/") + "/" in texto.replace("\\", "/")
     # Con la barra final: "...\WaveMascot" no es "...\WaveMascot2" (el .exe o el .py siempre van adentro).
     return str(destino).lower().rstrip("\\") + "\\" in texto.replace("/", "\\")
 
 
+def procesos_linux() -> tuple[dict[int, int], dict[int, str], dict[int, str]]:
+    """({pid: padre}, {pid: nombre}, {pid: comando}) desde /proc: ps puede no estar instalado."""
+    padres, ejecutables, comandos = {}, {}, {}
+    for carpeta in Path("/proc").iterdir():
+        if not carpeta.name.isdigit():
+            continue
+        try:
+            antes, _, despues = (carpeta / "stat").read_text(errors="replace").rpartition(")")
+            pid = int(carpeta.name)
+            comandos[pid] = (carpeta / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            padres[pid], ejecutables[pid] = int(despues.split()[1]), antes.partition("(")[2]
+        except (OSError, ValueError, IndexError):  # terminó mientras tanto
+            continue
+    return padres, ejecutables, comandos
+
+
 def detener_procesos_mac(destino: Path) -> None:
-    """macOS: lo mismo con ps y señales. Solo procesos de Python o de WaveMascot.app que corren desde
-    esa carpeta, nunca este ni los que lo lanzaron."""
+    """macOS y Linux: lo mismo con señales. Solo procesos de Python o de WaveMascot que corren desde esa
+    carpeta, nunca este ni los que lo lanzaron."""
     carpeta = destino.resolve().as_posix().lower().rstrip("/") + "/"
 
     def ps(campos: str) -> dict[int, str]:
@@ -425,8 +480,11 @@ def detener_procesos_mac(destino: Path) -> None:
         filas = (linea.strip().split(None, 1) for linea in salida.splitlines())
         return {int(f[0]): f[1] if len(f) > 1 else "" for f in filas if f and f[0].isdigit()}
 
-    padres = {pid: int(texto) for pid, texto in ps("pid=,ppid=").items() if texto.strip().isdigit()}
-    ejecutables, comandos = ps("pid=,comm="), ps("pid=,args=")
+    if LINUX:
+        padres, ejecutables, comandos = procesos_linux()
+    else:
+        padres = {pid: int(texto) for pid, texto in ps("pid=,ppid=").items() if texto.strip().isdigit()}
+        ejecutables, comandos = ps("pid=,comm="), ps("pid=,args=")
     no, actual = set(), os.getpid()
     while actual and actual not in no:
         no.add(actual)
@@ -459,10 +517,8 @@ def _vive(pid: int) -> bool:
 
 def detener_procesos(destino: Path) -> None:
     """Cierra la mascota, el ícono y los ajustes que estén corriendo desde esa carpeta."""
-    if MAC:
+    if MAC or LINUX:
         detener_procesos_mac(destino)
-        return
-    if os.name != "nt":
         return
     # Nunca este proceso ni sus padres (la consola o el .exe que lanzó el desinstalador).
     script = ("$t = Get-CimInstance Win32_Process; $id = @{}; foreach ($p in $t) { $id[[int]$p.ProcessId] = $p }; "
@@ -545,11 +601,20 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
             respaldo.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(acceso_inicio(), respaldo)
             manifiesto["accesos_previos"][str(acceso_inicio())] = str(respaldo)
-        crear_acceso(acceso_inicio(), lanzador(tipo, destino, "bandeja"), icono, t("{nombre} (ícono junto al reloj)", nombre=NOMBRE))
+        if LINUX:
+            crear_desktop(acceso_inicio(), tipo, destino)
+        else:
+            crear_acceso(acceso_inicio(), lanzador(tipo, destino, "bandeja"), icono,
+                         t("{nombre} (ícono junto al reloj)", nombre=NOMBRE))
         manifiesto["accesos"].append(str(acceso_inicio()))
         informe.append(t("ícono en la barra de menús al iniciar sesión") if MAC
+                       else t("arranca al iniciar sesión") if LINUX
                        else t("ícono junto al reloj al iniciar Windows"))
-    if tipo == "exe" and not MAC:  # en macOS la app ya está en Aplicaciones (y en Launchpad)
+    if LINUX:
+        crear_desktop(entrada_menu(), tipo, destino)
+        manifiesto["accesos"].append(str(entrada_menu()))
+        informe.append(t("\"{nombre}\" en el menú de aplicaciones", nombre=NOMBRE))
+    if tipo == "exe" and not (MAC or LINUX):  # en macOS la app ya está en Aplicaciones (y en Launchpad)
         # "WaveMascot" abre el ícono junto al reloj: sin él, el buscador de Windows solo encontraba los ajustes.
         for nombre, programa in ((NOMBRE, "bandeja"),
                                  (t("Ajustes de {nombre}", nombre=NOMBRE), "ajustes"),
@@ -580,7 +645,7 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
         for viejo in {Path(a) for a in anterior.get("accesos") or []} - {Path(a) for a in manifiesto["accesos"]}:
             if viejo.exists() and apunta_a(viejo, destino):
                 viejo.unlink()
-        if carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
+        if not (MAC or LINUX) and carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
             carpeta_menu().rmdir()
     ruta_manifiesto(destino).parent.mkdir(parents=True, exist_ok=True)
     ruta_manifiesto(destino).write_text(json.dumps(manifiesto, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -610,7 +675,7 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
             comando.parent.rmdir()  # solo si quedó vacía
         except OSError:
             pass
-    for lnk in {acceso_inicio(), *(Path(a) for a in manifiesto.get("accesos") or [])}:
+    for lnk in {acceso_inicio(), *([entrada_menu()] if LINUX else []), *(Path(a) for a in manifiesto.get("accesos") or [])}:
         if lnk.exists() and apunta_a(lnk, destino):  # nunca uno de otra instalación
             lnk.unlink()
             if MAC:  # si launchd lo tiene cargado desde que se inició la sesión, que lo olvide
@@ -622,7 +687,7 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
         if Path(respaldo).exists() and not Path(lnk).exists():
             shutil.copy2(respaldo, lnk)
             informe.append(t("repuesto el acceso directo que había antes: {nombre}", nombre=Path(lnk).name))
-    if not MAC and carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
+    if not (MAC or LINUX) and carpeta_menu().exists() and not any(carpeta_menu().iterdir()):
         carpeta_menu().rmdir()
     informe.append(t("acceso de inicio borrado") if MAC else t("accesos directos borrados"))
     if borrar_config:
@@ -647,7 +712,7 @@ def borrar_programa(destino: Path, manifiesto: dict) -> str:
         return t("la carpeta {destino} no la creó el instalador: no la borro", destino=destino)
     os.chdir(Path.home())
     if CONGELADO and Path(sys.executable).resolve().is_relative_to(destino):
-        if MAC:  # la app no se borra a sí misma mientras corre: lo hace sh apenas termine
+        if MAC or LINUX:  # la app no se borra a sí misma mientras corre: lo hace sh apenas termine
             subprocess.Popen(["/bin/sh", "-c", 'sleep 2; rm -rf "$1"', "sh", str(destino)], start_new_session=True,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return t("la carpeta {destino} se borra en unos segundos", destino=destino)
@@ -681,6 +746,52 @@ def instalar_exe(destino: Path, claude_dir: Path, sin_inicio: bool) -> list[str]
 
 
 # --- macOS: WaveMascot.app se instala sola ------------------------------------------------
+
+def carpeta_actual() -> Path:
+    """Linux empaquetado: la carpeta (instalada o recién descomprimida) desde la que corre este proceso."""
+    return Path(sys.executable).resolve().parent
+
+
+def instalar_linux(origen: Path, claude_dir: Path, sin_inicio: bool, preguntar=None,
+                   destino: Path | None = None) -> list[str] | None:
+    """Copia la carpeta descomprimida a ~/.local/share/WaveMascot, la conecta y abre la isla. None si se canceló."""
+    destino = (destino or datos_linux() / NOMBRE).resolve()
+    if preguntar and not preguntar(destino):
+        return None
+    detener_procesos(destino)
+    if destino != origen.resolve():
+        nuevo = destino.with_name(f"{destino.name}.{os.getpid()}.nuevo")
+        try:
+            shutil.copytree(origen, nuevo, symlinks=True)  # primero entera al lado: si falla, queda la que había
+            destino.mkdir(parents=True, exist_ok=True)
+            for parte in list(nuevo.iterdir()):
+                viejo = destino / parte.name
+                if viejo.is_dir() and not viejo.is_symlink():
+                    shutil.rmtree(viejo)
+                elif viejo.exists() or viejo.is_symlink():
+                    viejo.unlink()
+                parte.rename(viejo)
+        finally:
+            shutil.rmtree(nuevo, ignore_errors=True)
+    informe = configurar("exe", destino, claude_dir, sin_inicio)
+    if not sin_inicio:
+        subprocess.Popen([str(destino / NOMBRE), "bandeja"], cwd=destino, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return informe
+
+
+def abrir_linux() -> int:
+    """Abrieron WaveMascot sin argumentos: si es la instalada, los ajustes; si no, se instala."""
+    try:
+        instalada = (leer_json(ruta_manifiesto(carpeta_actual())) or {}).get("destino") == str(carpeta_actual())
+    except (ErrorInstalacion, OSError):
+        instalada = False
+    if not instalada:
+        return main(["instalar"])
+    subprocess.Popen([str(carpeta_actual() / NOMBRE), "bandeja", "--ajustes"], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
 
 def app_actual() -> Path | None:
     """La WaveMascot.app desde la que corre este proceso (None si no es la app empaquetada)."""
@@ -797,12 +908,48 @@ def mensaje(texto: str, titulo: str = NOMBRE, pregunta: bool = False) -> bool:
     """Cuadro de diálogo de Windows (el .exe no tiene consola). Devuelve True si se aceptó."""
     if MAC:
         return dialogo_mac(texto, titulo, pregunta)
+    if LINUX:
+        return dialogo_linux(texto, titulo, pregunta)
     if os.name != "nt":
         print(texto)
         return True
     import ctypes
     flags = (0x4 | 0x20) if pregunta else 0x40  # MB_YESNO|MB_ICONQUESTION o MB_ICONINFORMATION
     return ctypes.windll.user32.MessageBoxW(None, texto, titulo, flags | 0x10000) in (1, 6)  # MB_SETFOREGROUND
+
+
+_qt = None  # la QApplication de los cuadros de Linux: una sola, viva hasta el final
+
+
+def dialogo_linux(texto: str, titulo: str, pregunta: bool) -> bool:
+    """En una terminal se pregunta ahí mismo; si no hay, un cuadro de Qt."""
+    global _qt
+    if sys.stdin is not None and sys.stdin.isatty():
+        print(texto)
+        if not pregunta:
+            return True
+        try:
+            return input(t("[S/n] ")).strip().lower()[:1] in ("", "s", "y")
+        except EOFError:
+            return False
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        print(texto)
+        return not pregunta
+    try:
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+    except ImportError:
+        print(texto)
+        return not pregunta
+    _qt = QApplication.instance() or QApplication(sys.argv[:1])
+    cuadro = QMessageBox()
+    cuadro.setWindowTitle(titulo)
+    cuadro.setText(texto)
+    si = cuadro.addButton(t("Sí") if pregunta else "OK", QMessageBox.ButtonRole.AcceptRole)
+    if pregunta:
+        cuadro.addButton(t("No"), QMessageBox.ButtonRole.RejectRole)
+    cuadro.setDefaultButton(si)
+    cuadro.exec()
+    return cuadro.clickedButton() is si
 
 
 def dialogo_mac(texto: str, titulo: str, pregunta: bool) -> bool:
@@ -862,6 +1009,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise ErrorInstalacion(t("desde el código fuente se instala con install.sh"))
             informe = instalar_app(app_actual(), a.claude_dir or Path.home() / ".claude", a.sin_inicio,
                                    confirmar_instalacion if interactivo else None, a.destino)
+            if informe is None:
+                return 0
+        elif LINUX:
+            if not CONGELADO:
+                raise ErrorInstalacion(t("desde el código fuente se instala con install.sh"))
+            informe = instalar_linux(carpeta_actual(), a.claude_dir or Path.home() / ".claude", a.sin_inicio,
+                                     confirmar_instalacion if interactivo else None, a.destino)
             if informe is None:
                 return 0
         else:  # instalar (el .exe)

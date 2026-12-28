@@ -174,8 +174,9 @@ QMenu::item { padding: 6px 18px 6px 10px; border-radius: 6px; }
 QMenu::item:selected { background: %(acento)s; color: %(sobre)s; }
 QMenu::icon { padding-left: 6px; }
 """  # se completa con C (ver aplicar_tema)
-if m.MAC:
-    # La letra del sistema y los mismos píxeles que en Windows (macOS cuenta 72 puntos por pulgada, no 96).
+if os.name != "nt":
+    # La letra del sistema y los mismos píxeles que en Windows (macOS cuenta 72 puntos por pulgada, no 96, y
+    # Linux los que diga el escritorio).
     ESTILO = re.sub(r"(\d+(?:\.\d+)?)pt\b", lambda x: f"{round(float(x.group(1)) * 96 / 72)}px",
                     ESTILO.replace('font-family: "Segoe UI"; ', ""))
 
@@ -249,7 +250,7 @@ def segmentado(opciones: dict[str, str], al_elegir, suave: bool = False) -> "Seg
 def fuente(px: float, peso: QFont.Weight = QFont.Weight.Normal) -> QFont:
     """La letra de la ventana a un tamaño en píxeles (igual en Windows y en macOS)."""
     letra = QFont(QApplication.font())
-    if not m.MAC:
+    if os.name == "nt":
         letra.setFamily("Segoe UI")
     letra.setPixelSize(round(px))
     letra.setWeight(peso)
@@ -2682,7 +2683,7 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         self.inicio, fila_inicio = opcion(
-            "Abrir al iniciar sesión" if m.MAC else "Abrir al iniciar Windows", self.cambiar_inicio,
+            "Abrir al iniciar sesión" if os.name != "nt" else "Abrir al iniciar Windows", self.cambiar_inicio,
             info=t("Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes o silenciar "
                    "los avisos." if m.MAC else
                    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho "
@@ -3197,6 +3198,9 @@ def ejecutar_ventana() -> int:
         traceback.format_exception(tipo, valor, tb)))
     identidad_en_barra()  # antes de crear cualquier ventana
     app = QApplication(sys.argv[:1])
+    if m.LINUX:  # con esto el escritorio sabe que la ventana es la del menú de aplicaciones (y le pone su ícono)
+        app.setApplicationName("WaveMascot")
+        app.setDesktopFileName("wavemascot")
     app.setWindowIcon(bandeja.icono_mascota("terracota", grande=m.MAC))  # también para los diálogos (y el Dock)
     ventanas.app_con_ventana()  # macOS: la app empaquetada arranca sin Dock (LSUIElement); los ajustes lo usan
     app.setStyle("Fusion")

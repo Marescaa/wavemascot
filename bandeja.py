@@ -37,7 +37,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon  # noqa: E402
 
 ACCESO_INICIO = (Path(os.environ.get("APPDATA", Path.home())) / "Microsoft" / "Windows" / "Start Menu"
                  / "Programs" / "Startup" / "WaveMascot.lnk")
-if m.MAC:  # macOS: un LaunchAgent que abre el ícono al iniciar sesión
+if os.name != "nt":  # macOS: un LaunchAgent que abre el ícono al iniciar sesión; Linux: un .desktop
     import instalador  # noqa: E402
     ACCESO_INICIO = instalador.acceso_inicio()
 CANAL_BANDEJA = m.CANAL + "-bandeja"
@@ -58,6 +58,10 @@ def activar_inicio_automatico(activar: bool) -> None:
         partes = ([str(app / "Contents" / "MacOS" / "WaveMascot"), "bandeja"] if app
                   else [sys.executable, str(DIR / "bandeja.py")])
         instalador.crear_agente_inicio(ACCESO_INICIO, partes)
+        return
+    if m.LINUX:
+        tipo, destino = instalador.esta_instalacion()
+        instalador.crear_desktop(ACCESO_INICIO, tipo, destino)
         return
     exe = Path(sys.executable).with_name("pythonw.exe")
     ACCESO_INICIO.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +144,7 @@ class Bandeja(QSystemTrayIcon):
         self.accion_inicio.toggled.connect(self.cambiar_inicio)
         menu.addSeparator()
         self.accion_desinstalar = None
-        if m.MAC:  # en macOS no hay menú Inicio: se desinstala desde acá
+        if os.name != "nt":  # en macOS no hay menú Inicio: se desinstala desde acá
             self.accion_desinstalar = menu.addAction("")
             self.accion_desinstalar.triggered.connect(self.desinstalar)
         self.accion_salir = menu.addAction("")
@@ -225,7 +229,7 @@ class Bandeja(QSystemTrayIcon):
                               (self.accion_barra, "Dynamic Island (barra de sesiones)"),
                               (self.accion_inicio, "Abrir al iniciar Windows"), (self.accion_salir, "Salir")):
             accion.setText(t(texto))
-        if m.MAC:
+        if os.name != "nt":
             self.accion_inicio.setText(t("Abrir al iniciar sesión"))
             self.accion_desinstalar.setText(t("Desinstalar {nombre}…", nombre="WaveMascot"))
         hay_nueva = bool(self.nueva)
@@ -340,7 +344,7 @@ class Bandeja(QSystemTrayIcon):
         self.actualizar()
 
     def desinstalar(self) -> None:
-        """macOS: el desinstalador pregunta antes; si se confirma, cierra también este ícono."""
+        """macOS y Linux: el desinstalador pregunta antes; si se confirma, cierra también este ícono."""
         if m.CONGELADO:
             m.lanzar_desacoplado(["desinstalar"], suelto=True)
         else:
@@ -356,6 +360,8 @@ def main() -> int:
     app = QApplication(sys.argv[:1])
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
+    if "--ajustes" in sys.argv[1:]:  # Linux: "WaveMascot" en el menú de aplicaciones
+        m.lanzar_desacoplado([str(DIR / "ajustes.py")])
     s = QLocalSocket()
     s.connectToServer(CANAL_BANDEJA)
     if s.waitForConnected(300):
@@ -365,8 +371,8 @@ def main() -> int:
     # macOS: abrir WaveMascot.app con el ícono ya corriendo le avisa a este proceso (se abren los ajustes).
     ventanas.al_reabrir(m.reabrir_app)
     for _ in range(30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
-        if QSystemTrayIcon.isSystemTrayAvailable():
-            break
+        if m.LINUX or QSystemTrayIcon.isSystemTrayAvailable():
+            break  # en Linux puede no haber nunca (GNOME): la isla no espera; si aparece, Qt pone el ícono solo
         time.sleep(1)
     bandeja = Bandeja()
     bandeja.show()

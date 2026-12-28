@@ -1,9 +1,9 @@
-"""Utilidades de Windows y macOS para la mascota: de qué ventana viene un hook, si tiene el foco,
+"""Utilidades de Windows, macOS y Linux para la mascota: de qué ventana viene un hook, si tiene el foco,
 si hay algo en pantalla completa y cómo traer una ventana al frente.
 
 La ventana "anfitriona" es la de la terminal, el editor o la app donde corre Claude Code:
 se encuentra subiendo por los procesos padre del hook (bash -> Claude Code -> terminal).
-En Windows es su HWND; en macOS, el pid de la app dueña de la ventana.
+En Windows es su HWND; en macOS, el pid de la app dueña de la ventana; en Linux, su ventana de X11.
 """
 
 from __future__ import annotations
@@ -12,10 +12,12 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 from ctypes import wintypes
 
 ES_WINDOWS = os.name == "nt"
 ES_MAC = sys.platform == "darwin"
+ES_LINUX = sys.platform.startswith("linux")
 if ES_WINDOWS:
     u32 = ctypes.WinDLL("user32", use_last_error=True)
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -67,6 +69,8 @@ def procesos() -> dict[int, tuple[int, str]]:
     tabla: dict[int, tuple[int, str]] = {}
     if ES_MAC:
         return _procesos_mac()
+    if ES_LINUX:
+        return _procesos_linux()
     if not ES_WINDOWS:
         return tabla
     foto = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
@@ -119,6 +123,8 @@ def ventana_anfitriona() -> int:
     """La ventana de la terminal, editor o app desde la que corre este proceso (0 si no se sabe)."""
     if ES_MAC:
         return _seguro(_anfitriona_mac, 0)
+    if ES_LINUX:
+        return _seguro(_anfitriona_x11, 0)
     if not ES_WINDOWS:
         return 0
     cadena = ancestros()
@@ -145,6 +151,8 @@ def tiene_el_foco(hwnd: int) -> bool:
     """¿La ventana (o algo de su mismo proceso) es la que está en primer plano?"""
     if ES_MAC:
         return bool(hwnd) and _seguro(_pid_al_frente, 0) == hwnd
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: _con_foco_x11(hwnd), False)
     if not ES_WINDOWS or not hwnd:
         return False
     activa = ventana_activa()
@@ -162,6 +170,8 @@ def pantalla_completa(maximizada_no_cuenta: bool = False) -> bool:
     pasa unos píxeles del monitor (su marco invisible) y la de pantalla completa calza justo."""
     if ES_MAC:
         return _seguro(_pantalla_completa_mac, False)
+    if ES_LINUX:
+        return _seguro(_pantalla_completa_x11, False)
     if not ES_WINDOWS:
         return False
     estado = ctypes.c_int(0)
@@ -267,6 +277,8 @@ def enfocar(hwnd: int) -> bool:
     """Trae la ventana al frente (la restaura si estaba minimizada)."""
     if ES_MAC:
         return bool(hwnd) and _seguro(lambda: _enfocar_mac(hwnd), False)
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: _enfocar_x11(hwnd), False)
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
         return False
     if u32.IsIconic(hwnd):
@@ -283,19 +295,228 @@ def enfocar(hwnd: int) -> bool:
 
 
 def centro_de_ventana(ventana: int) -> tuple[int, int] | None:
-    """macOS: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
+    """macOS y Linux: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
     En Windows el monitor se busca por nombre (monitor_de_ventana)."""
+    if ES_LINUX and ventana:
+        return _seguro(lambda: _centro_x11(ventana), None)
     if not ES_MAC or not ventana:
         return None
     return _seguro(lambda: _centro_mac(ventana), None)
 
 
 def _seguro(funcion, si_falla):
-    """Lo de macOS va por ctypes: si algo no está (otra versión del sistema), se sigue sin eso."""
+    """Lo de macOS y lo de Linux van por ctypes: si algo no está (otra versión del sistema), se sigue sin eso."""
     try:
         return funcion()
     except (OSError, AttributeError, ValueError, TypeError, subprocess.SubprocessError):
         return si_falla
+
+
+# --- Linux ---------------------------------------------------------------------------
+# X11 por ctypes (libX11 y libXext, que ya usa Qt). En Wayland la app corre sobre XWayland (ver mascota.py):
+# las ventanas que son de Wayland puro no se ven desde acá, así que ahí no se sabe cuál es la terminal.
+
+_x11: dict = {}
+_candado_x11 = threading.RLock()
+
+
+class _XClientMessageEvent(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("data", ctypes.c_long * 5)]
+
+
+class _XEvent(ctypes.Union):
+    _fields_ = [("cliente", _XClientMessageEvent), ("relleno", ctypes.c_long * 24)]
+
+
+class _XRectangle(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short), ("ancho", ctypes.c_ushort), ("alto", ctypes.c_ushort)]
+
+
+def _procesos_linux() -> dict[int, tuple[int, str]]:
+    tabla: dict[int, tuple[int, str]] = {}
+    for nombre in os.listdir("/proc"):
+        if not nombre.isdigit():
+            continue
+        try:
+            with open(f"/proc/{nombre}/stat", encoding="utf-8", errors="replace") as f:
+                antes, _, despues = f.read().rpartition(")")  # el nombre puede traer espacios y paréntesis
+            tabla[int(nombre)] = (int(despues.split()[1]), antes.partition("(")[2].lower())
+        except (OSError, ValueError, IndexError):  # terminó mientras tanto
+            continue
+    return tabla
+
+
+def _abrir_x11() -> dict:
+    """La conexión con X11 (una por proceso). Sin servidor X tira OSError y se sigue sin nada de esto."""
+    if _x11:
+        return _x11
+    if not os.environ.get("DISPLAY"):
+        raise OSError("sin DISPLAY")
+    x = ctypes.CDLL("libX11.so.6")
+    v, i, u = ctypes.c_void_p, ctypes.c_int, ctypes.c_ulong
+    x.XOpenDisplay.restype, x.XOpenDisplay.argtypes = v, (ctypes.c_char_p,)
+    x.XDefaultRootWindow.restype, x.XDefaultRootWindow.argtypes = u, (v,)
+    x.XInternAtom.restype, x.XInternAtom.argtypes = u, (v, ctypes.c_char_p, i)
+    x.XGetWindowProperty.argtypes = (v, u, u, ctypes.c_long, ctypes.c_long, i, u, ctypes.POINTER(u),
+                                     ctypes.POINTER(i), ctypes.POINTER(u), ctypes.POINTER(u), ctypes.POINTER(v))
+    x.XFree.argtypes = (v,)
+    x.XSendEvent.argtypes = (v, u, i, ctypes.c_long, ctypes.POINTER(_XEvent))
+    x.XSync.argtypes = (v, i)
+    x.XFlush.argtypes = (v,)
+    x.XGetGeometry.argtypes = (v, u, ctypes.POINTER(u), ctypes.POINTER(i), ctypes.POINTER(i),
+                               *(ctypes.POINTER(ctypes.c_uint),) * 4)
+    x.XTranslateCoordinates.argtypes = (v, u, u, i, i, ctypes.POINTER(i), ctypes.POINTER(i), ctypes.POINTER(u))
+    # Por defecto Xlib cierra el programa ante cualquier error, y una ventana puede cerrarse justo al preguntarle.
+    errores = ctypes.CFUNCTYPE(i, v, v)(lambda _pantalla, _error: 0)
+    x.XSetErrorHandler.argtypes = (v,)
+    x.XSetErrorHandler(ctypes.cast(errores, v))
+    pantalla = x.XOpenDisplay(None)
+    if not pantalla:
+        raise OSError("no se pudo abrir X11")
+    _x11.update(x=x, pantalla=pantalla, raiz=x.XDefaultRootWindow(pantalla), errores=errores, atomos={}, ext=None)
+    return _x11
+
+
+def _atomo(nombre: str) -> int:
+    d = _abrir_x11()
+    if nombre not in d["atomos"]:
+        d["atomos"][nombre] = d["x"].XInternAtom(d["pantalla"], nombre.encode(), 0)
+    return d["atomos"][nombre]
+
+
+def _propiedad(ventana: int, nombre: str) -> list[int]:
+    """Una propiedad de 32 bits (ventanas, átomos, números); [] si no la tiene."""
+    d = _abrir_x11()
+    tipo, formato, cuantos, faltan = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong()
+    datos = ctypes.c_void_p()
+    with _candado_x11:
+        fallo = d["x"].XGetWindowProperty(d["pantalla"], ventana, _atomo(nombre), 0, 4096, 0, 0, ctypes.byref(tipo),
+                                          ctypes.byref(formato), ctypes.byref(cuantos), ctypes.byref(faltan),
+                                          ctypes.byref(datos))
+        if fallo or not datos.value:
+            return []
+        try:
+            if formato.value != 32:
+                return []
+            return list(ctypes.cast(datos, ctypes.POINTER(ctypes.c_ulong))[:cuantos.value])
+        finally:
+            d["x"].XFree(datos)
+
+
+def _pedir_x11(ventana: int, mensaje: str, *datos: int) -> None:
+    """Un pedido al administrador de ventanas (EWMH): traer al frente, mostrar en todos los escritorios..."""
+    d = _abrir_x11()
+    evento = _XEvent()
+    c = evento.cliente
+    c.type, c.window, c.message_type, c.format = 33, ventana, _atomo(mensaje), 32  # ClientMessage
+    for n, valor in enumerate(datos):
+        c.data[n] = valor
+    with _candado_x11:  # SubstructureRedirectMask | SubstructureNotifyMask
+        d["x"].XSendEvent(d["pantalla"], d["raiz"], 0, 1 << 20 | 1 << 19, ctypes.byref(evento))
+        d["x"].XSync(d["pantalla"], 0)
+
+
+def _pid_x11(ventana: int) -> int:
+    return next(iter(_propiedad(ventana, "_NET_WM_PID")), 0)
+
+
+def _activa_x11() -> int:
+    return next(iter(_propiedad(_abrir_x11()["raiz"], "_NET_ACTIVE_WINDOW")), 0)
+
+
+def _anfitriona_x11() -> int:
+    ventanas = _propiedad(_abrir_x11()["raiz"], "_NET_CLIENT_LIST")
+    propia = os.environ.get("WINDOWID", "")  # la dejan xterm, Konsole, kitty...: con varias ventanas, cuál es
+    if propia.isdigit() and int(propia) in ventanas:
+        return int(propia)
+    por_pid: dict[int, int] = {}
+    for ventana in ventanas:
+        por_pid.setdefault(_pid_x11(ventana), ventana)
+    activa = _activa_x11()
+    if activa in ventanas:  # si el programa tiene varias, la que estás usando
+        por_pid[_pid_x11(activa)] = activa
+    por_pid.pop(0, None)
+    return next((por_pid[pid] for pid in ancestros() if pid in por_pid), 0)
+
+
+def _con_foco_x11(ventana: int) -> bool:
+    activa = _activa_x11()
+    return bool(activa) and (activa == ventana or 0 != _pid_x11(activa) == _pid_x11(ventana))
+
+
+def _pantalla_completa_x11() -> bool:
+    activa = _activa_x11()
+    return bool(activa) and _atomo("_NET_WM_STATE_FULLSCREEN") in _propiedad(activa, "_NET_WM_STATE")
+
+
+def _enfocar_x11(ventana: int) -> bool:
+    if ventana not in _propiedad(_abrir_x11()["raiz"], "_NET_CLIENT_LIST"):
+        return False  # se cerró
+    _pedir_x11(ventana, "_NET_ACTIVE_WINDOW", 2)  # 2: lo pide el usuario (como un clic en la barra de tareas)
+    return True
+
+
+def _centro_x11(ventana: int) -> tuple[int, int] | None:
+    d = _abrir_x11()
+    x, y, raiz, hija = ctypes.c_int(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong()
+    ancho, alto, borde, bits = (ctypes.c_uint() for _ in range(4))
+    ref = ctypes.byref
+    with _candado_x11:
+        if not d["x"].XGetGeometry(d["pantalla"], ventana, ref(raiz), ref(x), ref(y), ref(ancho), ref(alto), ref(borde),
+                                   ref(bits)):
+            return None
+        if not d["x"].XTranslateCoordinates(d["pantalla"], ventana, d["raiz"], ancho.value // 2, alto.value // 2,
+                                            ref(x), ref(y), ref(hija)):
+            return None
+    return x.value, y.value
+
+
+def _flotante_x11(ventana: int) -> None:
+    _pedir_x11(ventana, "_NET_WM_DESKTOP", 0xFFFFFFFF, 1)
+    _pedir_x11(ventana, "_NET_WM_STATE", 1, _atomo("_NET_WM_STATE_SKIP_TASKBAR"), _atomo("_NET_WM_STATE_SKIP_PAGER"), 1)
+    _pedir_x11(ventana, "_NET_WM_STATE", 1, _atomo("_NET_WM_STATE_ABOVE"), _atomo("_NET_WM_STATE_STICKY"), 1)
+
+
+def sin_transparencia() -> bool:
+    """Linux sin compositor (i3, openbox...): lo transparente se ve negro y hay que recortar la ventana."""
+    if not ES_LINUX:
+        return False
+
+    def mirar():
+        d = _abrir_x11()
+        d["x"].XGetSelectionOwner.restype, d["x"].XGetSelectionOwner.argtypes = ctypes.c_ulong, (ctypes.c_void_p,
+                                                                                                ctypes.c_ulong)
+        return not d["x"].XGetSelectionOwner(d["pantalla"], _atomo("_NET_WM_CM_S0"))
+    return _seguro(mirar, False)
+
+
+def zona_de_clics(winid: int, zonas, escala: float = 1.0) -> None:
+    """Linux: la ventana recibe el mouse solo en esas zonas (QRectF); en el resto, el clic le llega a lo que haya
+    atrás. En Windows y macOS lo transparente ya deja pasar los clics."""
+    if not ES_LINUX or not winid:
+        return
+
+    def recortar():
+        d = _abrir_x11()
+        if d["ext"] is None:
+            d["ext"] = ctypes.CDLL("libXext.so.6")
+            d["ext"].XShapeCombineRectangles.argtypes = (
+                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                ctypes.POINTER(_XRectangle), ctypes.c_int, ctypes.c_int, ctypes.c_int)
+        def corto(valor):
+            return max(0, min(32767, round(valor * escala)))
+        cajas = []
+        for z in zonas:
+            x, y = corto(z.left()), corto(z.top())
+            cajas.append(_XRectangle(x, y, max(0, corto(z.right()) - x), max(0, corto(z.bottom()) - y)))
+        with _candado_x11:  # 2: ShapeInput; 0, 0: ShapeSet, sin ordenar
+            d["ext"].XShapeCombineRectangles(d["pantalla"], int(winid), 2, 0, 0, (_XRectangle * len(cajas))(*cajas),
+                                             len(cajas), 0, 0)
+            d["x"].XFlush(d["pantalla"])
+
+    _seguro(recortar, None)
 
 
 # --- macOS -------------------------------------------------------------------------
@@ -544,7 +765,10 @@ def activar_esta_app() -> None:
 
 def ventana_flotante(winid: int) -> None:
     """La mascota en macOS: visible en todos los escritorios aunque la app no esté activa, y sin
-    robarle el foco a la terminal al hacerle click (lo mismo que hace Windows con estas ventanas)."""
+    robarle el foco a la terminal al hacerle click (lo mismo que hace Windows con estas ventanas).
+    En Linux: en todos los escritorios y fuera de la barra de tareas."""
+    if ES_LINUX and winid:
+        _seguro(lambda: _flotante_x11(int(winid)), None)
     if not ES_MAC or not winid:
         return
 

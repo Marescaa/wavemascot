@@ -54,8 +54,12 @@ class Versiones(unittest.TestCase):
 
     def test_instalador_de_cada_compu(self):
         nombres = [x["name"] for x in RELEASE["assets"]]
-        with mock.patch.object(m, "MAC", False):
+        with mock.patch.multiple(m, MAC=False, LINUX=False):
             self.assertEqual(a.archivo_para_esta_compu(nombres), "WaveMascot-Setup.exe")
+        with mock.patch.multiple(m, MAC=False, LINUX=True), mock.patch("platform.machine", return_value="x86_64"):
+            self.assertEqual(a.archivo_para_esta_compu([*nombres, "WaveMascot-Linux-x86_64.tar.gz"]),
+                             "WaveMascot-Linux-x86_64.tar.gz")
+            self.assertEqual(a.archivo_para_esta_compu(nombres), "")  # nunca el de otro sistema
         with mock.patch.object(m, "MAC", True), mock.patch("platform.machine", return_value="arm64"):
             self.assertEqual(a.archivo_para_esta_compu(nombres), "WaveMascot-Mac-AppleSilicon.dmg")
         with mock.patch.object(m, "MAC", True), mock.patch("platform.machine", return_value="x86_64"):
@@ -65,7 +69,7 @@ class Versiones(unittest.TestCase):
 class Buscar(unittest.TestCase):
     def setUp(self):
         self.estado = Path(tempfile.mkdtemp()) / "actualizacion.json"
-        self.parches = [mock.patch.object(a, "ESTADO", self.estado), mock.patch.object(m, "MAC", False)]
+        self.parches = [mock.patch.object(a, "ESTADO", self.estado), mock.patch.multiple(m, MAC=False, LINUX=False)]
         for p in self.parches:
             p.start()
 

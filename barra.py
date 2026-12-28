@@ -43,7 +43,7 @@ from aviso_isla import (ALTO_AVISO, ALTO_CHICA, RADIO, ancho_aviso, colores_isla
 
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QTextCharFormat, QTextLayout,
-                         QTextOption, QGuiApplication, QLinearGradient, QPainter,
+                         QTextOption, QGuiApplication, QRegion, QLinearGradient, QPainter,
                          QInputDevice, QPainterPath, QPen, QPixmap, QRadialGradient)
 from PyQt6.QtWidgets import QWidget
 
@@ -281,6 +281,11 @@ class Barra(QWidget):
         self.desenfoque_previo = QRectF()      # dónde quedó el desenfoque en el cuadro anterior
         self.clave_quieto, self.foto_quieto = None, (QPoint(), QPixmap())
         self.desenfoque_posible = desenfocar and ventanas.ES_WINDOWS
+        # Linux: solo la isla (y no toda la ventana, que es más grande) recibe el mouse. En Wayland, además, X11
+        # no se entera del mouse mientras está sobre otras ventanas: ahí cuenta si entró o salió de la isla.
+        self.en_x11 = ventanas.ES_LINUX and QGuiApplication.platformName() == "xcb"
+        self.en_wayland = self.en_x11 and bool(os.environ.get("WAYLAND_DISPLAY"))
+        self.zona_clics, self.mouse_adentro, self.recortada = None, False, False
         self.vidrio = Desenfoque() if self.desenfoque_posible and self.config["barra"]["desenfoque"] else None
         self.mirada = ojos.Mirada()            # los ojos de la mascota, en vez de un punto de estado
         self.boton_ajustes = QRectF()          # dónde quedaron pintados, para los clics
@@ -385,8 +390,10 @@ class Barra(QWidget):
     def aparecer(self) -> None:
         self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_ARRANQUE)
         self.show()
-        if m.MAC:
+        if m.MAC or self.en_x11:
             ventanas.ventana_flotante(int(self.winId()))
+            self.zona_clics, self.recortada = None, ventanas.sin_transparencia()
+            self.recortar_clics()
         if not self.vidrio and self.desenfoque_posible and self.isla["desenfoque"]:
             self.vidrio = Desenfoque()  # se pidió mientras estaba escondida
         if self.vidrio and not self.vidrio.prender(self, self.rect_desenfoque()):
@@ -941,6 +948,10 @@ class Barra(QWidget):
         """Repinta solo el cuerpo (y lo que ocupaba antes), no la ventana entera, y corre el desenfoque."""
         if not self.isVisible():
             return
+        if self.recortada:
+            forma = QRegion(self.forma().toFillPolygon().toPolygon())
+            if forma != self.mask():
+                self.setMask(forma)
         zona = self.rect_cuerpo().adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN).toAlignedRect()
         self.update(zona.united(self.zona))
         self.zona = zona
@@ -1196,10 +1207,29 @@ class Barra(QWidget):
         c = self.canto()
         return self.rect_cuerpo().adjusted(c, c, -c, -c)
 
+    def recortar_clics(self) -> None:
+        if not self.en_x11:
+            return
+        zona = self.hacia_el_borde(self.rect_cuerpo(), 10).toAlignedRect()
+        if zona != self.zona_clics:
+            self.zona_clics = zona
+            ventanas.zona_de_clics(int(self.winId()), [QRectF(zona)], self.devicePixelRatioF())
+
+    def enterEvent(self, evento) -> None:
+        self.mouse_adentro = True
+        super().enterEvent(evento)
+
+    def leaveEvent(self, evento) -> None:
+        self.mouse_adentro = False
+        super().leaveEvent(evento)
+
     def revisar_encima(self) -> None:
         if not self.isVisible():
             return
+        self.recortar_clics()
         self.cursor = QPointF(self.mapFromGlobal(QCursor.pos()))
+        if self.en_wayland and not self.mouse_adentro and not self.arrastrando:
+            self.cursor = QPointF(-999, -999)
         if self.raya and not self.encima and not self.arrastrando:
             # La rayita se despliega si el mouse se queda un momento encima (o contra el borde), no al pasar de
             # largo camino a las pestañas del navegador.

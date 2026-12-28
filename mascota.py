@@ -41,8 +41,18 @@ import ventanas
 from idiomas import t
 
 __version__ = "1.4.13"
-CONGELADO = getattr(sys, "frozen", False)  # corriendo como WaveMascot.exe o WaveMascot.app (PyInstaller)
-MAC = ventanas.ES_MAC
+CONGELADO = getattr(sys, "frozen", False)  # la app empaquetada con PyInstaller (.exe, .app o Linux)
+MAC, LINUX = ventanas.ES_MAC, ventanas.ES_LINUX
+if LINUX:
+    # Wayland no deja que un programa elija dónde va su ventana ni que quede encima de las demás: la isla y la
+    # mascota corren sobre X11 (XWayland, que traen GNOME, KDE y casi todos). Se decide antes de abrir Qt.
+    if os.environ.get("DISPLAY"):
+        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+    if CONGELADO:  # las bibliotecas empaquetadas son para la app: git o el navegador usan las del sistema
+        original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+        os.environ.pop("LD_LIBRARY_PATH", None)
+        if original:
+            os.environ["LD_LIBRARY_PATH"] = original
 DIR = Path(__file__).resolve().parent
 # Empaquetado, los assets viven en la carpeta interna de PyInstaller.
 ASSETS = Path(getattr(sys, "_MEIPASS", DIR)) / "assets"
@@ -861,11 +871,11 @@ def escuchar(servidor, canal: str) -> bool:
 # --- piezas de dibujo y sonido (también las usa la vista previa de ajustes.py) ----
 
 def fuente(puntos: int, peso=None):
-    """Segoe UI en Windows. En macOS, la letra del sistema con los mismos píxeles: macOS cuenta
-    72 puntos por pulgada y Windows 96, así el cartel y los ajustes quedan del mismo tamaño."""
+    """Segoe UI en Windows. En macOS y Linux, la letra del sistema con los mismos píxeles: macOS cuenta 72 puntos
+    por pulgada, Windows 96 y Linux lo que diga el escritorio; así todo queda del mismo tamaño."""
     from PyQt6.QtGui import QFont, QFontDatabase
 
-    if not MAC:
+    if os.name == "nt":
         return QFont("Segoe UI", puntos) if peso is None else QFont("Segoe UI", puntos, peso)
     letra = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     letra.setPixelSize(round(puntos * 96 / 72))
@@ -1262,7 +1272,7 @@ def pantalla_para(ventana: int = 0, punto=None):
     for pantalla in QGuiApplication.screens():
         if nombre and pantalla.name() == nombre:
             return pantalla
-    centro = ventanas.centro_de_ventana(ventana) if ventana else None  # macOS: por la posición
+    centro = ventanas.centro_de_ventana(ventana) if ventana else None  # macOS y Linux: por la posición
     if centro and QGuiApplication.screenAt(QPoint(*centro)):
         return QGuiApplication.screenAt(QPoint(*centro))
     if punto is not None and QGuiApplication.screenAt(punto):
@@ -1280,7 +1290,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
 
     from PyQt6.QtCore import (QElapsedTimer, QEasingCurve, QFileSystemWatcher, QPoint, QPointF, Qt, QTimer,
                               QVariantAnimation)
-    from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPixmap
+    from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QBitmap, QPainter, QPixmap
     from PyQt6.QtNetwork import QLocalServer, QLocalSocket
     from PyQt6.QtWidgets import QApplication, QMenu, QWidget
 
@@ -1404,6 +1414,9 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             # lo está, para no sacarle el foco a la terminal): se mira dónde está el cursor.
             self.encima = False
             self.timer_encima = QTimer(self, interval=80, timeout=self.revisar_encima)
+            self.en_x11 = LINUX and QGuiApplication.platformName() == "xcb"
+            self.timer_zona = QTimer(self, interval=80, timeout=self.recortar_clics)
+            self.zona_clics, self.recortada = None, False
             self.timer_extra = QTimer(self, singleShot=True, timeout=self.extra_al_azar)
             self.timer_pensando = QTimer(self, singleShot=True, interval=600_000,
                                          timeout=lambda: self.estado == "pensando" and self.cambiar_estado("idle"))
@@ -2143,6 +2156,10 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if MAC:
                 ventanas.ventana_flotante(int(self.winId()))
                 self.timer_encima.start()
+            elif self.en_x11:
+                ventanas.ventana_flotante(int(self.winId()))
+                self.recortada = ventanas.sin_transparencia()
+                self.timer_zona.start()
 
         def hideEvent(self, evento) -> None:
             self.apagar_vidrio()
@@ -2151,19 +2168,33 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
         def mouse_encima(self) -> bool:
             return self.encima if MAC else self.underMouse()
 
+        def recortar_clics(self) -> None:
+            """Linux: el mouse atraviesa lo que está sin dibujar (Windows lo hace solo)."""
+            zonas = self.zonas_visibles() if self.isVisible() else None
+            if zonas is not None and zonas != self.zona_clics:
+                self.zona_clics = zonas
+                ventanas.zona_de_clics(int(self.winId()), zonas, self.devicePixelRatioF())
+            if self.recortada and zonas is not None:  # sin transparencias: la ventana toma la forma del dibujo
+                forma = self.grab().toImage().createAlphaMask(Qt.ImageConversionFlag.ThresholdAlphaDither)
+                self.setMask(QBitmap.fromImage(forma))
+
         def zona_visible(self, punto) -> bool:
             """¿El punto (de la ventana) cae sobre la mascota o el cartel? Lo transparente no cuenta,
             igual que en Windows, donde el mouse atraviesa las partes sin dibujar."""
+            return any(zona.contains(punto) for zona in self.zonas_visibles())
+
+        def zonas_visibles(self) -> list:
+            """Dónde están dibujados la mascota y, si se ve, el cartel."""
             from PyQt6.QtCore import QRectF
 
             cx, escala, _ = self.pose()
             w, h = self.sprite_w * escala, self.sprite_h * escala
             base, apoyo = (self.pies_y, self.PIES) if self.compania else (self.sprite_y + self.sprite_h, 1.0)
             cuerpo = QRectF(cx - w / 2, base - h * apoyo, w, h).adjusted(w * 0.2, h * 0.3, -w * 0.2, 0)
-            if cuerpo.contains(punto):
-                return True
+            if not self.mostrar_cartel:
+                return [cuerpo]
             cartel = QRectF(self.cartel_cx - self.cartel.ancho / 2, self.etiqueta_y, self.cartel.ancho, self.cartel.alto)
-            return self.mostrar_cartel and cartel.contains(punto)
+            return [cuerpo, cartel]
 
         def revisar_encima(self) -> None:
             if not self.isVisible() or self.t < 1.0:

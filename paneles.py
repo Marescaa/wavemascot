@@ -14,6 +14,7 @@ leyendo solo lo nuevo de cada transcript; acá solo se dibuja.
 from __future__ import annotations
 
 import math
+import os
 import threading
 from datetime import datetime, timedelta
 
@@ -51,7 +52,7 @@ def con_alfa(color, alfa: float) -> QColor:
 
 def letra(px: float, peso: QFont.Weight = QFont.Weight.Normal) -> QFont:
     fuente = QFont(QApplication.font())
-    if not m.MAC:
+    if os.name == "nt":
         fuente.setFamily("Segoe UI")
     fuente.setPixelSize(round(px))
     fuente.setWeight(peso)

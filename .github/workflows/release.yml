@@ -1,7 +1,7 @@
 name: Release
 
 # Al pushear un tag v* (por ejemplo v1.2.0): pruebas, build del instalador .exe (Windows) y de los .dmg
-# (Mac con Apple Silicon y con Intel), y release con todo adjunto.
+# (Mac con Apple Silicon y con Intel) y de los .tar.gz (Linux), y release con todo adjunto.
 on:
   push:
     tags: ["v*"]
@@ -68,8 +68,52 @@ jobs:
           name: ${{ matrix.runner }}
           path: dist/*.dmg
 
+  linux:
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]  # la más vieja que sirve: lo que se arma acá anda en las más nuevas
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Bibliotecas de Qt (van adentro del paquete)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq binutils xvfb libegl1 libgl1 libdbus-1-3 libfontconfig1 libpulse0 libpulse-mainloop-glib0 \
+            libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Pruebas
+        run: QT_QPA_PLATFORM=offscreen python -m unittest discover tests -v
+
+      - name: Build del paquete
+        run: PYTHON=python ./build-linux.sh
+
+      - name: El paquete se instala, abre la isla y se desinstala
+        run: |
+          mkdir /tmp/prueba && tar xzf dist/WaveMascot-Linux-*.tar.gz -C /tmp/prueba
+          /tmp/prueba/WaveMascot/WaveMascot instalar --silencioso --sin-inicio
+          grep -q -- "--estado listo" ~/.claude/settings.json
+          timeout 15 xvfb-run -a ~/.local/share/WaveMascot/WaveMascot bandeja || true
+          cat ~/.wavemascot/mascota.log
+          grep -q "barra de sesiones abierta" ~/.wavemascot/mascota.log
+          ~/.local/share/WaveMascot/WaveMascot desinstalar --silencioso
+          ! grep -q -- "--estado" ~/.claude/settings.json 2>/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.runner }}
+          path: dist/*.tar.gz
+
   release:
-    needs: [windows, mac]
+    needs: [windows, mac, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -93,7 +137,7 @@ jobs:
       - name: SHA256SUMS.txt
         run: |
           cd dist
-          sha256sum WaveMascot-Setup.exe WaveMascot-Mac-*.dmg > SHA256SUMS.txt
+          sha256sum WaveMascot-Setup.exe WaveMascot-Mac-*.dmg WaveMascot-Linux-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Release
@@ -103,6 +147,8 @@ jobs:
             dist/WaveMascot-Setup.exe
             dist/WaveMascot-Mac-AppleSilicon.dmg
             dist/WaveMascot-Mac-Intel.dmg
+            dist/WaveMascot-Linux-x86_64.tar.gz
+            dist/WaveMascot-Linux-arm64.tar.gz
             dist/SHA256SUMS.txt
           generate_release_notes: true
           body: |
@@ -117,10 +163,13 @@ jobs:
             | Windows 10 or 11 | [`WaveMascot-Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/WaveMascot-Setup.exe) |
             | Mac with an Apple chip (M1, M2, M3, M4…) | [`WaveMascot-Mac-AppleSilicon.dmg`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/WaveMascot-Mac-AppleSilicon.dmg) |
             | Mac with an Intel processor | [`WaveMascot-Mac-Intel.dmg`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/WaveMascot-Mac-Intel.dmg) |
+            | Linux (Intel or AMD) | [`WaveMascot-Linux-x86_64.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/WaveMascot-Linux-x86_64.tar.gz) |
+            | Linux (ARM) | [`WaveMascot-Linux-arm64.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/WaveMascot-Linux-arm64.tar.gz) |
 
             **Windows**: open the `.exe` and click **Yes**.
             **Mac** (macOS 13 or newer): open the `.dmg`, drag **WaveMascot** onto **Applications** and open it. The first
             time, allow it in **System Settings → Privacy & Security → Open Anyway**, then click **Yes**.
+            **Linux**: extract it and run `./WaveMascot/WaveMascot instalar` (nothing needs `sudo`).
 
             Step by step: [English](https://github.com/${{ github.repository }}#install) ·
             [Español](https://github.com/${{ github.repository }}/blob/main/README.es.md#instalación) ·

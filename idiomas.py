@@ -750,4 +750,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "no se pudieron quitar los hooks de Codex: {error}": {"en": "couldn't remove Codex's hooks: {error}", "pt": "não foi possível remover os hooks do Codex: {error}"},
     "no se pudo conectar con Codex: {error}": {"en": "couldn't connect to Codex: {error}", "pt": "não foi possível conectar com o Codex: {error}"},
     "Borrar {archivo}": {"en": "Delete {archivo}", "pt": "Apagar {archivo}"},
+    "\"{nombre}\" en el menú de aplicaciones": {"en": "\"{nombre}\" in the applications menu", "pt": "\"{nombre}\" no menu de aplicativos"},
+    "[S/n] ": {"en": "[Y/n] ", "pt": "[S/n] "},
+    "arranca al iniciar sesión": {"en": "starts at login", "pt": "inicia com a sessão"},
 }
