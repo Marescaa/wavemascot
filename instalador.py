@@ -234,7 +234,11 @@ def escribir_json(ruta: Path, datos: dict) -> Path | None:
     ruta.parent.mkdir(parents=True, exist_ok=True)
     temporal = ruta.with_name(f"{ruta.name}.{os.getpid()}.tmp")
     texto = json.dumps(datos, indent=2, ensure_ascii=False) + "\n"
-    temporal.write_bytes(texto.replace("\n", salto).encode("utf-8"))
+    try:
+        contenido = texto.replace("\n", salto).encode("utf-8")
+    except UnicodeEncodeError:  # medio emoji (\ud83d): solo se puede guardar escapado, como estaba
+        contenido = (json.dumps(datos, indent=2) + "\n").replace("\n", salto).encode("ascii")
+    temporal.write_bytes(contenido)
     os.replace(temporal, ruta)
     return copia
 
@@ -611,7 +615,7 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
     manifiesto["codex"] = anterior.get("codex")
     try:
         manifiesto["codex"], texto = conectar_codex(tipo, destino, anterior.get("codex"), otras)
-    except (ErrorInstalacion, OSError) as e:  # un hooks.json roto en Codex no frena la instalación
+    except (ErrorInstalacion, OSError, ValueError, RecursionError) as e:  # un hooks.json roto no frena la instalación
         texto = t("no se pudo conectar con Codex: {error}", error=e)
     if texto:
         informe.append(texto)

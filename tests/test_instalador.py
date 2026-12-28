@@ -94,6 +94,9 @@ class Instalador(unittest.TestCase):
         for contenido in ('{"hooks": {}}'.encode("utf-16"), b'{"hooks": {"Stop": [{"hooks": 5}]}}', b"[]", b"{"):
             (codex / "hooks.json").write_bytes(contenido)
             self.assertFalse(instalador.codex_conectado("fuente", self.destino))
+        (codex / "hooks.json").write_text('{"description": "x \\ud83d", "hooks": {}}', encoding="utf-8")
+        instalador.conectar_codex("fuente", self.destino)
+        self.assertTrue(instalador.codex_conectado("fuente", self.destino))
         (codex / "hooks.json").write_bytes('{"hooks": {}}'.encode("utf-16"))
         self.instalar()  # avisa en el informe y sigue
         self.assertTrue(instalador.ruta_manifiesto(self.destino).exists())

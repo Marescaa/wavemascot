@@ -35,6 +35,8 @@ def normalizar(evento: dict, agente: str = "") -> dict:
     """El evento con los nombres de Claude Code y de quién es, en "agente"."""
     if not evento:
         return evento
+    # Un texto cortado puede traer medio emoji, que después no se puede guardar ni mostrar.
+    evento = json.loads(json.dumps(evento, ensure_ascii=False).encode("utf-8", "replace"))
     if "cursor_version" not in evento:
         return {**evento, "agente": agente if agente in NOMBRES else "claude"}
     nombre = str(evento.get("hook_event_name") or "")
@@ -76,7 +78,8 @@ def ultimo_texto(ruta) -> str:
         mensaje = d.get("message")
         partes = mensaje.get("content") if isinstance(mensaje, dict) else mensaje
         texto = partes if isinstance(partes, str) else " ".join(
-            str(p.get("text") or "") for p in partes or () if isinstance(p, dict) and p.get("type") == "text")
+            str(p.get("text") or "") for p in (partes if isinstance(partes, list) else ())
+            if isinstance(p, dict) and p.get("type") == "text")
         if texto.strip():
             return texto
     return ""

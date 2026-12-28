@@ -285,6 +285,11 @@ class CursorRaro(unittest.TestCase):
             agentes.anotar_cursor({"agente": "cursor", "hook_event_name": "UserPromptSubmit", "session_id": "x",
                                    "prompt": "hola \ud83d"})
             self.assertTrue(agentes.leer_cursor("x")["titulo"].startswith("hola"))
+            for raro in ("5", "true", '{"content": 5}'):
+                transcript.write_text(f'{{"role": "assistant", "message": {raro}}}\n', encoding="utf-8")
+                self.assertEqual(agentes.ultimo_texto(transcript), "")
+        evento = agentes.normalizar({"hook_event_name": "stop", "cursor_version": "2", "prompt": "hola \ud83d", "b": "🙂"})
+        self.assertEqual((evento["prompt"], evento["b"]), ("hola ?", "🙂"))
 
 
 if __name__ == "__main__":

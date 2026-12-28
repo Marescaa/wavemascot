@@ -6,7 +6,7 @@
 #
 # Igual que build-mac.sh: entorno virtual propio en build/venv-linux con las versiones fijas de
 # requirements-build.txt, un solo ejecutable que hace de hook, isla, ajustes e instalador, y las licencias.
-# El resultado anda en distribuciones con la misma glibc que esta o más nueva: el release se arma en Ubuntu 22.04.
+# El resultado anda en distribuciones con la misma glibc que esta o más nueva: el release se arma en Ubuntu 22.04 (24.04 en ARM).
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")" && pwd)"
