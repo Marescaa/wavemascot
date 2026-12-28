@@ -164,7 +164,7 @@ The first time, macOS asks you to confirm because the app isn't notarized: [here
    tar xzf WaveMascot-Linux-*.tar.gz && ./WaveMascot/WaveMascot instalar
    ```
 
-It needs a 2022 or newer distribution (Ubuntu 22.04, Debian 12, Fedora 36…) and runs on X11 or, on Wayland, through
+It needs a 2022 or newer distribution (Ubuntu 22.04, Debian 12, Fedora 36…; on ARM, 2024 or newer) and runs on X11 or, on Wayland, through
 XWayland: [what changes on Wayland](docs/install.md#linux).
 
 **If you use Codex**, there's one more step: open it, type `/hooks` and approve WaveMascot's.
@@ -223,7 +223,7 @@ estimates from those files, not your account's official limits.
 
 It uses the internet for just two things:
 
-- **Asking GitHub for the latest version**, at most once a day. Turn it off in **Settings → General**.
+- **Asking GitHub for the latest version**, about once a day. Turn it off in **Settings → General**.
 - **`git fetch` on your own repositories**, with your git, only while you have the **Projects** section open.
 
 The code is all here if you want to check. Earlier versions could also send alerts to Telegram; that was removed in 1.5

@@ -258,13 +258,9 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     if datos.get("modo") in MODOS:
         config["modo"] = datos["modo"]
     # Una config de antes de la 1.5.0 no tiene "mascota": ahí la mascota venía prendida y era la que avisaba.
-    # Queda igual, salvo que ya fuera todo por la isla (los avisos y los permisos): la mascota no salía.
+    # Queda igual: también con los avisos en la isla, donde la mascota sale solo si la isla no está.
     config["avisos_en"] = datos["avisos_en"] if datos.get("avisos_en") in AVISOS_EN else "mascota"
-    if isinstance(datos.get("mascota"), bool):
-        config["mascota"] = datos["mascota"]
-    else:
-        config["mascota"] = not (config["avisos_en"] == "isla" and config["modo"] == "aviso"
-                                 and isla["activa"] and isla["permisos"])
+    config["mascota"] = datos["mascota"] if isinstance(datos.get("mascota"), bool) else True
     if not config["mascota"]:
         config["avisos_en"] = "isla"
     if datos.get("tema") in TEMAS:

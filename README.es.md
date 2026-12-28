@@ -164,7 +164,7 @@ La primera vez macOS te pide confirmar porque la app no está notarizada: [así 
    tar xzf WaveMascot-Linux-*.tar.gz && ./WaveMascot/WaveMascot instalar
    ```
 
-Necesita una distribución de 2022 o más nueva (Ubuntu 22.04, Debian 12, Fedora 36…) y corre en X11 o, en Wayland, a
+Necesita una distribución de 2022 o más nueva (Ubuntu 22.04, Debian 12, Fedora 36…; en ARM, de 2024) y corre en X11 o, en Wayland, a
 través de XWayland: [qué cambia en Wayland](docs/install.es.md#linux).
 
 **Si usás Codex** falta un paso: abrilo, escribí `/hooks` y aprobá los de WaveMascot.
@@ -223,7 +223,7 @@ archivos, no los límites oficiales de tu cuenta.
 
 Usa internet solo para dos cosas:
 
-- **Preguntarle a GitHub cuál es la última versión**, una vez por día como mucho. Se apaga en **Ajustes → General**.
+- **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
 - **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**.
 
 El código está todo acá por si lo querés revisar. Las versiones anteriores también podían mandar avisos a Telegram; se

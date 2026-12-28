@@ -73,7 +73,8 @@ def ultimo_texto(ruta) -> str:
             continue
         if not isinstance(d, dict) or d.get("role") != "assistant":
             continue
-        partes = (d.get("message") or {}).get("content")
+        mensaje = d.get("message")
+        partes = mensaje.get("content") if isinstance(mensaje, dict) else mensaje
         texto = partes if isinstance(partes, str) else " ".join(
             str(p.get("text") or "") for p in partes or () if isinstance(p, dict) and p.get("type") == "text")
         if texto.strip():
@@ -164,7 +165,7 @@ def anotar_cursor(evento: dict, ahora: float | None = None) -> None:
     try:
         archivo.parent.mkdir(parents=True, exist_ok=True)
         temporal = archivo.with_suffix(f".{os.getpid()}.tmp")
-        temporal.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+        temporal.write_text(json.dumps(datos), encoding="utf-8")  # en ASCII: puede venir medio emoji
         os.replace(temporal, archivo)
         for viejo in archivo.parent.iterdir():
             if ahora - viejo.stat().st_mtime > 86400:

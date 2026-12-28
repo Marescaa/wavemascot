@@ -151,12 +151,19 @@ def lanzador(tipo: str, destino: Path, programa: str) -> list[str]:
     return [pythonw(), str(destino / f"{programa}.py")]
 
 
+def hay_que_citar(partes: list[str]) -> bool:
+    """¿Alguna ruta tiene espacios o algo que la terminal entendería distinto (paréntesis, comillas, $...)?"""
+    return any(re.search(r"[^\w./\\:~+@%=,-]", p) for p in partes)
+
+
 def linea_de_comando(partes: list[str], *args: str) -> str:
     """Rutas con barras normales (andan en bash y en cmd); entre comillas solo si hace falta."""
-    citar = any(" " in p for p in partes)
     rutas = [Path(p).as_posix() if os.sep in p or "/" in p else p for p in partes]
-    texto = " ".join(f'"{r}"' if citar and ("/" in r) else r for r in rutas)
-    return " ".join([texto, *args])
+    if hay_que_citar(partes):
+        if MAC or LINUX:
+            rutas = [re.sub(r'([\\"$`])', r"\\\1", r) for r in rutas]
+        rutas = [f'"{r}"' if "/" in r else r for r in rutas]
+    return " ".join([*rutas, *args])
 
 
 def comando_hook(tipo: str, destino: Path, estado: str, agente: str = "") -> str:
@@ -164,11 +171,17 @@ def comando_hook(tipo: str, destino: Path, estado: str, agente: str = "") -> str
     comando = linea_de_comando(partes, "--estado", estado, *(("--agente", agente) if agente else ()))
     if MAC or LINUX:  # en macOS se desinstala arrastrando a la papelera: si la app ya no está, no hace nada
         return f"[ -e {shlex.quote(Path(partes[-1]).as_posix())} ] && {comando} || true"
+    if agente == "codex" and hay_que_citar(partes):
+        # Codex corre los hooks con PowerShell o con cmd, según la versión y tu configuración, y PowerShell no
+        # ejecuta una ruta entre comillas. Así anda en los dos.
+        return f"cmd /c call {comando}"
     return comando
 
 
 def comando_normalizado(hook) -> str:
-    return str(hook.get("command", "")).replace("\\", "/").lower() if isinstance(hook, dict) else ""
+    if not isinstance(hook, dict):
+        return ""
+    return re.sub(r'\\(["$`])', r"\1", str(hook.get("command", ""))).replace("\\", "/").lower()
 
 
 def es_hook_nuestro(hook) -> bool:
@@ -190,10 +203,10 @@ def leer_json(ruta: Path) -> dict | None:
     """None si no existe. Si existe pero no es JSON válido, no se toca: se avisa y se corta."""
     if not ruta.exists():
         return None
-    texto = ruta.read_text(encoding="utf-8-sig")
-    if not texto.strip():
-        return {}
     try:
+        texto = ruta.read_text(encoding="utf-8-sig")
+        if not texto.strip():
+            return {}
         datos = json.loads(texto)
     except ValueError as e:
         raise ErrorInstalacion(t("{ruta} no es JSON válido ({error}); no lo modifico. Arreglalo y volvé a probar.",
@@ -321,8 +334,8 @@ def codex_conectado(tipo: str, destino: Path) -> bool:
     for evento, (estado, _, _) in HOOKS_CODEX.items():
         comando = comando_hook(tipo, destino, estado, "codex")
         grupos = hooks.get(evento) if isinstance(hooks.get(evento), list) else []
-        if not any(isinstance(h, dict) and h.get("command") == comando for g in grupos if isinstance(g, dict)
-                   for h in g.get("hooks") or ()):
+        if not any(isinstance(h, dict) and h.get("command") == comando for g in grupos
+                   if isinstance(g, dict) and isinstance(g.get("hooks"), list) for h in g["hooks"]):
             return False
     return True
 

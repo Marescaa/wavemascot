@@ -156,8 +156,7 @@ class MascotaApagada(unittest.TestCase):
                                 ({"avisos_en": "isla", "modo": "compania"}, (True, "isla")),
                                 ({"avisos_en": "isla", "barra": {"activa": False}}, (True, "isla")),
                                 ({"avisos_en": "isla", "barra": {"permisos": False}}, (True, "isla")),
-                                # todo por la isla: la mascota ya no salía, queda apagada
-                                ({"avisos_en": "isla"}, (False, "isla")),
+                                ({"avisos_en": "isla"}, (True, "isla")),
                                 ({"mascota": False, "avisos_en": "mascota"}, (False, "isla"))):
             config = self.leer(datos)
             self.assertEqual((config["mascota"], config["avisos_en"]), esperado, datos)

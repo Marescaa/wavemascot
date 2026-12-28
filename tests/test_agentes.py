@@ -276,5 +276,16 @@ class HooksDeCodex(unittest.TestCase):
         self.assertEqual(json.loads(self.ruta.read_text(encoding="utf-8")), mio)
 
 
+class CursorRaro(unittest.TestCase):
+    def test_mensaje_de_texto_y_medio_emoji(self):
+        with tempfile.TemporaryDirectory() as carpeta, mock.patch.object(agentes, "CARPETA_CURSOR", Path(carpeta) / "c"):
+            transcript = Path(carpeta) / "t.jsonl"
+            transcript.write_text('{"role": "assistant", "message": "Quedó"}\n', encoding="utf-8")
+            self.assertEqual(agentes.ultimo_texto(transcript), "Quedó")
+            agentes.anotar_cursor({"agente": "cursor", "hook_event_name": "UserPromptSubmit", "session_id": "x",
+                                   "prompt": "hola \ud83d"})
+            self.assertTrue(agentes.leer_cursor("x")["titulo"].startswith("hola"))
+
+
 if __name__ == "__main__":
     unittest.main()

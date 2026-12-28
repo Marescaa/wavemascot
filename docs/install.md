@@ -85,7 +85,8 @@ cd wavemascot
 
 ## Linux
 
-It works on 64-bit distributions from 2022 on (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36, Arch…), Intel/AMD or ARM.
+On Intel and AMD it works on 64-bit distributions from 2022 on (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36, Arch…). On
+ARM, from 2024 on (glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40…).
 
 ### Option A: the package (recommended, no Python needed)
 
@@ -173,6 +174,7 @@ are kept; to delete them too: `uninstall.ps1 -DeleteSettings` or `uninstall.sh -
 - **Cursor: nothing arrives**: it runs Claude Code's hooks only if **Include Third-Party Plugins, Skills, and Other Configs**
   is on in its settings, under Agents (it is by default).
 - **Cursor: it doesn't ask for permission on the island**: Cursor doesn't let other apps answer; allow or deny there.
+- **Cursor on Windows, with a space in your user name**: Cursor can't run Claude Code's hooks then, so its chats don't show.
 - **Linux: the island doesn't open**: run `~/.local/share/WaveMascot/WaveMascot bandeja` in a terminal to see the error. On
   Wayland, check that XWayland is installed (`echo $DISPLAY` must print something).
 - **Linux: jagged edges**: your desktop has no compositor, so windows can't be translucent. It works the same.

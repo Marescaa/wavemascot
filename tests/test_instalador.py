@@ -88,6 +88,28 @@ class Instalador(unittest.TestCase):
         instalador.conservar_mascota({"version": "1.4.13"})
         self.assertEqual(config.read_text(encoding="utf-8"), '{"tema": "claro"}')
 
+    def test_un_hooks_json_raro_de_codex_no_rompe_nada(self):
+        codex = Path(self.tmp.name) / ".codex"
+        codex.mkdir(exist_ok=True)
+        for contenido in ('{"hooks": {}}'.encode("utf-16"), b'{"hooks": {"Stop": [{"hooks": 5}]}}', b"[]", b"{"):
+            (codex / "hooks.json").write_bytes(contenido)
+            self.assertFalse(instalador.codex_conectado("fuente", self.destino))
+        (codex / "hooks.json").write_bytes('{"hooks": {}}'.encode("utf-16"))
+        self.instalar()  # avisa en el informe y sigue
+        self.assertTrue(instalador.ruta_manifiesto(self.destino).exists())
+        self.assertEqual((codex / "hooks.json").read_bytes(), '{"hooks": {}}'.encode("utf-16"))
+
+    def test_rutas_con_caracteres_de_la_terminal(self):
+        for nombre in ("a(b)", "ana's", "a $HOME b", "Ana Perez"):
+            destino = Path(self.tmp.name) / nombre / "WaveMascot"
+            for sistema in ("LINUX", "WINDOWS"):
+                with mock.patch.object(instalador, "MAC", False), mock.patch.object(instalador, "LINUX", sistema == "LINUX"):
+                    comando = instalador.comando_hook("exe", destino, "listo", "codex")
+                    self.assertTrue(instalador.es_hook_nuestro({"command": comando}), comando)
+                    self.assertIn(f"/{nombre}/".lower(), instalador.comando_normalizado({"command": comando}))
+                    if sistema == "WINDOWS":
+                        self.assertTrue(comando.startswith("cmd /c call \""), comando)
+
     def test_actualizar_borra_la_llave_de_telegram(self):
         carpeta = Path(self.tmp.name) / ".wavemascot"
         carpeta.mkdir(parents=True, exist_ok=True)

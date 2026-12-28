@@ -71,7 +71,8 @@ jobs:
   linux:
     strategy:
       matrix:
-        runner: [ubuntu-22.04, ubuntu-22.04-arm]  # la más vieja que sirve: lo que se arma acá anda en las más nuevas
+        # La más vieja que sirve: lo que se arma acá anda en las más nuevas. En ARM, PyQt6 pide glibc 2.39.
+        runner: [ubuntu-22.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

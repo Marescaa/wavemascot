@@ -92,8 +92,8 @@ sessão).
 
 ## Linux
 
-Funciona em distribuições de 64 bits de 2022 em diante (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36, Arch…), Intel/AMD
-ou ARM.
+Em Intel e AMD funciona em distribuições de 64 bits de 2022 em diante (glibc 2.35: Ubuntu 22.04, Debian 12, Fedora 36,
+Arch…). Em ARM, de 2024 em diante (glibc 2.39: Ubuntu 24.04, Debian 13, Fedora 40…).
 
 ### Opção A: o pacote (recomendada, não precisa de Python)
 
@@ -186,6 +186,8 @@ backup antes; os seus ficam exatamente como estavam) e apaga o `/wavemascot`, os
 - **Cursor: não chega nada**: ele só roda os hooks do Claude Code se **Include Third-Party Plugins, Skills, and Other Configs**
   estiver ligado nas configurações dele, em Agents (vem ligado).
 - **Cursor: não pede permissão na ilha**: o Cursor não deixa outro app responder; permita ou negue nele.
+- **Cursor no Windows, com um espaço no seu nome de usuário**: nesse caso o Cursor não consegue rodar os hooks do Claude Code,
+  então os chats dele não aparecem.
 - **Linux: a ilha não abre**: rode `~/.local/share/WaveMascot/WaveMascot bandeja` num terminal para ver o erro. No Wayland,
   veja se o XWayland está instalado (`echo $DISPLAY` precisa mostrar algo).
 - **Linux: bordas serrilhadas**: seu ambiente não tem compositor, e sem ele não há transparência. Funciona igual.

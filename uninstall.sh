@@ -22,11 +22,16 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
+aca="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "$destino" ] && [ -f "$aca/instalador.py" ] && [ -x "$aca/venv/bin/python" ]; then
+  destino="$aca"  # la copia que quedó en la carpeta donde se instaló, sea cual sea
+fi
 cd "$HOME"  # para poder borrar la carpeta aunque este script esté adentro
-
-if [ -z "$destino" ] && [ "$(uname -s)" = Linux ]; then
+if [ -n "$destino" ]; then
+  :
+elif [ "$(uname -s)" = Linux ]; then
   destino="${XDG_DATA_HOME:-$HOME/.local/share}/WaveMascot"
-elif [ -z "$destino" ]; then
+else
   # Instalada con la app: el manifiesto de ~/.wavemascot dice dónde está.
   manifiesto="$HOME/.wavemascot/instalacion.json"
   if [ -f "$manifiesto" ]; then
@@ -41,7 +46,7 @@ elif [ -x "$destino/WaveMascot" ] && [ -d "$destino/_internal" ]; then  # la des
   "$destino/WaveMascot" desinstalar --destino "$destino" "${opciones[@]}"
 else
   origen="$destino"
-  [ -f "$origen/instalador.py" ] || origen="$(cd "$(dirname "$0")" && pwd)"
+  [ -f "$origen/instalador.py" ] || origen="$aca"
   [ -f "$origen/instalador.py" ] || { echo "instalador.py was not found in $destino or next to this script." >&2; exit 1; }
   python="$destino/venv/bin/python"
   [ -x "$python" ] || python="$(command -v python3)"
