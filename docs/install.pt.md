@@ -125,13 +125,26 @@ X11 (no Debian e no Ubuntu, `sudo apt install libxcb-cursor0`; o pacote da opç�
 
 ### X11 e Wayland
 
-A ilha precisa escolher seu lugar na tela e o Wayland não deixa as janelas fazerem isso, então no Wayland ela roda pelo
-XWayland, que quase todos os ambientes trazem. Ali, com terminais que são janelas nativas do Wayland (GNOME Terminal,
-Konsole, kitty…), o clique numa sessão não consegue trazer a janela dela para a frente, e o WaveMascot não sabe se você já
-está olhando para ela nem se há algo nativo em tela cheia. No X11 tudo isso funciona.
+A ilha precisa escolher seu lugar na tela e o Wayland não deixa as janelas fazerem isso, então ali ela roda pelo XWayland, que
+quase todos os ambientes trazem. O Wayland também não deixa um app saber qual janela está em foco, nem trazer uma para a frente.
+[Robin Madsen (@superrob)](https://github.com/superrob) encontrou como fazer isso em cada ambiente:
 
-O GNOME não mostra ícones ao lado do relógio sem uma extensão: abra as configurações pelo menu de aplicativos, pela
-engrenagem da ilha ou com `/wavemascot`.
+| Ambiente no Wayland | Como | Foco, tela cheia e "ir para esse chat" |
+|---|---|:---:|
+| **GNOME** 45 ou mais recente | uma extensão pequena que o instalador adiciona | ✓ |
+| **KDE Plasma** | um script do KWin, carregado enquanto o ícone roda | ✓ |
+| **Sway**, **Hyprland** | o próprio socket deles | ✓ |
+| Outros (labwc, GNOME mais antigo…) | – | só com janelas do X11 |
+
+No X11 (Xfce, i3…) tudo funciona, sem nada extra.
+
+**No GNOME, saia da sessão e entre de novo depois de instalar**, para carregar a extensão. Ela só conta ao WaveMascot quais janelas
+existem, qual está em foco e se está em tela cheia, e traz uma para a frente quando você clica num chat; nada sai do seu computador.
+Para instalar sem ela: `./install.sh --no-extension`, ou `./WaveMascot/WaveMascot instalar --sin-extension`. Dá para desligá-la no
+app Extensões, e ao desinstalar ela é apagada.
+
+O GNOME não mostra ícones ao lado do relógio sem outra extensão (AppIndicator, que o Ubuntu já traz): abra as configurações pelo
+menu de aplicativos, pela engrenagem da ilha ou com `/wavemascot`.
 
 ## O que o instalador faz no seu computador
 

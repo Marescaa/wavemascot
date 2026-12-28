@@ -126,13 +126,26 @@ Necesita el módulo `venv` de Python (en Debian y Ubuntu, `sudo apt install pyth
 
 ### X11 y Wayland
 
-La isla tiene que elegir su lugar en la pantalla y Wayland no se lo permite a las ventanas, así que en Wayland corre a
-través de XWayland, que casi todos los escritorios traen. Ahí, con las terminales que son ventanas nativas de Wayland
-(GNOME Terminal, Konsole, kitty…), el clic en una sesión no puede traer su ventana al frente, y WaveMascot no puede saber
-si ya la estás mirando ni si hay algo nativo en pantalla completa. En X11 todo eso anda.
+La isla tiene que elegir su lugar en la pantalla y Wayland no se lo permite a las ventanas, así que ahí corre a través de
+XWayland, que casi todos los escritorios traen. Wayland tampoco deja que una app sepa qué ventana tiene el foco, ni que traiga una
+al frente. [Robin Madsen (@superrob)](https://github.com/superrob) encontró cómo hacerlo en cada escritorio:
 
-GNOME no muestra íconos junto al reloj sin una extensión: abrí los ajustes desde el menú de aplicaciones, el engranaje de
-la isla o `/wavemascot`.
+| Escritorio en Wayland | Cómo | Foco, pantalla completa e "ir a ese chat" |
+|---|---|:---:|
+| **GNOME** 45 o más nuevo | una extensión chica que suma el instalador | ✓ |
+| **KDE Plasma** | un script de KWin, cargado mientras corre el ícono | ✓ |
+| **Sway**, **Hyprland** | su propio socket | ✓ |
+| Otros (labwc, GNOME más viejo…) | – | solo con ventanas de X11 |
+
+En X11 (Xfce, i3…) anda todo, sin nada extra.
+
+**En GNOME, cerrá la sesión y volvé a entrar después de instalar**, para que cargue la extensión. Solo le cuenta a WaveMascot qué
+ventanas hay, cuál tiene el foco y si está en pantalla completa, y trae una al frente cuando tocás un chat; nada sale de tu compu.
+Para instalar sin ella: `./install.sh --no-extension`, o `./WaveMascot/WaveMascot instalar --sin-extension`. Se apaga desde la
+app Extensiones, y al desinstalar se borra.
+
+GNOME no muestra íconos junto al reloj sin otra extensión (AppIndicator, que Ubuntu ya trae): abrí los ajustes desde el menú de
+aplicaciones, el engranaje de la isla o `/wavemascot`.
 
 ## Qué hace el instalador en tu compu
 

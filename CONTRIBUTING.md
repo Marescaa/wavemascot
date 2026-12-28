@@ -38,7 +38,10 @@ Every push to `main` runs the tests on Windows, macOS and Linux.
 | `agentes.py`, `otras_sesiones.py` | Codex and Cursor: what their hooks send and their sessions |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
 | `idiomas.py` | The texts in English, Spanish and Portuguese |
-| `ventanas.py` | Windows, macOS and Linux (X11) windows: host terminal, focus, full screen, monitors |
+| `ventanas.py` | Windows, macOS and Linux windows: host terminal, focus, full screen, monitors |
+| `ventanas_linux.py`, `gnome/` | The same on each Linux desktop: X11, Sway, Hyprland, KDE Plasma and the GNOME extension |
+| `ventana_ajustada.py` | A window that shrinks to what's drawn, for desktops that don't let clicks through |
+| `tests/escritorios/` | Runs WaveMascot on seven real Linux desktops, in containers |
 | `instalador.py` | Install / uninstall (hook merge with backup); also the `.exe` installer and the Mac app's first run |
 | `principal.py` | Entry point of `WaveMascot.exe`, `WaveMascot.app` and the Linux binary |
 | `tools/capturas.py` | Makes the images in `docs/` (offscreen, without touching your settings) |

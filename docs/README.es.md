@@ -5,28 +5,8 @@
 Todo lo de acá lo dibuja la app misma ([`tools/capturas.py`](../tools/capturas.py)): el pixel art, el aviso, la
 Dynamic Island y la ventana de ajustes reales. Las sesiones y los números de uso son inventados.
 
-**Contenido:** [Avisos](#avisos) · [Dynamic Island](#dynamic-island) · [Estilos](#estilos) · [Vestuario](#vestuario) ·
-[Ajustes](#ajustes) · [Tema claro](#tema-claro)
-
-## Avisos
-
-Cada estado tiene su animación, su sonido y sus botones.
-
-| | | |
-|:---:|:---:|:---:|
-| <img src="capturas/es/aviso-listo.gif" width="250" alt="Aviso de listo"><br>**Listo** | <img src="capturas/es/aviso-permiso.gif" width="250" alt="Aviso de permiso"><br>**Necesita permiso** | <img src="capturas/es/aviso-pensando.gif" width="250" alt="Aviso de pensando"><br>**Pensando** |
-| <img src="capturas/es/aviso-subagente.gif" width="250" alt="Aviso de subagente"><br>**Subagente** | <img src="capturas/es/aviso-limite.gif" width="250" alt="Aviso de límite de uso"><br>**Límite de uso** | <img src="capturas/es/aviso-error.gif" width="250" alt="Aviso de error"><br>**Error** |
-
-### Aviso de versión nueva
-
-Cuando sale una versión nueva, Wave te lo dice una vez. En Windows, **Actualizar** la baja, la verifica y la instala
-sin tocar tus ajustes; en Mac y Linux abre la página de descarga.
-
-<img src="capturas/es/aviso-actualizacion.gif" width="250" alt="Aviso de versión nueva con los botones Actualizar y Ahora no">
-
-### Todos los estados juntos
-
-<img src="estados.gif" width="760" alt="Listo, permiso, pensando, subagente, límite de uso y error">
+**Contenido:** [Dynamic Island](#dynamic-island) · [Tu semana](#tu-semana-con-claude) · [Ajustes](#ajustes) ·
+[Tema claro](#tema-claro) · [La mascota](#la-mascota)
 
 ## Dynamic Island
 
@@ -53,21 +33,13 @@ Codex y Cursor.
 
 <sub>El escritorio de atrás, el desenfoque y las sesiones son inventados para la imagen; la isla es la real, dibujada por la app. En Windows el desenfoque es real; en Mac y Linux el vidrio es teñido.</sub>
 
-## Estilos
+## Tu semana con Claude
 
-El estilo cambia la cara de Wave y cómo aparece, festeja y se va.
+<img src="capturas/es/semana.gif" width="640" alt="Las ocho historias, una detrás de otra">
 
 | | |
 |:---:|:---:|
-| <img src="estilos/clasico.gif" width="320" alt="Clásico"><br>**Clásico**: se desliza desde el borde | <img src="estilos/sakura.gif" width="320" alt="Sakura"><br>**Sakura**: llega flotando entre pétalos |
-| <img src="estilos/ninja.gif" width="320" alt="Ninja"><br>**Ninja**: llega rodando escondido en humo | <img src="estilos/robot.gif" width="320" alt="Robot"><br>**Robot**: llega volando con botas cohete |
-| <img src="estilos/hamburguesa.gif" width="320" alt="Hamburguesa"><br>**Hamburguesa** (nueva): llega dando saltitos, con la tapa del pan rebotando | |
-
-## Vestuario
-
-Las cabezas, la ropa y los accesorios funcionan con todos los estilos.
-
-<img src="vestuario.gif" width="760" alt="Seis combinaciones de vestuario">
+| <img src="capturas/es/semana-compartir.png" width="380" alt="La última historia, con los botones X, LinkedIn, WhatsApp, Guardar imagen y Copiar"><br>**Compartila**: el nombre de tu proyecto no va, salvo que lo prendas | <img src="capturas/es/semana-imagen.png" width="250" alt="La imagen para compartir"><br>**La imagen** |
 
 ## Ajustes
 
@@ -75,13 +47,23 @@ Las cabezas, la ropa y los accesorios funcionan con todos los estilos.
 |:---:|:---:|
 | <img src="capturas/es/ajustes-avisos.png" width="380" alt="Sección Avisos"><br>**Avisos** | <img src="capturas/es/ajustes-isla.png" width="380" alt="Sección Dynamic Island"><br>**Dynamic Island** |
 | <img src="capturas/es/ajustes-uso.png" width="380" alt="Sección Uso"><br>**Uso** | <img src="capturas/es/ajustes-mascota.png" width="380" alt="Sección Mascota"><br>**Mascota** |
-| <img src="capturas/es/ajustes-general.png" width="380" alt="Sección General"><br>**General** |  |
+| <img src="capturas/es/ajustes-general.png" width="380" alt="Sección General"><br>**General** | <img src="capturas/es/ajustes-proyectos.png" width="380" alt="Sección Proyectos"><br>**Proyectos** |
 
 <sub>La ventana es la real; el escritorio desenfocado de atrás, las esquinas redondeadas, la sombra y los números de uso son recreados.</sub>
 
 ## Tema claro
 
-Elegí tema oscuro, claro o acento en **General**: lo usan el aviso, la ventana de ajustes y la Dynamic Island,
-teñidos con el color de tu estilo.
+Elegí tema oscuro, claro o acento en **General**: lo usan los ajustes, la isla y los avisos.
 
-<img src="capturas/es/ajustes-claro-sakura.png" width="620" alt="Los ajustes en tema claro con el estilo Sakura">
+<img src="capturas/es/ajustes-claro.png" width="620" alt="Los ajustes en tema claro">
+
+## La mascota
+
+Opcional, y apagada hasta que la quieras. Cinco estilos, colores y vestuario.
+
+| | |
+|:---:|:---:|
+| <img src="capturas/es/aviso-listo.gif" width="200" alt="Aviso de listo"><br>**Listo** | <img src="capturas/es/aviso-permiso.gif" width="200" alt="Aviso de permiso"><br>**Necesita permiso** |
+
+<img src="estilos.gif" width="480" alt="Clásico, Sakura, Ninja, Robot y Hamburguesa"><br>
+<img src="vestuario.gif" width="480" alt="Seis combinaciones de vestuario">

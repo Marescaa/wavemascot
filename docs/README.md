@@ -5,28 +5,8 @@
 Everything here is drawn by the app itself ([`tools/capturas.py`](../tools/capturas.py)): the real pixel art, the
 real notice, the real Dynamic Island and the real settings window. The sessions and usage numbers are made up.
 
-**Contents:** [Notices](#notices) · [Dynamic Island](#dynamic-island) · [Styles](#styles) · [Outfits](#outfits) ·
-[Settings](#settings) · [Light theme](#light-theme)
-
-## Notices
-
-Each state has its own animation, sound and buttons.
-
-| | | |
-|:---:|:---:|:---:|
-| <img src="capturas/en/aviso-listo.gif" width="250" alt="Done notice"><br>**Done** | <img src="capturas/en/aviso-permiso.gif" width="250" alt="Permission notice"><br>**Needs permission** | <img src="capturas/en/aviso-pensando.gif" width="250" alt="Thinking notice"><br>**Thinking** |
-| <img src="capturas/en/aviso-subagente.gif" width="250" alt="Sub-agent notice"><br>**Sub-agent done** | <img src="capturas/en/aviso-limite.gif" width="250" alt="Usage limit notice"><br>**Usage limit** | <img src="capturas/en/aviso-error.gif" width="250" alt="Error notice"><br>**Error** |
-
-### Update notice
-
-When there's a new version, Wave says so once. On Windows, **Update** downloads it, checks it and installs it keeping
-your settings; on Mac and Linux it opens the download page.
-
-<img src="capturas/en/aviso-actualizacion.gif" width="250" alt="Update notice with Update and Not now buttons">
-
-### Every state at once
-
-<img src="estados.gif" width="760" alt="Done, permission, thinking, sub-agent, usage limit and error">
+**Contents:** [Dynamic Island](#dynamic-island) · [Your week](#your-week-with-claude) · [Settings](#settings) ·
+[Light theme](#light-theme) · [The mascot](#the-mascot)
 
 ## Dynamic Island
 
@@ -53,21 +33,13 @@ Cursor session.
 
 <sub>The desktop behind, the blur and the sessions are made up for the picture; the island is the real one, drawn by the app. On Windows the blur is real; on Mac and Linux the glass is tinted.</sub>
 
-## Styles
+## Your week with Claude
 
-A style changes Wave's face and how it shows up, celebrates and leaves.
+<img src="capturas/en/semana.gif" width="640" alt="The eight stories, one after another">
 
 | | |
 |:---:|:---:|
-| <img src="estilos/clasico.gif" width="320" alt="Classic"><br>**Classic**: slides in from the edge | <img src="estilos/sakura.gif" width="320" alt="Sakura"><br>**Sakura**: floats in on a gust of petals |
-| <img src="estilos/ninja.gif" width="320" alt="Ninja"><br>**Ninja**: rolls in hidden in smoke | <img src="estilos/robot.gif" width="320" alt="Robot"><br>**Robot**: flies in on rocket boots |
-| <img src="estilos/hamburguesa.gif" width="320" alt="Burger"><br>**Burger** (new): hops in, its top bun bouncing on every jump | |
-
-## Outfits
-
-Heads, clothes and accessories work with every style.
-
-<img src="vestuario.gif" width="760" alt="Six outfit combinations">
+| <img src="capturas/en/semana-compartir.png" width="380" alt="The last story, with X, LinkedIn, WhatsApp, Save image and Copy buttons"><br>**Share it**: your project name stays out unless you turn it on | <img src="capturas/en/semana-imagen.png" width="250" alt="The image to share"><br>**The image** |
 
 ## Settings
 
@@ -75,13 +47,23 @@ Heads, clothes and accessories work with every style.
 |:---:|:---:|
 | <img src="capturas/en/ajustes-avisos.png" width="380" alt="Alerts section"><br>**Alerts** | <img src="capturas/en/ajustes-isla.png" width="380" alt="Dynamic Island section"><br>**Dynamic Island** |
 | <img src="capturas/en/ajustes-uso.png" width="380" alt="Usage section"><br>**Usage** | <img src="capturas/en/ajustes-mascota.png" width="380" alt="Mascot section"><br>**Mascot** |
-| <img src="capturas/en/ajustes-general.png" width="380" alt="General section"><br>**General** |  |
+| <img src="capturas/en/ajustes-general.png" width="380" alt="General section"><br>**General** | <img src="capturas/en/ajustes-proyectos.png" width="380" alt="Projects section"><br>**Projects** |
 
 <sub>The window is the real one; the blurred desktop behind it, the rounded corners, the shadow and the usage numbers are recreated.</sub>
 
 ## Light theme
 
-Pick a dark, light or accent theme in **General**: the notice, the settings window and the Dynamic Island use it,
-tinted with your style's color.
+Pick a dark, light or accent theme in **General**: the settings, the island and the alerts use it.
 
-<img src="capturas/en/ajustes-claro-sakura.png" width="620" alt="Settings in the light theme with the Sakura style">
+<img src="capturas/en/ajustes-claro.png" width="620" alt="Settings in the light theme">
+
+## The mascot
+
+Optional, and turned off until you want it. Five styles, colors and outfits.
+
+| | |
+|:---:|:---:|
+| <img src="capturas/en/aviso-listo.gif" width="200" alt="Done notice"><br>**Done** | <img src="capturas/en/aviso-permiso.gif" width="200" alt="Permission notice"><br>**Needs permission** |
+
+<img src="estilos.gif" width="480" alt="Classic, Sakura, Ninja, Robot and Burger"><br>
+<img src="vestuario.gif" width="480" alt="Six outfit combinations">

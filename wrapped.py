@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-import mascota as m  # (primero: en Linux elige la plataforma de Qt)
+import mascota as m
 import aviso_isla
 import bandeja
 import estadisticas

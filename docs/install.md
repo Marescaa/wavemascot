@@ -118,13 +118,26 @@ Debian and Ubuntu, `sudo apt install libxcb-cursor0`; the package from option A 
 
 ### X11 and Wayland
 
-The island has to choose its place on the screen and Wayland doesn't let windows do that, so on Wayland it runs through
-XWayland, which most desktops include. There, with terminals that are native Wayland windows (GNOME Terminal, Konsole,
-kitty…), clicking a session can't bring its window to the front, and WaveMascot can't tell whether you're already looking
-at it or whether something native is in full screen. On X11 all of that works.
+The island has to choose its place on the screen and Wayland doesn't let windows do that, so there it runs through XWayland,
+which most desktops include. Wayland doesn't let an app know which window has the focus either, or bring one to the front.
+[Robin Madsen (@superrob)](https://github.com/superrob) worked out how to do it on each desktop:
 
-GNOME doesn't show tray icons without an extension: open the settings from the applications menu, the gear on the island or
-`/wavemascot`.
+| Desktop on Wayland | How | Focus, full screen and "take me to that chat" |
+|---|---|:---:|
+| **GNOME** 45 or newer | a small extension that the installer adds | ✓ |
+| **KDE Plasma** | a KWin script, loaded while the tray icon runs | ✓ |
+| **Sway**, **Hyprland** | their own socket | ✓ |
+| Others (labwc, older GNOME…) | – | only with X11 windows |
+
+On X11 (Xfce, i3…) all of it works, with nothing extra.
+
+**On GNOME, log out and back in after installing**, so it loads the extension. It only tells WaveMascot which windows are open,
+which one has the focus and whether it's in full screen, and brings one to the front when you click a chat; nothing leaves your
+computer. To install without it: `./install.sh --no-extension`, or `./WaveMascot/WaveMascot instalar --sin-extension`. You can turn it off
+in the Extensions app, and uninstalling removes it.
+
+GNOME doesn't show tray icons without another extension (AppIndicator, which Ubuntu includes): open the settings from the
+applications menu, the gear on the island or `/wavemascot`.
 
 ## What the installer does on your computer
 

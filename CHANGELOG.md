@@ -10,8 +10,14 @@ WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends 
 ### Added
 
 - **Linux**: a `.tar.gz` for Intel/AMD and ARM that installs without `sudo`, plus `install.sh` from source. It runs on X11
-  and, on Wayland, through XWayland. With terminals that are native Wayland windows, clicking a session can't bring its
-  window to the front.
+  and, on Wayland, through XWayland.
+- **Wayland support by [Robin Madsen (@superrob)](https://github.com/superrob)**
+  ([#33](https://github.com/Marescaa/wavemascot/pull/33)). Wayland doesn't let an app know which window has the focus or
+  bring one to the front, and Robin found how to do it on each desktop: a small **GNOME extension** that the installer adds
+  (log out and back in once so it loads), a KWin script on KDE Plasma, and the Sway and Hyprland sockets. So a click takes you
+  to your terminal, there are no alerts for the one you're looking at, and nothing pops over full screen. Also Robin's: clicks go
+  through the empty space around the island, bars like waybar are respected, chats inside tmux are found, and every change
+  is tested on seven real desktops. Thank you, Robin!
 - **Codex**: its sessions on the island (title, tokens, plan and time left), an alert when it finishes, and Allow / Deny.
   Open Codex once and approve WaveMascot's hooks with `/hooks`. It doesn't report errors or usage limits to other apps, so
   there are no alerts for those.
