@@ -93,7 +93,7 @@ Você precisa de uma sessão Wayland com XWayland (GNOME, KDE Plasma, Sway e Hyp
 3.10 ou mais recente. Ainda não há pacote: a instalação é pelo código.
 
 ```bash
-git clone https://github.com/superrob/wavemascot.git
+git clone https://github.com/Marescaa/wavemascot.git
 cd wavemascot
 ./install.sh
 ```

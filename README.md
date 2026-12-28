@@ -147,7 +147,7 @@ The first time, macOS asks you to confirm because the app isn't notarized: [here
 You need Python 3.10 or newer and XWayland.
 
 ```bash
-git clone https://github.com/superrob/wavemascot.git
+git clone https://github.com/Marescaa/wavemascot.git
 cd wavemascot
 ./install.sh
 ```

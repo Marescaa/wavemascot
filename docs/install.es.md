@@ -94,7 +94,7 @@ Necesitás una sesión de Wayland con XWayland (GNOME, KDE Plasma, Sway y Hyprla
 nuevo. Todavía no hay un paquete: se instala desde el código.
 
 ```bash
-git clone https://github.com/superrob/wavemascot.git
+git clone https://github.com/Marescaa/wavemascot.git
 cd wavemascot
 ./install.sh
 ```

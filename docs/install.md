@@ -86,7 +86,7 @@ You need a Wayland session with XWayland (GNOME, KDE Plasma, Sway and Hyprland h
 or newer. There is no package yet: it installs from source.
 
 ```bash
-git clone https://github.com/superrob/wavemascot.git
+git clone https://github.com/Marescaa/wavemascot.git
 cd wavemascot
 ./install.sh
 ```
