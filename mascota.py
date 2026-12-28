@@ -53,6 +53,8 @@ if LINUX:
         os.environ.pop("LD_LIBRARY_PATH", None)
         if original:
             os.environ["LD_LIBRARY_PATH"] = original
+        # Y cuando la app se abre a sí misma (los ajustes, el aviso), que las vuelva a preparar.
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
 DIR = Path(__file__).resolve().parent
 # Empaquetado, los assets viven en la carpeta interna de PyInstaller.
 ASSETS = Path(getattr(sys, "_MEIPASS", DIR)) / "assets"

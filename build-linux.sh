@@ -37,12 +37,13 @@ mkdir -p "$dist"
   "$raiz/principal.py"
 app="$build/dist-linux/WaveMascot"
 
-# Lo que PyInstaller suma por las dudas y la app nunca usa (lo mismo que saca build.ps1). libstdc++ y las de
+# Lo que PyInstaller suma por las dudas y la app nunca usa (lo mismo que saca build.ps1, y GTK). libstdc++ y las de
 # dibujo del sistema no van: las de la placa de video piden las suyas, casi siempre más nuevas.
 find "$app/_internal" \( -name 'libQt6Pdf.so*' -o -name 'libqpdf.so' -o -path '*/PyQt6/Qt6/plugins/tls' \
   -o -path '*/PyQt6/Qt6/plugins/networkinformation' -o -name '_avif*' -o -name '_imagingft*' \
   -o -name 'libstdc++.so*' -o -name 'libgcc_s.so*' -o -name 'libGL*.so*' -o -name 'libEGL*.so*' \
-  -o -name 'libdrm.so*' -o -name 'libgbm.so*' \) -prune -exec rm -rf {} +
+  -o -name 'libdrm.so*' -o -name 'libgbm.so*' -o -name 'libqgtk3.so' -o -name 'libgtk-3.so*' -o -name 'libgdk*.so*' \
+  -o -name 'libatk*.so*' -o -name 'libatspi.so*' -o -name 'libcairo*.so*' -o -name 'libpango*.so*' \) -prune -exec rm -rf {} +
 find "$app" -type l ! -exec test -e {} \; -delete  # los accesos que apuntaban a lo borrado
 
 # Licencias: la del proyecto, las atribuciones y los textos de las bibliotecas incluidas (PyQt6 es GPL v3).

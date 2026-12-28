@@ -101,9 +101,10 @@ jobs:
           mkdir /tmp/prueba && tar xzf dist/WaveMascot-Linux-*.tar.gz -C /tmp/prueba
           /tmp/prueba/WaveMascot/WaveMascot instalar --silencioso --sin-inicio
           grep -q -- "--estado listo" ~/.claude/settings.json
-          timeout 15 xvfb-run -a ~/.local/share/WaveMascot/WaveMascot bandeja || true
+          timeout 15 xvfb-run -a ~/.local/share/WaveMascot/WaveMascot bandeja --ajustes || true
           cat ~/.wavemascot/mascota.log
           grep -q "barra de sesiones abierta" ~/.wavemascot/mascota.log
+          grep -q "ventana abierta" ~/.wavemascot/mascota.log
           ~/.local/share/WaveMascot/WaveMascot desinstalar --silencioso
           ! grep -q -- "--estado" ~/.claude/settings.json 2>/dev/null
 
