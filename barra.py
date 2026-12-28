@@ -110,6 +110,15 @@ def ventana_de(sesion: str) -> int:
     return ventana
 
 
+def chat_de(sesion: str) -> str:
+    """El chat de esa sesión en la app de Claude o en VS Code ("programa:id"), también anotado por el hook."""
+    try:
+        chat = json.loads((m.SESIONES / f"{sesion}.json").read_text(encoding="utf-8")).get("chat")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return chat if ventanas.enlace_de_chat(chat) else ""
+
+
 def horizontal(borde: str) -> bool:
     """Pegada arriba o abajo (se corre a lo ancho); si no, a un costado (se corre a lo alto)."""
     return borde in ("arriba", "abajo")
@@ -186,7 +195,7 @@ class Lector(threading.Thread):
             try:
                 sesiones = self.monitor.actualizar()
                 for s in sesiones:
-                    s["ventana"] = ventana_de(s["id"])
+                    s["ventana"], s["chat_abierto"] = ventana_de(s["id"]), chat_de(s["id"])
                 self.foto = (time.time(), sesiones)
                 self.listo.set()
             except Exception as e:
@@ -430,7 +439,7 @@ class Barra(QWidget):
     def cerrar(self) -> None:
         self.soltar_pedidos()
         self.timer_avisos.stop()
-        self.soltar_avisos(a_la_mascota=True)
+        self.soltar_avisos()
         for timer in (self.timer_cuadro, self.timer_tic, self.timer_pantalla, self.timer_pedidos, self.timer_abrir,
                       self.timer_cerrar):
             timer.stop()
@@ -747,8 +756,7 @@ class Barra(QWidget):
         ahora = time.time()
         puede = self.timer_avisos.isActive() and not self.en_pantalla_completa
         if not puede:
-            # (la mascota se calla en pantalla completa si así está en No molestar: ahí no les toca)
-            self.soltar_avisos(a_la_mascota=not self.config["no_molestar"]["pantalla_completa"])
+            self.soltar_avisos()
             return
         if ahora - self.latido_avisos > pedidos.LATIDO:
             pedidos.latir(m.AVISOS)  # "acá estoy": si no, el hook manda el aviso a la mascota
@@ -781,7 +789,7 @@ class Barra(QWidget):
     def encolar_aviso(self, crudo: dict) -> None:
         # Solo lo que se usa, con el tipo que corresponde (un archivo raro no traba la isla).
         d = {clave: crudo.get(clave) if isinstance(crudo.get(clave), str) else ""
-             for clave in ("estado", "mensaje", "titulo", "detalle", "sesion", "sonido")}
+             for clave in ("estado", "mensaje", "titulo", "detalle", "sesion", "sonido", "chat_abierto", "abrir")}
         try:
             d["ventana"], d["segundos"] = int(crudo.get("ventana") or 0), float(crudo.get("segundos") or 5)
         except (TypeError, ValueError):
@@ -814,34 +822,21 @@ class Barra(QWidget):
         self.revisar_raya()  # si era una rayita, se despliega ya
         m.log(f"[barra] aviso a la vista: {d.get('estado')} · {d.get('titulo')}")
 
-    def soltar_avisos(self, a_la_mascota: bool = False) -> None:
-        """La isla no puede mostrar avisos (se apagó o hay pantalla completa): los próximos van a la mascota.
-        Con a_la_mascota (y "Solo la isla"), los que esperaban su turno también (con la mascota ya avisó ella): al apagarla
-        siempre; en pantalla completa, solo si la mascota no se calla ahí (ver revisar_avisos). Con la mascota
-        apagada no van a ningún lado."""
+    def soltar_avisos(self) -> None:
+        """La isla no puede mostrar avisos (se apagó o hay pantalla completa): deja de decir "acá estoy" y los
+        próximos van a la mascota, si está prendida. Los que esperaban su turno se sueltan: con "Las dos" la
+        mascota ya los mostró, y con "Dynamic Island" está apagada."""
         if self.latido_avisos:
             pedidos.callar(m.AVISOS)
             self.latido_avisos = 0.0
-        if a_la_mascota and self.config["mascota"] and self.config["avisos_en"] == "isla":
-            for d in self.avisos_cola + pedidos.avisos_nuevos(m.AVISOS, time.time()):
-                self.pasar_a_la_mascota(d)
         if self.aviso or self.avisos_cola:
+            visto = self.aviso and self.aviso_hasta - time.monotonic() < self.aviso.get("_segundos", 5.0) - 3
+            if any(a.get("abrir") for a in [*([] if visto else [self.aviso or {}]), *self.avisos_cola]):
+                import wrapped  # el de los lunes sale una vez por semana: si no se llegó a ver, vuelve después
+                wrapped.olvidar_avisada()
             self.aviso, self.avisos_cola = None, []
             self.r_aviso.ir_a(0.0)
             self.medir()
-
-    def pasar_a_la_mascota(self, d: dict) -> None:
-        try:
-            m.lanzar_ventana({"estado": d.get("estado") if d.get("estado") in m.ESTADOS else "listo",
-                              "mensaje": d.get("mensaje") or "", "resumen": "",
-                              "meta": " · ".join(x for x in (d.get("detalle"), d.get("titulo")) if x),
-                              "duracion": self.config["duracion"], "esquina": self.config["esquina"],
-                              # (si ya sonó en la isla y volvió a la fila por un permiso, no suena otra vez)
-                              "sonido": "" if d.get("_sonado") else d.get("sonido") or "",
-                              "ventana": d.get("ventana") or 0,
-                              "sesion": d.get("sesion") or "", **m.apariencia(self.config)})
-        except Exception as e:
-            m.log(f"[barra] no se pudo pasar el aviso a la mascota: {e}")
 
     def ancho_aviso(self) -> float:
         return ancho_aviso(self.aviso or {})
@@ -1259,8 +1254,8 @@ class Barra(QWidget):
             self.medir()
         # La manito sobre los botones (self.cursor es dónde está el mouse, no el cursor de Qt).
         zona = next((c for c, z in self.zonas_pedido.items() if z.contains(self.cursor)), None) if self.pedido else None
-        mano = zona in ("allow", "deny", "flecha") or (zona == "etiqueta" and bool(self.pedido.get("ventana")))
-        mano = mano or bool(self.aviso and not self.pedido and self.encima and self.aviso.get("ventana"))
+        mano = zona in ("allow", "deny", "flecha") or (zona == "etiqueta" and ventanas.se_puede_ir(self.pedido))
+        mano = mano or bool(self.aviso and not self.pedido and self.encima and ventanas.se_puede_ir(self.aviso))
         if mano != self.mano:
             self.mano = mano
             self.setCursor(Qt.CursorShape.PointingHandCursor if mano else Qt.CursorShape.ArrowCursor)
@@ -1376,16 +1371,19 @@ class Barra(QWidget):
                 self.detalle_abierto = not self.detalle_abierto
                 self.medir()
                 self.repintar()
-            elif self.pedido.get("ventana"):  # la etiqueta trae la ventana de esa sesión
-                ventanas.enfocar(int(self.pedido["ventana"]))
+            elif ventanas.se_puede_ir(self.pedido):  # la etiqueta lleva a esa sesión
+                ventanas.ir_al_chat(int(self.pedido.get("ventana") or 0), self.pedido.get("chat_abierto") or "")
             return
         if self.pedido or self.hecho:
             return  # llegó un permiso con el botón apretado: ya no está lo que se quiso tocar
         if que == "aviso":
             if not self.aviso or self.aviso["_clave"] != cual:
                 return  # con el botón apretado se fue o llegó otro: no es el que se tocó
-            if self.aviso.get("ventana"):
-                ventanas.enfocar(self.aviso["ventana"])
+            if self.aviso["abrir"] == "wrapped":
+                import wrapped
+                wrapped.abrir()
+            elif ventanas.se_puede_ir(self.aviso):
+                ventanas.ir_al_chat(self.aviso["ventana"], self.aviso["chat_abierto"])
             self.aviso = None  # (ya: con el mouse encima, revisar_avisos lo dejaría un rato más)
             self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
             self.revisar_avisos()
@@ -1405,9 +1403,12 @@ class Barra(QWidget):
             s = next((s for s in self.sesiones if s["id"] == cual), None)
             if s and que == "quitar" and not s["trabajando"] and not s["agentes"]:
                 self.quitar(s, punto)
-            elif s and que == "sesion" and s.get("ventana") and self.isla["saltar"]:  # salta a donde corre
-                if ventanas.enfocar(s["ventana"]):
+            elif s and que == "sesion" and self.se_puede_saltar(s):  # salta a donde corre
+                if ventanas.ir_al_chat(s["ventana"], s.get("chat_abierto") or ""):
                     self.abrir(False)
+
+    def se_puede_saltar(self, s: dict) -> bool:
+        return bool(self.isla["saltar"] and ventanas.se_puede_ir(s))
 
     @staticmethod
     def intervalo_doble_clic() -> float:
@@ -1733,7 +1734,7 @@ class Barra(QWidget):
             p.drawRoundedRect(zona, BOTON / 2, BOTON / 2)
             p.setPen(tinta)
             p.drawText(zona, Qt.AlignmentFlag.AlignCenter, t("Permitir") if decision == "allow" else t("Denegar"))
-        # La etiqueta (y cuántos más esperan); un clic ahí trae la ventana de esa sesión.
+        # La etiqueta (y cuántos más esperan); un clic ahí lleva a esa sesión.
         mas = f"+{self.en_cola}" if self.en_cola else ""
         ancho_mas = QFontMetricsF(m.fuente(8)).horizontalAdvance(mas) + 6 if mas else 0
         lugar = max(0.0, zonas["deny"].left() - 14 - ancho_mas - x)
@@ -1746,7 +1747,7 @@ class Barra(QWidget):
             p.setFont(m.fuente(8))
             p.setPen(col["tenue"])
             p.drawText(QRectF(x + ancho_texto + 6, r.top(), ancho_mas, ALTO_PEDIDO), Qt.AlignmentFlag.AlignVCenter, mas)
-        # (la etiqueta: con un clic, la ventana de esa sesión)
+        # (la etiqueta: con un clic, a esa sesión)
         zonas["etiqueta"] = QRectF(r.left(), r.top(), x + ancho_texto + 4 - r.left(), ALTO_PEDIDO)
         self.zonas_pedido = zonas if self.pedido is pedido else {}
         if abierto and r.height() > ALTO_PEDIDO + 12:
@@ -1863,7 +1864,7 @@ class Barra(QWidget):
         for i, s in enumerate(self.sesiones[:self.max_filas()]):
             fila = QRectF(izq, y, der - izq, FILA)
             self.filas.append((fila, s))
-            if s.get("ventana") and self.isla["saltar"] and fila.contains(self.cursor):  # se puede saltar
+            if self.se_puede_saltar(s) and fila.contains(self.cursor):
                 p.setPen(Qt.PenStyle.NoPen)
                 p.setBrush(con_alfa(col["texto"], 0.07))
                 p.drawRoundedRect(fila.adjusted(-8, 3, 8, -3), 12, 12)

@@ -574,7 +574,7 @@ class Proyectos:
                 except ErrorGit:
                     pass
             revisado = self.fecha_fetch(comun)
-            if remoto and buscar_en_github and (forzar or not revisado or time.time() - revisado > CADA_FETCH):
+            if remoto and buscar_en_github and not self.cancelado() and (forzar or not revisado or time.time() - revisado > CADA_FETCH):
                 if forzar or time.time() - self.ultimo_fetch.get(repo.clave, 0) > CADA_FETCH:
                     self.ultimo_fetch[repo.clave] = time.time()
                     self.al_preguntar()

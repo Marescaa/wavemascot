@@ -7,6 +7,7 @@ Un solo ejecutable hace de todo según el primer argumento:
     WaveMascot.exe mascota --ui ...   la ventana de la mascota (la lanza el hook)
     WaveMascot.exe ajustes            centro de ajustes
     WaveMascot.exe bandeja            ícono junto al reloj
+    WaveMascot.exe wrapped            tu semana con Claude
     WaveMascot.exe desinstalar        desinstalador
 
 En macOS, abrir WaveMascot.app (sin argumentos) instala la primera vez y después abre los
@@ -22,7 +23,7 @@ import traceback
 
 import mascota as m
 
-PROGRAMAS = ("mascota", "ajustes", "bandeja", "desinstalar") + (() if os.name == "nt" else ("instalar",))
+PROGRAMAS = ("mascota", "ajustes", "bandeja", "wrapped", "desinstalar") + (() if os.name == "nt" else ("instalar",))
 
 
 def main() -> int:
@@ -45,6 +46,9 @@ def main() -> int:
     if programa == "bandeja":
         import bandeja
         return bandeja.main()
+    if programa == "wrapped":
+        import wrapped
+        return wrapped.main()
     if programa in ("desinstalar", "instalar"):
         import instalador
         return instalador.main([programa, *sys.argv[1:]])

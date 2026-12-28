@@ -132,8 +132,8 @@ CONFIG_DEFECTO = {
     # La mascota: apagada no aparece nunca (ni avisos, ni permisos, ni compañera); los avisos van a la isla.
     "mascota": False,
     "modo": "aviso",              # "aviso": aparece y se va; "compania": queda fija en pantalla
-    # Quién avisa cuando la mascota está prendida: ella, la Dynamic Island o las dos. Con "isla" la mascota solo
-    # sale si la isla no está. Con la mascota apagada es siempre "isla" (cargar_config).
+    # Quién avisa: la mascota, la Dynamic Island o las dos. "isla" es lo mismo que tener la mascota
+    # apagada ("isla" y mascota prendida no conviven: lo ordena cargar_config).
     "avisos_en": "isla",
     "posicion": None,             # [x, y] si arrastraste a la compañera; None = la esquina elegida
     "sonidos": {"listo": "brillo", "permiso": "llamado", "pensando": "ninguno", "subagente": "toque",
@@ -161,14 +161,17 @@ CONFIG_DEFECTO = {
               "sesiones": True,            # cuántas sesiones hay, en la pastilla
               "uso": True,                 # el uso de 5 horas y 7 días, al pie de la isla abierta
               "filas": 5,                  # cuántas sesiones se listan como mucho (3, 5 u 8)
-              "saltar": True,              # un clic en una sesión trae su ventana al frente
+              "saltar": True,              # un clic en una sesión lleva a su chat (o a su ventana)
               "desenfoque": True,          # el vidrio desenfoca lo de atrás (Windows)
               "opacidad": 68,              # cuánto tapa el vidrio, en % (40 a 95)
               "rebote": True,              # se estira rebotando, como un líquido
               "latido": True,              # el color de la mascota late mientras Claude trabaja
               "permisos": True},           # Permitir / Denegar en la pastilla cuando Claude pide permiso
     # La sección Uso de los ajustes: el lapso que se estaba mirando (5h, hoy, 7d, 30d o 180d).
-    "uso": {"lapso": "hoy"},
+    # avisar_semana: los lunes, "Tu semana con Claude" está lista (wrapped.py).
+    "uso": {"lapso": "hoy", "avisar_semana": True},
+    # La sección Proyectos: apagada no lee tus repos ni les hace git fetch.
+    "proyectos": {"activo": True},
 }
 CANAL = "wavemascot-" + re.sub(r"\W", "", os.environ.get("USERNAME") or os.environ.get("USER") or "yo")
 
@@ -216,7 +219,8 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     except (TypeError, ValueError):
         pass
     # Grupos de opciones: se copia cada valor que tenga el mismo tipo que el de por defecto.
-    for grupo in ("contenido", "eventos", "no_molestar", "sonidos", "actualizaciones", "barra", "uso"):
+    for grupo in ("contenido", "eventos", "no_molestar", "sonidos", "actualizaciones", "barra", "uso",
+                  "proyectos"):
         if isinstance(datos.get(grupo), dict):
             for clave, defecto in config[grupo].items():
                 if type(datos[grupo].get(clave)) is type(defecto):
@@ -258,11 +262,17 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     if datos.get("modo") in MODOS:
         config["modo"] = datos["modo"]
     # Una config de antes de la 1.5.0 no tiene "mascota": ahí la mascota venía prendida y era la que avisaba.
-    # Queda igual: también con los avisos en la isla, donde la mascota sale solo si la isla no está.
     config["avisos_en"] = datos["avisos_en"] if datos.get("avisos_en") in AVISOS_EN else "mascota"
     config["mascota"] = datos["mascota"] if isinstance(datos.get("mascota"), bool) else True
     if not config["mascota"]:
         config["avisos_en"] = "isla"
+    elif config["avisos_en"] == "isla":  # avisa solo la isla: la mascota está apagada, aunque la config diga otra cosa
+        if not isla["activa"]:  # con la isla apagada avisaba ella: sigue, así los avisos no se pierden
+            config["avisos_en"] = "mascota"
+        elif config["modo"] == "compania" or (config["permisos_desde_mascota"] and not isla["permisos"]):
+            config["avisos_en"] = "ambas"  # se la veía igual (la compañera, o su cartel para los permisos)
+        else:
+            config["mascota"] = False
     if datos.get("tema") in TEMAS:
         config["tema"] = datos["tema"]
     if datos.get("idioma") in idiomas.IDIOMAS:
@@ -582,22 +592,34 @@ def archivo_sesion(evento: dict) -> Path | None:
     return SESIONES / f"{sesion}.json" if sesion else None
 
 
-def registrar_inicio(evento: dict, ventana: int = 0) -> None:
-    """UserPromptSubmit: anota cuándo empezó la tarea (y en qué ventana corre la sesión, para que la barra
-    de sesiones pueda saltar a ella) y limpia sesiones viejas."""
+def registrar_inicio(evento: dict, ventana: int = 0, chat: str = "") -> None:
+    """UserPromptSubmit: anota cuándo empezó la tarea (y en qué ventana y en qué chat corre la sesión, para que la
+    barra de sesiones pueda saltar a ella) y limpia sesiones viejas."""
     archivo = archivo_sesion(evento)
     if not archivo:
         return
     try:
         SESIONES.mkdir(parents=True, exist_ok=True)
         proceso = ventanas.pid_de_ventana(ventana) if ventana and ventanas.ES_WINDOWS else 0
-        archivo.write_text(json.dumps({"inicio": time.time(), "ventana": int(ventana or 0), "proceso": proceso}),
+        archivo.write_text(json.dumps({"inicio": time.time(), "ventana": int(ventana or 0), "proceso": proceso,
+                                       "chat": chat}),
                            encoding="utf-8")
         for viejo in SESIONES.glob("*.json"):
             if time.time() - viejo.stat().st_mtime > 3 * 86400:
                 viejo.unlink(missing_ok=True)
     except OSError as e:
         log(f"no se pudo anotar el inicio de la tarea: {e}")
+
+
+def anotar_chat(evento: dict, chat: str) -> None:
+    """Una sesión que venía de antes de que se anotara su chat: se agrega sin esperar a otro mensaje."""
+    archivo = archivo_sesion(evento)
+    try:
+        datos = json.loads(archivo.read_text(encoding="utf-8")) if archivo and chat else None
+        if isinstance(datos, dict) and datos.get("chat") != chat:
+            archivo.write_text(json.dumps({**datos, "chat": chat}), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
 
 
 def inicio_desde_transcript(ruta: str) -> float | None:
@@ -774,8 +796,8 @@ def lanzar_desacoplado(cmd: list[str], suelto: bool = False) -> None:
                     stderr=subprocess.DEVNULL, cwd=str(Path(sys.executable).parent if CONGELADO else DIR),
                     close_fds=True)
     app = bundle_app()
-    if app and programa == "ajustes":
-        # Abierta por LaunchServices, la ventana de ajustes aparece adelante y con foco (como en Windows).
+    if app and programa in ("ajustes", "wrapped"):
+        # Abierta por LaunchServices, la ventana aparece adelante y con foco (como en Windows).
         try:
             subprocess.Popen(["/usr/bin/open", "-n", "-a", str(app), "--args", *cmd[1:]], start_new_session=True,
                              **opciones)
@@ -1366,7 +1388,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.base: dict = {}  # apariencia y modo del último aviso
             self.estado, self.compania, self.deslizar, self.mostrar_cartel = "idle", False, True, False
             self.mirada, self.extra = (0, 0), None
-            self.respuesta, self.ventana_terminal = None, 0
+            self.respuesta, self.ventana_terminal, self.chat_abierto = None, 0, ""
             self.novedad = ""
             self.agarre = self.inicio_agarre = None
             self.arrastrada = False   # ya la moviste alguna vez (se queda donde la dejaste)
@@ -1466,11 +1488,12 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.ventana_terminal = int(d.get("ventana") or 0)
             except (TypeError, ValueError):
                 self.ventana_terminal = 0
+            self.chat_abierto = d.get("chat_abierto") or ""
             self.dpr = self.pantalla().devicePixelRatio()  # cada monitor puede tener otra escala
             self.conectar_permiso()
             self.mensaje = str(d.get("mensaje") or "")[:120]
             botones = ["permitir", "denegar"] if self.respuesta else []
-            if self.ventana_terminal and self.mensaje:
+            if self.mensaje and ventanas.se_puede_ir({"ventana": self.ventana_terminal, "chat_abierto": self.chat_abierto}):
                 botones.append("enfocar")
             self.novedad = d.get("novedad") or ""  # aviso de versión nueva: Actualizar / Ahora no
             if self.novedad:
@@ -1977,7 +2000,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                     self.salir(rapido=True)
                 return
             if clave == "enfocar":
-                ok = ventanas.enfocar(self.ventana_terminal)
+                ok = ventanas.ir_al_chat(self.ventana_terminal, self.chat_abierto)
                 log(f"botón 'Ir a la terminal': {'enfocada' if ok else 'no se pudo enfocar'} ({self.ventana_terminal})")
                 self.restante = 0
                 if not self.compania:
@@ -2316,6 +2339,7 @@ def main() -> int:
         if nombre == "StopFailure":
             estado = "limite" if evento.get("error") == "rate_limit" else "error"
         anfitriona = ventanas.ventana_anfitriona() if evento else 0
+        chat_abierto = ventanas.chat_anfitrion(str(evento.get("session_id") or "")) if evento else ""
         reinicio = None
         if estado == "limite":  # se anota antes de decidir si se avisa: la renovación se avisa igual
             texto = " ".join(str(evento.get(c) or "") for c in ("last_assistant_message", "error_details"))
@@ -2328,7 +2352,9 @@ def main() -> int:
                 anotar_renovacion(reinicio)
                 log(f"límite de uso: se renueva {datetime.fromtimestamp(reinicio):%d/%m %H:%M}")
         if nombre == "UserPromptSubmit":
-            registrar_inicio(evento, anfitriona)
+            registrar_inicio(evento, anfitriona, chat_abierto)
+        else:
+            anotar_chat(evento, chat_abierto)
         agentes.marcar_visto(agente)
         agentes.anotar_cursor(evento)
         if agente == "cursor" and evento.get("status") == "aborted":
@@ -2365,7 +2391,7 @@ def main() -> int:
                                                                    evento.get("tool_input"))),
                     # el detalle va tal cual (sin limpiarlo como markdown): es lo que se aprueba
                     "detalle": detalle_permiso(evento)[:1500], "proyecto": proy, "chat": chat,
-                    "ventana": anfitriona,
+                    "ventana": anfitriona, "chat_abierto": chat_abierto,
                     "sonido": config["sonidos"].get("permiso", "ninguno") if config["sonido"] else ""}
 
         if nombre == "PermissionRequest" and agente == "codex" and motivo and not isla:
@@ -2398,6 +2424,7 @@ def main() -> int:
             "esquina": args.esquina or config["esquina"],
             "sonido": sonido,
             "ventana": anfitriona,
+            "chat_abierto": chat_abierto,
             "sesion": evento.get("session_id") or "",
             **apariencia(config),
         }
@@ -2423,7 +2450,7 @@ def main() -> int:
                         "titulo": chat or proy or "Claude Code",
                         "detalle": args.detalle if args.detalle is not None else " · ".join(
                             d for d in (datos[0], datos[1] if chat else "") if d),
-                        "ventana": anfitriona, "segundos": aviso["duracion"],
+                        "ventana": anfitriona, "chat_abierto": chat_abierto, "segundos": aviso["duracion"],
                         "sonido": "" if a_mascota else sonido})  # con las dos suena una vez, en la mascota
                     log(f"evento={nombre}: aviso a la Dynamic Island")
                 except OSError as e:

@@ -73,9 +73,9 @@ Cabeças, roupas e acessórios funcionam com todos os estilos.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/pt/ajustes-avisos.png" width="380" alt="Seção Avisos"><br>**Avisos** | <img src="capturas/pt/ajustes-permisos.png" width="380" alt="Seção Permissões"><br>**Permissões** |
-| <img src="capturas/pt/ajustes-isla.png" width="380" alt="Seção Dynamic Island"><br>**Dynamic Island** | <img src="capturas/pt/ajustes-uso.png" width="380" alt="Seção Uso"><br>**Uso** |
-| <img src="capturas/pt/ajustes-mascota.png" width="380" alt="Seção Mascote"><br>**Mascote** | <img src="capturas/pt/ajustes-general.png" width="380" alt="Seção Geral"><br>**Geral** |
+| <img src="capturas/pt/ajustes-avisos.png" width="380" alt="Seção Avisos"><br>**Avisos** | <img src="capturas/pt/ajustes-isla.png" width="380" alt="Seção Dynamic Island"><br>**Dynamic Island** |
+| <img src="capturas/pt/ajustes-uso.png" width="380" alt="Seção Uso"><br>**Uso** | <img src="capturas/pt/ajustes-mascota.png" width="380" alt="Seção Mascote"><br>**Mascote** |
+| <img src="capturas/pt/ajustes-general.png" width="380" alt="Seção Geral"><br>**Geral** |  |
 
 <sub>A janela é a real; a área de trabalho desfocada atrás, os cantos arredondados, a sombra e os números de uso são recriados.</sub>
 

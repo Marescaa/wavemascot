@@ -79,7 +79,8 @@ def pastilla(p: QPainter, derecha: float, centro_y: float, texto: str, color: QC
 # --------------------------------------------------------------------------------------------- el hilo
 
 class Revisor(QObject):
-    """Lee los repos en un hilo y avisa con la lista. Uno por vez; al cerrar la ventana se corta."""
+    """Lee los repos en un hilo y avisa con la lista. Uno por vez; al cerrar la ventana se corta. Apagado (el
+    interruptor de la sección) no lee nada ni va a la red, tampoco si se lo pide."""
 
     listo = pyqtSignal(object)     # {"repos": [...], "error": ""}
     buscando = pyqtSignal(bool)    # preguntando a GitHub (git fetch)
@@ -88,15 +89,23 @@ class Revisor(QObject):
         super().__init__(padre)
         self.proyectos = proyectos or repos.Proyectos()
         self.cerrado = threading.Event()
-        self.proyectos.cancelado = self.cerrado.is_set
+        self.apagado = False
+        self.proyectos.cancelado = lambda: self.apagado or self.cerrado.is_set()
         self.proyectos.al_preguntar = lambda: self.avisar(self.buscando, True)  # solo si de verdad va a la red
         self.ocupado = False
         self.pendiente: tuple[bool, bool] | None = None  # (github, forzar) del pedido que llegó mientras tanto
         self.cerrojo = threading.Lock()
 
+    def prender(self, si: bool) -> None:
+        """Apagarlo corta también lo que se estaba leyendo y lo que esperaba su turno."""
+        self.apagado = not si
+        if self.apagado:
+            with self.cerrojo:
+                self.pendiente = None
+
     def pedir(self, github: bool = True, forzar: bool = False) -> bool:
         """Si ya hay una lectura corriendo, el pedido espera a que termine (y se junta con otros)."""
-        if self.cerrado.is_set():
+        if self.apagado or self.cerrado.is_set():
             return False
         with self.cerrojo:
             if self.ocupado:
@@ -135,7 +144,8 @@ class Revisor(QObject):
             return {"repos": [], "error": "otro"}
 
     def avisar(self, senal, valor) -> None:
-        if not self.cerrado.is_set():
+        # (apagado, una lista a medias no se muestra; que terminó de buscar, sí: frena la flechita)
+        if not self.cerrado.is_set() and (not self.apagado or valor is False):
             try:
                 senal.emit(valor)
             except RuntimeError:  # la ventana se cerró mientras tanto

@@ -55,6 +55,7 @@ import ojos  # noqa: E402
 import paneles  # noqa: E402
 import proyectos  # noqa: E402
 import seguimiento  # noqa: E402
+import wrapped  # noqa: E402
 from animacion import Resorte, Velo, mezcla, reducir_movimiento  # noqa: E402
 
 CANAL_AJUSTES = m.CANAL + "-ajustes"
@@ -62,9 +63,8 @@ NOMBRES_ESTADO = {"listo": "Listo", "permiso": "Permiso", "pensando": "Pensando"
                   "limite": "Límite", "renovado": "Renovado", "error": "Error"}
 ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "renovado", "error")
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
-PAGINAS = {"avisos": ("Avisos", "campana"), "permisos": ("Permisos", "escudo"),
-           "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"), "proyectos": ("Proyectos", "rama"),
-           "mascota": ("Mascota", "cara"), "general": ("General", "engranaje")}
+PAGINAS = {"avisos": ("Avisos", "campana"), "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"),
+           "proyectos": ("Proyectos", "rama"), "mascota": ("Mascota", "cara"), "general": ("General", "engranaje")}
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
 SIN_VISTA = ("isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
 VESTUARIO = {"cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio"}
@@ -798,6 +798,7 @@ class Segmentos(QWidget):
         self.der = Resorte(self, 0.0, 0.34, 0.86, al_paso=lambda _: self.update())
         self.presion = Resorte(self, 0.0, 0.22, 0.7, al_paso=lambda _: self.update())
         self.desactivadas: dict[str, str] = {}  # clave -> por qué no se puede elegir
+        self.repetible = False  # tocar la que ya está elegida también avisa
 
     def desactivar(self, clave: str, motivo: str) -> None:
         """La opción se ve en gris y no se puede elegir; al pasar el mouse se explica por qué."""
@@ -843,7 +844,7 @@ class Segmentos(QWidget):
         if 0 <= i < len(self.claves) and self.claves[i] in self.desactivadas:
             QToolTip.showText(self.mapToGlobal(self.rects()[i].bottomLeft().toPoint()),
                               self.desactivadas[self.claves[i]], self)
-        elif 0 <= i < len(self.claves) and self.claves[i] != self.actual:
+        elif 0 <= i < len(self.claves) and (self.repetible or self.claves[i] != self.actual):
             self.elegir(self.claves[i])
             self.elegido.emit(self.actual)
 
@@ -1024,14 +1025,6 @@ def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(QPointF(4, -4.4), 2.1, 2.1)
         p.drawEllipse(QPointF(-3.5, 7), 1.6, 1.6)
-    elif nombre == "escudo":  # un escudo con una tilde: aprobar permisos
-        forma = QPainterPath(QPointF(0, -7.5))
-        forma.lineTo(6.2, -5)
-        forma.cubicTo(6.2, 1.5, 3.8, 5.2, 0, 7.5)
-        forma.cubicTo(-3.8, 5.2, -6.2, 1.5, -6.2, -5)
-        forma.closeSubpath()
-        p.drawPath(forma)
-        p.drawPolyline([QPointF(-2.6, -0.2), QPointF(-0.6, 2), QPointF(2.8, -2.4)])
     elif nombre == "globo":  # el globito del cartel
         forma = QPainterPath()
         forma.addRoundedRect(QRectF(-7.5, -6.5, 15, 10.5), 3.5, 3.5)
@@ -1355,8 +1348,10 @@ class Filas(QWidget):
 class Grupo(Filas):
     """Una tarjeta redondeada con filas adentro."""
 
+    RADIO = 16
+
     def pintar_fondo(self, p: QPainter) -> None:
-        paneles.pintar_tarjeta(p, self.rect(), 16)
+        paneles.pintar_tarjeta(p, self.rect(), self.RADIO)
 
 
 class Plegable(QWidget):
@@ -1465,14 +1460,29 @@ class CabeceraDesplegable(QAbstractButton):
     def sizeHint(self) -> QSize:
         return QSize(200, 48)
 
+    def forma_resaltada(self) -> QPainterPath:
+        """El botón entero, con las esquinas de su tarjeta. Abierta, lo de abajo sigue con las filas: esas dos
+        se enderezan a medida que se despliega."""
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5 * (1 - self.giro))
+        arriba, abajo = Grupo.RADIO, Grupo.RADIO * (1 - min(1.0, max(0.0, self.giro)))
+        forma = QPainterPath(QPointF(r.left() + arriba, r.top()))
+        forma.lineTo(r.right() - arriba, r.top())
+        forma.arcTo(QRectF(r.right() - 2 * arriba, r.top(), 2 * arriba, 2 * arriba), 90, -90)
+        forma.lineTo(r.right(), r.bottom() - abajo)
+        forma.arcTo(QRectF(r.right() - 2 * abajo, r.bottom() - 2 * abajo, 2 * abajo, 2 * abajo), 0, -90)
+        forma.lineTo(r.left() + abajo, r.bottom())
+        forma.arcTo(QRectF(r.left(), r.bottom() - 2 * abajo, 2 * abajo, 2 * abajo), 270, -90)
+        forma.lineTo(r.left(), r.top() + arriba)
+        forma.arcTo(QRectF(r.left(), r.top(), 2 * arriba, 2 * arriba), 180, -90)
+        forma.closeSubpath()
+        return forma
+
     def paintEvent(self, evento) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect())
         if self.underMouse():
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(con_alfa(C["texto"], 0.035))
-            p.drawRoundedRect(r.adjusted(4, 4, -4, -4), 9, 9)
+            p.fillPath(self.forma_resaltada(), con_alfa(C["texto"], 0.06))
         p.setFont(self.letra)
         p.setPen(QColor(C["texto"]))
         centrado = Qt.AlignmentFlag.AlignVCenter
@@ -1988,12 +1998,22 @@ class VistaPrevia(QWidget):
 
 class Ajustes(QWidget):
     idioma_cambiado = pyqtSignal(str)
+    DE_LA_MASCOTA = ("mascota", "modo", "avisos_en")  # lo que también cambian el ícono y la compañera
     respuesta_version = pyqtSignal(str, object)   # búsqueda y descarga de la versión nueva
 
     def __init__(self):
         super().__init__()
         self.setObjectName("raiz")
         self.config = m.cargar_config()
+        self.mascota_guardada = [self.config[clave] for clave in self.DE_LA_MASCOTA]
+        self.vidrio: marco.Vidrio | None = None  # el desenfoque, en una ventana aparte justo debajo
+        self.moviendo = False
+        self.vidrio_listo = False                # recién cuando terminó de aparecer
+        # 1: sin desenfoque atrás (apareciendo, o mientras se la mueve o se la estira): el tinte tapa todo.
+        self.firme = Resorte(self, 1.0, 0.2, 1.0, al_paso=lambda _: self.update())
+        self.timer_vidrio = QTimer(self, singleShot=True, interval=0, timeout=self.acomodar_vidrio)
+        # Al cambiar de escritorio virtual Windows esconde esta ventana sin avisar, pero no la del desenfoque.
+        self.timer_escritorio = QTimer(self, interval=100, timeout=self.revisar_escritorio)
         self.preparar_vidrio()  # y el marco: sin la barra de título del sistema, con los colores de la app
         idiomas.usar(self.config["idioma"])  # antes de cualquier texto
         self.setWindowTitle(t("Ajustes de WaveMascot"))
@@ -2034,7 +2054,7 @@ class Ajustes(QWidget):
         self.analista.listo.connect(self.al_analizar)
         self.timer_uso = QTimer(self, timeout=self.analizar)
         self.analizado: float | None = None  # cuándo se pidió el último análisis
-        self.isla: dict[str, QWidget] = {}  # los controles de la isla (también el de Permisos)
+        self.isla: dict[str, QWidget] = {}  # los controles de la isla
         for clave in PAGINAS:
             self.paginas.agregar(ScrollSuave(getattr(self, f"pagina_{clave}")()))
         cuerpo.addWidget(self.paginas, 1)
@@ -2073,8 +2093,11 @@ class Ajustes(QWidget):
         if posible:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         marco.preparar(self)
-        paneles.VIDRIO = posible and ventanas.desenfocar_detras(int(self.winId()))
+        if posible:
+            self.vidrio = marco.Vidrio()
+        paneles.VIDRIO = self.vidrio is not None and self.vidrio.posible
         if posible and not paneles.VIDRIO:
+            self.vidrio = None
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
             marco.preparar(self)
             m.log("[ajustes] Windows no dio el desenfoque: ventana opaca")
@@ -2084,10 +2107,56 @@ class Ajustes(QWidget):
         if paneles.VIDRIO:  # el tinte sobre el desenfoque; la barra lateral flota encima con el suyo, más liviano
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            todo = QPainterPath()
-            todo.addRect(QRectF(self.rect()))
-            p.fillPath(todo.subtracted(self.lateral.forma().translated(QPointF(self.lateral.pos()))),
-                       con_alfa(C["fondo"], 0.88))
+            firme = min(1.0, max(0.0, self.firme.x)) if self.vidrio is not None else 0.0  # (en las capturas no hay)
+            todo, r = QPainterPath(), self.radio_esquina()
+            todo.addRoundedRect(QRectF(self.rect()), r, r)
+            lateral = self.lateral.forma().translated(QPointF(self.lateral.pos()))
+            contenido = todo.subtracted(lateral)
+            p.fillPath(contenido, con_alfa(C["fondo"], 0.88 + 0.12 * firme))
+            if firme > 0:
+                p.fillPath(lateral, con_alfa(C["fondo"], firme))
+            if r:  # el canto, donde no llega el desenfoque: más cerrado, y con un filo de luz
+                adentro = QPainterPath()
+                c = marco.METIDO
+                adentro.addRect(QRectF(self.rect()).adjusted(c, c, -c, -c))
+                p.fillPath(contenido.subtracted(adentro), con_alfa(C["fondo"], 0.85))
+                filo = QPainterPath()
+                filo.addRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), r - 0.5, r - 0.5)
+                p.strokePath(filo, QPen(con_alfa(C["texto"], 0.16), 1))
+
+    def radio_esquina(self) -> int:
+        """Las esquinas de la ventana: redondas, salvo maximizada (llega hasta los bordes) o sin vidrio."""
+        return marco.RADIO if paneles.VIDRIO and not (self.isMaximized() or self.isFullScreen()) else 0
+
+    def acomodar_vidrio(self) -> None:
+        """El desenfoque, justo debajo de la ventana (o escondido si no se la ve)."""
+        if self.vidrio is None or not self.vidrio_listo:
+            return
+        if not self.isVisible() or self.isMinimized() or marco.en_otro_escritorio(self):
+            self.soltar_vidrio()
+            return
+        self.vidrio.poner_detras(self, marco.METIDO if self.radio_esquina() else 0)
+        if self.firme.objetivo != 0.0:
+            self.firme.ir_a(0.0)
+
+    def soltar_vidrio(self) -> None:
+        """Mientras la ventana se mueve o se estira: Windows llevaría el desenfoque con un cuadro de atraso y
+        asomaría por un costado. Se esconde y el tinte tapa todo hasta que se queda quieta."""
+        if self.vidrio is not None:
+            self.firme.fijar(1.0)
+            self.vidrio.hide()
+
+    def estrenar_vidrio(self) -> None:
+        if self.vidrio is not None:  # (se pudo cerrar antes)
+            self.vidrio_listo = True
+            self.acomodar_vidrio()
+            self.timer_escritorio.start()
+
+    def revisar_escritorio(self) -> None:
+        if self.vidrio is None or self.moviendo or not self.isVisible() or self.isMinimized():
+            return
+        if marco.en_otro_escritorio(self) == self.vidrio.isVisible():  # se fue (o volvió)
+            self.acomodar_vidrio()
 
     def showEvent(self, evento) -> None:
         super().showEvent(evento)
@@ -2098,6 +2167,8 @@ class Ajustes(QWidget):
                 self.aparicion = Resorte(self, 0.0, 0.26, 1.0,
                                          al_paso=lambda v: self.setWindowOpacity(max(0.0, min(1.0, v))))
                 self.aparicion.ir_a(1.0)
+        if self.vidrio is not None and not self.vidrio_listo:
+            QTimer.singleShot(320, self.estrenar_vidrio)  # con el fundido ya terminado
 
     # armado
 
@@ -2174,12 +2245,6 @@ class Ajustes(QWidget):
         self.titulo.setText(t(PAGINAS[clave][0]), direccion, animar)
         self.paginas.mostrar(i, direccion, animar, None if paneles.VIDRIO else C["fondo"])
         self.acomodar_vista(animar)
-        if clave == "permisos" and self.estado_vista != "permiso":  # el cartel con Permitir y Denegar
-            self.estado_previo = self.estado_vista
-            self.ver_estado("permiso")
-        elif clave != "permisos" and getattr(self, "estado_previo", None):  # al salir, el que se estaba mirando
-            self.ver_estado(self.estado_previo)
-            self.estado_previo = None
         if clave == "general":
             self.reflejar_agentes()
         self.programar_uso()
@@ -2231,6 +2296,15 @@ class Ajustes(QWidget):
         caja.addWidget(grupo)
         segmentos(grupo, "filas", t("Sesiones a la vista"), {"3": "3", "5": "5", "8": "8"})
         interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("El de Claude Code, al pie: con un clic se abre la sección Uso."))
+
+        caja.addSpacing(16)
+        caja.addWidget(seccion("Permisos"))
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        interruptor(grupo, "permisos", t("Permitir o denegar desde la isla"), t("La pastilla se alarga con Permitir y Denegar."))
+        caja.addWidget(ayuda("Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar "
+                             "sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se "
+                             "contestan en la terminal. Cursor no deja contestar sus permisos desde afuera."))
 
         caja.addSpacing(16)
         avanzado = Desplegable("Avanzado")
@@ -2290,6 +2364,7 @@ class Ajustes(QWidget):
             except OSError as e:
                 m.log(f"[ajustes] no se pudo guardar: {e}")
             self.reflejar_destinos()
+            self.refrescar_vista()
             return
         self.cambio()
 
@@ -2301,7 +2376,20 @@ class Ajustes(QWidget):
         self.seg_lapso.elegir(self.config["uso"]["lapso"], animar=False)
         self.seg_lapso.elegido.connect(self.cambiar_lapso)
         self.uso = paneles.Uso(self.seg_lapso, self.config["uso"]["lapso"])
+        self.boton_semana = QPushButton(t("Ver tu semana"), clicked=wrapped.abrir)
+        self.boton_semana.setToolTip(t("Tu semana con Claude"))
+        self.uso.arriba.addSpacing(10)
+        self.uso.arriba.addWidget(self.boton_semana)
         caja.addWidget(self.uso)
+        self.op_semana, fila = opcion("Avisarme los lunes cuando mi semana está lista",
+                                      lambda v: self.cambiar_grupo("uso", "avisar_semana", v))
+        grupo = Grupo()
+        grupo.agregar(fila)
+        margen = QHBoxLayout()  # al ras de las tarjetas, que tienen su sombra adentro
+        margen.setContentsMargins(paneles.SOMBRA, 8, paneles.SOMBRA, paneles.SOMBRA)
+        margen.addWidget(grupo)
+        caja.addLayout(margen)
+        caja.addStretch(1)
         return pagina
 
     def ancho_final_uso(self) -> int:
@@ -2341,8 +2429,18 @@ class Ajustes(QWidget):
 
     def pagina_proyectos(self) -> QWidget:
         pagina, caja = self.hoja()
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        self.seguir_proyectos, fila_seguir = opcion("Seguir mis proyectos", self.cambiar_proyectos, info=t(
+            "Mientras mirás esta sección, lee tus repos con tu git y cada cinco minutos les hace un git fetch para "
+            "saber qué hay en GitHub. Apagado no hace ninguna de las dos cosas."))
+        grupo.agregar(fila_seguir)
+        self.proyectos_apagado = ayuda("Está apagado: no se leen tus repos ni se les hace git fetch.")
+        caja.addWidget(self.proyectos_apagado)
+        caja.addSpacing(6)
         self.proyectos = proyectos.Proyectos()
         caja.addWidget(self.proyectos)
+        caja.addStretch(1)
         self.revisor = proyectos.Revisor(self)
         self.revisor.listo.connect(self.proyectos.mostrar)
         self.revisor.buscando.connect(self.proyectos.buscar)
@@ -2352,12 +2450,22 @@ class Ajustes(QWidget):
 
     def programar_proyectos(self) -> None:
         """Solo mientras se mira Proyectos: git se lee cada pocos segundos y GitHub cada cinco minutos."""
-        if list(PAGINAS)[self.pagina] != "proyectos":
+        if list(PAGINAS)[self.pagina] != "proyectos" or not self.config["proyectos"]["activo"]:
             self.timer_proyectos.stop()
             return
         if not self.timer_proyectos.isActive():
             self.timer_proyectos.start(proyectos.VIVO * 1000)
             self.revisor.pedir(github=False)  # lo de la compu, ya; GitHub en la próxima vuelta
+
+    def cambiar_proyectos(self, si: bool) -> None:
+        self.cambiar_grupo("proyectos", "activo", si)
+        self.programar_proyectos()
+
+    def reflejar_proyectos(self) -> None:
+        si = self.config["proyectos"]["activo"]
+        self.revisor.prender(si)
+        self.proyectos.setVisible(si)
+        self.proyectos_apagado.setVisible(not si)
 
     def revisar_proyectos(self) -> None:
         if self.isMinimized() or not self.isVisible():
@@ -2403,6 +2511,16 @@ class Ajustes(QWidget):
 
     def nativeEvent(self, tipo, mensaje):
         # (False, 0) y no super().nativeEvent: en PyQt6 llamar al original rompe el programa.
+        if self.vidrio is not None:
+            numero = marco.mensaje_de(tipo, mensaje)
+            if numero == marco.WM_ENTERSIZEMOVE:  # empieza a arrastrarla o a estirarla
+                self.moviendo = True
+                self.soltar_vidrio()
+            elif numero == marco.WM_EXITSIZEMOVE:
+                self.moviendo = False
+                self.timer_vidrio.start()
+            elif numero == marco.WM_WINDOWPOSCHANGED and not self.moviendo:  # (también al pasar adelante de otra)
+                self.timer_vidrio.start()
         respuesta = marco.evento_nativo(self, tipo, mensaje)
         return respuesta if respuesta is not None else (False, 0)
 
@@ -2450,19 +2568,15 @@ class Ajustes(QWidget):
         self.sin_avisos = ayuda("Así no te va a llegar ningún aviso: la Dynamic Island y la mascota están apagadas.")
         self.sin_avisos.setContentsMargins(0, 0, 0, 12)
         caja.addWidget(self.sin_avisos)
-        self.bloque_donde = QWidget()  # solo si están las dos: con una sola no hay nada que elegir
-        donde = QVBoxLayout(self.bloque_donde)
-        donde.setContentsMargins(0, 0, 0, 16)
-        donde.setSpacing(6)
-        donde.addWidget(seccion("Dónde llegan"))
+        caja.addWidget(seccion("Dónde llegan"))
         grupo = Grupo()
-        donde.addWidget(grupo)
+        caja.addWidget(grupo)
         self.seg_avisos_en = segmentado({"mascota": "Mascota", "isla": "Dynamic Island", "ambas": "Las dos"},
-                                        lambda v: self.cambiar("avisos_en", v))
+                                        self.cambiar_avisos_en)
         grupo.agregar(Fila("Quién avisa", self.seg_avisos_en, info=t(
-            "Dynamic Island: la isla se estira con el aviso; la mascota solo avisa si la isla no está a la vista. "
-            "Los permisos se eligen en su propia sección.")))
-        caja.addWidget(self.bloque_donde)
+            "Dynamic Island: la isla se estira con el aviso y la mascota queda apagada. Mascota o Las dos: la mascota "
+            "se prende.")))
+        caja.addSpacing(16)
 
         caja.addWidget(seccion("Eventos"))
         grupo = Grupo()
@@ -2513,36 +2627,11 @@ class Ajustes(QWidget):
         self.umbral.valueChanged.connect(lambda v: self.cambiar("umbral_segundos", v))
         avanzado.agregar_fila(Fila("Avisar «terminó» solo si la tarea duró más de", self.umbral,
                                    self.valor_umbral, debajo=True))
-        caja.addWidget(avanzado)
-        caja.addStretch(1)
-        return pagina
-
-    def pagina_permisos(self) -> QWidget:
-        """Aprobar o denegar sin ir a la terminal: los dos lugares juntos."""
-        pagina, caja = self.hoja()
-        caja.addWidget(ayuda("Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar "
-                             "sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se "
-                             "contestan en la terminal. Cursor no deja contestar sus permisos desde afuera."))
-        caja.addSpacing(6)
-        caja.addWidget(seccion("Aprobar desde"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        self.isla["permisos"], fila_isla = opcion(
-            "La Dynamic Island", lambda v: self.cambiar_isla("permisos", v),
-            info=t("La pastilla se alarga con Permitir y Denegar."))
-        grupo.agregar(fila_isla)
-        self.permisos, self.fila_permisos = opcion(
-            "El cartel de la mascota", lambda v: self.cambiar("permisos_desde_mascota", v),
-            info=t("Si la isla también aprueba permisos y está a la vista, el pedido va a la isla."))
-        grupo.agregar(self.fila_permisos)
-
-        caja.addSpacing(16)
-        avanzado = Desplegable("Avanzado")
         self.espera = QSlider(Qt.Orientation.Horizontal, minimum=5, maximum=120, singleStep=5, pageStep=15)
         self.valor_espera = valor()
         self.espera.valueChanged.connect(lambda v: self.cambiar("espera_permiso", v))
-        self.fila_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta", self.espera,
-                                                      self.valor_espera))
+        self.fila_espera = avanzado.agregar_fila(Fila("Esperar mi respuesta a un permiso", self.espera,
+                                                      self.valor_espera, debajo=True))
         caja.addWidget(avanzado)
         caja.addStretch(1)
         return pagina
@@ -2556,6 +2645,10 @@ class Ajustes(QWidget):
             "Un personaje que aparece en una esquina con cada aviso. Apagada no sale nunca: los avisos y los "
             "permisos quedan en la Dynamic Island."))
         grupo.agregar(fila_mascota)
+        self.permisos, self.fila_permisos = opcion(
+            "Permitir o denegar desde su cartel", lambda v: self.cambiar("permisos_desde_mascota", v),
+            info=t("Si la isla también aprueba permisos y está a la vista, el pedido va a la isla."))
+        grupo.agregar(self.fila_permisos)
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Estilo y color"))
@@ -2713,7 +2806,7 @@ class Ajustes(QWidget):
         self.estado_version.show()
         caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle "
                              "a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un "
-                             "git fetch de tus repos."))
+                             "git fetch de tus repos (se apaga ahí)."))
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)
@@ -2774,7 +2867,7 @@ class Ajustes(QWidget):
         self.cargar_isla()
         controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.mascota,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
-                     self.espera, self.resumen, *self.sonidos_evento.values(), self.buscar_versiones,
+                     self.espera, self.resumen, self.seguir_proyectos, self.op_semana, *self.sonidos_evento.values(), self.buscar_versiones,
                      *self.pantalla_estado.values()]
         for control in controles:
             control.blockSignals(True)
@@ -2801,7 +2894,8 @@ class Ajustes(QWidget):
         for estado, interruptor in self.pantalla_estado.items():
             interruptor.setChecked(c["eventos"][m.EVENTO_POR_ESTADO[estado]])
         self.seg_modo.elegir(c["modo"], animar=False)
-        self.seg_avisos_en.elegir(c["avisos_en"], animar=False)
+        self.seguir_proyectos.setChecked(c["proyectos"]["activo"])
+        self.op_semana.setChecked(c["uso"]["avisar_semana"])
         self.seg_tema.elegir(c["tema"], animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
         self.buscar_versiones.setChecked(c["actualizaciones"]["buscar"])
@@ -2835,12 +2929,14 @@ class Ajustes(QWidget):
         self.nombre_color.setText(f"{t('Color')}: {t(sprites.COLORES[c['aspecto']['color']][0])}")
         self.nombre_piel.setText(f"{t('Piel')}: {t(sprites.PIELES[c['aspecto']['piel']][0])}")
         self.bloque_mascota.setVisible(c["mascota"])
-        self.fila_permisos.setVisible(c["mascota"])
+        self.fila_permisos.setEnabled(c["mascota"])  # apagada, su permiso también se ve apagado (se recuerda cuál era)
+        self.permisos.blockSignals(True)
+        self.permisos.setChecked(c["mascota"] and c["permisos_desde_mascota"])
+        self.permisos.blockSignals(False)
+        self.reflejar_proyectos()
         self.probar.setText(t("Probar aviso «{estado}»", estado=t(NOMBRES_ESTADO[self.estado_vista])))
         self.valor_umbral.setText(t("Siempre") if not c["umbral_segundos"] else m.formato_duracion(c["umbral_segundos"]))
         self.valor_espera.setText(f"{c['espera_permiso']} s")
-        self.fila_espera.setEnabled(c["mascota"] and c["permisos_desde_mascota"]
-                                    or c["barra"]["permisos"])  # el cartel o la isla
         self.reflejar_destinos()
         for control in (self.desde, self.hasta):
             control.setEnabled(c["no_molestar"]["activo"])
@@ -2853,14 +2949,23 @@ class Ajustes(QWidget):
             self.tabla.escuchar[estado].setEnabled(c["sonido"])
         self.tabla.cabeceras["sonido"].setEnabled(c["sonido"])
 
+    def donde_avisa(self) -> str:
+        """Quién avisa de verdad: con la isla apagada, la mascota sola (si está prendida)."""
+        return self.config["avisos_en"] if self.config["barra"]["activa"] or not self.config["mascota"] else "mascota"
+
     def reflejar_destinos(self) -> None:
-        """Avisos: "Quién avisa" solo si están las dos, y una advertencia si no está ninguna."""
+        """Avisos: quién avisa, y una advertencia si no avisa nadie."""
         isla, mascota = self.config["barra"]["activa"], self.config["mascota"]
-        self.bloque_donde.setVisible(isla and mascota)
         self.sin_avisos.setVisible(not isla and not mascota)
+        donde = self.donde_avisa()
+        if self.seg_avisos_en.actual != donde:
+            self.seg_avisos_en.elegir(donde)
+        self.seg_avisos_en.repetible = not isla and not mascota  # tocar Dynamic Island la prende
+        self.fila_espera.setEnabled(mascota and self.config["permisos_desde_mascota"]
+                                    or isla and self.config["barra"]["permisos"])  # el cartel o la isla
 
     def refrescar_vista(self) -> None:
-        c, estado = self.config, self.estado_vista
+        c, estado = {**self.config, "avisos_en": self.donde_avisa()}, self.estado_vista
         mensaje, chat, proyecto = t(AUTOMATICO[estado]), t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])
         datos = ["2 min 05 s" if estado == "listo" else "", proyecto, chat]
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
@@ -2913,10 +3018,23 @@ class Ajustes(QWidget):
     def cambiar_mascota(self, prendida: bool) -> None:
         """El interruptor de la mascota: se guarda al instante, como en el menú del ícono."""
         m.prender_mascota(self.config, prendida)
-        self.seg_avisos_en.elegir(self.config["avisos_en"], animar=False)
         self.cambio()
         self.guardar()
         self.timer_modo.start()
+
+    def cambiar_avisos_en(self, donde: str) -> None:
+        """"Quién avisa" prende y apaga lo que haga falta: solo la isla es la mascota apagada."""
+        if donde != "mascota" and not self.config["barra"]["activa"]:
+            self.isla["activa"].setChecked(True)
+        self.config["avisos_en"] = donde
+        if self.mascota.isChecked() != (donde != "isla"):  # el interruptor de la sección Mascota acompaña
+            self.mascota.blockSignals(True)
+            self.mascota.setChecked(donde != "isla")
+            self.mascota.blockSignals(False)
+            self.config["mascota"] = donde != "isla"
+            self.timer_modo.start()  # la compañera, si es el modo elegido
+        self.cambio()
+        self.guardar()
 
     def cambiar_modo(self, modo: str) -> None:
         self.cambiar("modo", modo)
@@ -3004,14 +3122,19 @@ class Ajustes(QWidget):
         self.cargar_isla()
         if self.timer_guardar.isActive():
             return self.reflejar_destinos()
-        if any(disco[clave] != self.config[clave] for clave in ("mascota", "modo", "avisos_en")):
-            for clave in ("mascota", "modo", "avisos_en"):
-                self.config[clave] = disco[clave]
+        self.tomar_mascota(disco)
+
+    def tomar_mascota(self, disco: dict) -> None:
+        """La mascota, su modo y quién avisa, como están en el disco."""
+        cambio = any(disco[clave] != self.config[clave] for clave in self.DE_LA_MASCOTA)
+        for clave in self.DE_LA_MASCOTA:
+            self.config[clave] = disco[clave]
+        self.mascota_guardada = [disco[clave] for clave in self.DE_LA_MASCOTA]
+        if cambio:
             self.mascota.blockSignals(True)
             self.mascota.setChecked(disco["mascota"])
             self.mascota.blockSignals(False)
             self.seg_modo.elegir(disco["modo"])
-            self.seg_avisos_en.elegir(disco["avisos_en"], animar=False)
             self.refrescar_vista()
         self.actualizar_etiquetas()
 
@@ -3023,10 +3146,14 @@ class Ajustes(QWidget):
             disco = m.cargar_config()
             for clave in ("silenciado_hasta", "posicion"):
                 self.config[clave] = disco[clave]
+            # La mascota también se prende y se apaga desde el ícono: si acá no se tocó, vale lo del disco.
+            if [self.config[clave] for clave in self.DE_LA_MASCOTA] == self.mascota_guardada:
+                self.tomar_mascota(disco)
             # (también la prende y apaga el ícono, y dónde está lo anota la isla al arrastrarla)
             for clave in ("activa", "lugares", "pantalla"):
                 self.config["barra"][clave] = disco["barra"][clave]
             m.guardar_config(self.config)
+            self.mascota_guardada = [self.config[clave] for clave in self.DE_LA_MASCOTA]
         except OSError as e:
             self.estado_guardado.setText(t("No se pudo guardar: {error}", error=e))
             m.log(f"[ajustes] no se pudo guardar: {e}")
@@ -3178,6 +3305,11 @@ class Ajustes(QWidget):
         self.analista.cerrar()
         self.timer_proyectos.stop()
         self.revisor.cerrar()
+        self.timer_escritorio.stop()
+        if self.vidrio is not None:
+            self.vidrio.close()
+            self.vidrio.deleteLater()
+            self.vidrio = None
         super().closeEvent(evento)
 
 

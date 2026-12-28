@@ -73,9 +73,9 @@ Heads, clothes and accessories work with every style.
 
 | | |
 |:---:|:---:|
-| <img src="capturas/en/ajustes-avisos.png" width="380" alt="Alerts section"><br>**Alerts** | <img src="capturas/en/ajustes-permisos.png" width="380" alt="Permissions section"><br>**Permissions** |
-| <img src="capturas/en/ajustes-isla.png" width="380" alt="Dynamic Island section"><br>**Dynamic Island** | <img src="capturas/en/ajustes-uso.png" width="380" alt="Usage section"><br>**Usage** |
-| <img src="capturas/en/ajustes-mascota.png" width="380" alt="Mascot section"><br>**Mascot** | <img src="capturas/en/ajustes-general.png" width="380" alt="General section"><br>**General** |
+| <img src="capturas/en/ajustes-avisos.png" width="380" alt="Alerts section"><br>**Alerts** | <img src="capturas/en/ajustes-isla.png" width="380" alt="Dynamic Island section"><br>**Dynamic Island** |
+| <img src="capturas/en/ajustes-uso.png" width="380" alt="Usage section"><br>**Usage** | <img src="capturas/en/ajustes-mascota.png" width="380" alt="Mascot section"><br>**Mascot** |
+| <img src="capturas/en/ajustes-general.png" width="380" alt="General section"><br>**General** |  |
 
 <sub>The window is the real one; the blurred desktop behind it, the rounded corners, the shadow and the usage numbers are recreated.</sub>
 

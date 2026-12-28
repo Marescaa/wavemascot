@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -21,7 +22,7 @@ ES_LINUX = sys.platform.startswith("linux")
 if ES_WINDOWS:
     u32 = ctypes.WinDLL("user32", use_last_error=True)
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    u32.GetForegroundWindow.restype = wintypes.HWND
+    u32.GetForegroundWindow.restype = u32.GetClipboardOwner.restype = wintypes.HWND
     u32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
     u32.GetWindowThreadProcessId.restype = wintypes.DWORD
     u32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
@@ -262,6 +263,123 @@ def segundos_inactivo() -> float | None:
     return ((k32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000  # el contador da la vuelta cada 49 días
 
 
+# Pegar la imagen de tu semana en la publicación que se acaba de abrir (solo Windows)
+
+def _guid(texto: str):
+    import uuid
+    return (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(texto).bytes_le)
+
+
+def _com(objeto, lugar: int, *args) -> int:
+    """Llama al método número `lugar` de un objeto COM. Los argumentos ya vienen como tipos de ctypes."""
+    tabla = ctypes.cast(objeto, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *[type(a) for a in args])(tabla[lugar])(objeto, *args)
+
+
+class _VARIANT(ctypes.Structure):
+    _fields_ = [("tipo", ctypes.c_ushort), ("_r", ctypes.c_ushort * 3), ("valor", ctypes.c_void_p),
+                ("_r2", ctypes.c_void_p)]
+
+
+def _valor(campo) -> str:
+    """Lo escrito en un elemento de la pantalla, según la accesibilidad de Windows. Lo suelta al terminar."""
+    texto, valor = "", _VARIANT()
+    if _com(campo, 10, ctypes.c_int(30045), ctypes.pointer(valor)) == 0:  # GetCurrentPropertyValue(Value.Value)
+        if valor.tipo == 8 and valor.valor:
+            texto = ctypes.wstring_at(valor.valor)
+        ctypes.windll.oleaut32.VariantClear(ctypes.byref(valor))
+    patron, tramo, leido = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    if not texto and _com(campo, 16, ctypes.c_int(10014), ctypes.pointer(patron)) == 0 and patron:  # TextPattern
+        if _com(patron, 7, ctypes.pointer(tramo)) == 0 and tramo:  # DocumentRange
+            if _com(tramo, 12, ctypes.c_int(2000), ctypes.pointer(leido)) == 0 and leido:  # GetText
+                texto = ctypes.wstring_at(leido.value)
+                ctypes.windll.oleaut32.SysFreeString(leido)
+            _com(tramo, 2)
+        _com(patron, 2)
+    _com(campo, 2)  # Release
+    return texto
+
+
+def _texto_con_el_foco(uia) -> str:
+    """Lo escrito en el campo que tiene el foco ("" si no es un campo de texto)."""
+    campo = ctypes.c_void_p()
+    if _com(uia, 8, ctypes.pointer(campo)) == 0 and campo:  # GetFocusedElement
+        texto = _valor(campo)
+        if texto:
+            return texto
+    # Hay ventanas que contestan ellas en lugar del campo: se busca adentro de la que está al frente.
+    ventana, condicion, campo = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    al_frente = ventana_activa()
+    if not al_frente or _com(uia, 6, ctypes.c_void_p(al_frente), ctypes.pointer(ventana)) or not ventana:
+        return ""
+    con_foco = _VARIANT(tipo=11, valor=0xFFFF)  # HasKeyboardFocus = sí
+    if _com(uia, 23, ctypes.c_int(30008), ctypes.pointer(con_foco), ctypes.pointer(condicion)) == 0 and condicion:
+        _com(ventana, 5, ctypes.c_int(4), condicion, ctypes.pointer(campo))  # FindFirst
+        _com(condicion, 2)
+    _com(ventana, 2)
+    return _valor(campo) if campo else ""
+
+
+def es_la_publicacion(escrito: str, frase: str) -> bool:
+    """Si lo escrito en un campo es la publicación que abrimos, y no la barra de direcciones u otra cosa."""
+    junto = " ".join(escrito.split())
+    return " ".join(frase.split()) in junto and "text=" not in junto
+
+
+def _lo_copie_yo() -> bool:
+    return pid_de_ventana(u32.GetClipboardOwner()) == os.getpid()
+
+
+def _ctrl_v() -> None:
+    for tecla, suelta in ((0x11, 0), (0x56, 0), (0x56, 2), (0x11, 2)):
+        u32.keybd_event(tecla, 0, suelta, 0)
+
+
+def pegar_cuando_se_abra(frase: str, cancelar: threading.Event, espera: float = 90) -> bool:
+    """Espera a que el cursor esté en un campo que ya tiene escrita `frase` (la publicación que abrimos) y pega ahí lo
+    copiado, una sola vez. No publica ni guarda nada de lo que lee. Bloquea: va en un hilo."""
+    if not ES_WINDOWS:
+        return False
+    import time
+    ole = ctypes.windll.ole32
+    if ole.CoInitializeEx(None, 0) < 0:
+        return False
+    uia = ctypes.c_void_p()
+    try:
+        if ole.CoCreateInstance(_guid("ff48dba4-60ef-4201-aa87-54103eef594e"), None, 1,
+                                _guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"), ctypes.byref(uia)) or not uia:
+            return False
+        hasta, seguidas = time.monotonic() + espera, 0
+        while time.monotonic() < hasta and not cancelar.wait(0.4):
+            seguidas = seguidas + 1 if es_la_publicacion(_texto_con_el_foco(uia), frase) else 0
+            if seguidas < 2:  # que el editor termine de cargar
+                continue
+            if not _lo_copie_yo():  # copiaste otra cosa mientras tanto
+                return False
+            if any(u32.GetAsyncKeyState(tecla) & 0x8000 for tecla in (0x10, 0x11, 0x12, 0x5B, 0x5C)):
+                continue
+            _ctrl_v()
+            return True
+        return False
+    finally:
+        if uia:
+            _com(uia, 2)
+        ole.CoUninitialize()
+
+
+def abre_enlaces(protocolo: str) -> bool:
+    """Si hay un programa instalado para ese tipo de enlace (whatsapp:...)."""
+    if not ES_WINDOWS:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, protocolo) as clave:
+            winreg.QueryValueEx(clave, "URL Protocol")
+        return True
+    except OSError:
+        return False
+
+
 def monitor_de_ventana(hwnd: int) -> str:
     """Nombre del monitor (p. ej. \\\\.\\DISPLAY2) donde está la ventana, o "" si no se sabe."""
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
@@ -292,6 +410,63 @@ def enfocar(hwnd: int) -> bool:
     if pegado:
         u32.AttachThreadInput(hilo, hilo_frente, False)
     return u32.GetForegroundWindow() == hwnd
+
+
+# El enlace que abre cada chat, por programa. El de la app de Claude es el que ella misma da para abrir un chat
+# desde afuera; el de VS Code está en su documentación (si el chat ya está abierto, muestra esa pestaña).
+ENLACES = {"claude": (re.compile(r"local_[A-Za-z0-9-]{1,64}"), "claude://claude.ai/epitaxy/"),
+           "vscode": (re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"),
+                      "vscode://anthropic.claude-code/open?session=")}
+
+
+def chat_anfitrion(sesion: str) -> str:
+    """El chat desde el que corre este proceso ("programa:id"), o "" si no hay enlace para ir a él (una terminal)."""
+    chat = os.environ.get("CLAUDE_CODE_HOST_SESSION_ID") or ""  # lo pone la app de Claude
+    if enlace_de_chat(f"claude:{chat}"):
+        return f"claude:{chat}"
+    if ES_WINDOWS and os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-vscode" and enlace_de_chat(f"vscode:{sesion}"):
+        tabla = procesos()  # Cursor y otros editores usan la misma extensión, pero no ese enlace
+        if any(tabla.get(pid, (0, ""))[1] == "code.exe" for pid in ancestros()):
+            return f"vscode:{sesion}"
+    return ""
+
+
+def enlace_de_chat(chat) -> str:
+    """El enlace de un "programa:id", o "" si no tiene la forma esperada (viene de un archivo: no se abre otra cosa)."""
+    programa, _, ident = chat.partition(":") if isinstance(chat, str) else ("", "", "")
+    forma, enlace = ENLACES.get(programa, (None, ""))
+    return enlace + ident if forma and forma.fullmatch(ident) else ""
+
+
+def se_puede_ir(d: dict) -> bool:
+    """¿Se puede ir a esta sesión, aviso o permiso? (la app de Claude abre su chat aunque su ventana esté cerrada)"""
+    return bool(d.get("ventana") or d.get("abrir") or enlace_de_chat(d.get("chat_abierto")).startswith("claude:"))
+
+
+def ir_al_chat(ventana: int, chat: str = "") -> bool:
+    """Trae la ventana al frente y, si se puede, abre en ella ese chat."""
+    trajo = enfocar(ventana)
+    enlace = enlace_de_chat(chat)
+    if enlace.startswith("vscode:"):
+        # El enlace va a la ventana de VS Code que está adelante: con varias abiertas podría caer en otra carpeta
+        # (y empezar ahí un chat nuevo).
+        pid = pid_de_ventana(ventana) if trajo else 0
+        if not pid or sum(p == pid for _, p in ventanas_principales()) != 1:
+            return trajo
+    if not enlace:
+        return trajo
+    threading.Thread(target=_seguro, args=(lambda: _abrir_enlace(enlace), None), daemon=True).start()
+    return True
+
+
+def _abrir_enlace(enlace: str) -> None:
+    if ES_WINDOWS:
+        u32.AllowSetForegroundWindow(-1)  # quien lo abra puede ponerse adelante
+        os.startfile(enlace)
+        return
+    entorno = {c: v for c, v in os.environ.items() if c != "LD_LIBRARY_PATH"}  # (la de esta app no le sirve a otra)
+    subprocess.run(["open" if ES_MAC else "xdg-open", enlace], env=entorno, timeout=20,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def centro_de_ventana(ventana: int) -> tuple[int, int] | None:

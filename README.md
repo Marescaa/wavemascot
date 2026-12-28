@@ -50,7 +50,7 @@ estimated time left and how many sessions are open. Hover it and it stretches op
 <p align="center">
   <img src="docs/capturas/en/isla-abierta.png" alt="The island open: four sessions, from Claude Code, Codex and Cursor, with progress bars and usage" width="760"><br>
   <b>Every session</b><br>
-  <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to its window.</sub>
+  <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to that chat.</sub>
 </p>
 
 At the bottom, your tokens for the last 5 hours and 7 days. The gear opens the settings. On Windows the glass really
@@ -188,6 +188,12 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
   <b>Usage</b>
 </p>
 
+**See your week** sums up your last week with Claude in eight full-screen stories: hours, tokens, peak hour, model, projects
+and longest request. The Dynamic Island tells them, or the mascot if you have it on. On Mondays you get an alert when it's ready,
+and the last story has an image to share on X, LinkedIn or WhatsApp: it leaves your project names out unless you turn them on.
+On Windows the image is pasted into the post for you: for up to 90 seconds WaveMascot checks whether the field you're in is
+that post, without saving what it reads. You're the one who posts.
+
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/capturas/en/ajustes-avisos.png" alt="Alerts section: the events table with screen and sound per event"><br><b>Alerts</b></td>
@@ -203,12 +209,11 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
 | Section | What you can change |
 |---|---|
 | **Do not disturb** | Mutes every notice until you turn it off |
-| Alerts | Volume, and per event: screen and sound. With the mascot on, who alerts you |
-| Permissions | Approve from the island or the mascot's card, and how long it waits |
-| Dynamic Island | Show it, thin line, open on hover or click, eyes, time left, sessions, usage and the glass |
+| Alerts | Who alerts you (mascot, island or both), volume, and per event: screen and sound. In Advanced, how long a permission waits |
+| Dynamic Island | Show it, thin line, open on hover or click, eyes, time left, sessions, usage, permissions and the glass |
 | Usage | Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
-| Projects | Your repositories: branches, worktrees and what's still to be pushed |
-| Mascot | Show it or not, style, color and corner; under Advanced: outfit, size, mode and time on screen |
+| Projects | Your repositories: branches, worktrees and what's still to be pushed. Can be turned off |
+| Mascot | Show it or not, permissions from its card, style, color and corner; under Advanced: outfit, size, mode and time on screen |
 | General | Language, theme, open at startup, what it's connected to, updates |
 
 Everything is stored in `~/.wavemascot/config.json`. More screens in the [gallery](docs/README.md#settings).
@@ -224,7 +229,7 @@ estimates from those files, not your account's official limits.
 It uses the internet for just two things:
 
 - **Asking GitHub for the latest version**, about once a day. Turn it off in **Settings → General**.
-- **`git fetch` on your own repositories**, with your git, only while you have the **Projects** section open.
+- **`git fetch` on your own repositories**, with your git, only while you have the **Projects** section open. Turned off right there.
 
 The code is all here if you want to check. Earlier versions could also send alerts to Telegram; that was removed in 1.5
 and lives on in the [`con-telegram`](../../tree/con-telegram) branch for anyone who wants it.

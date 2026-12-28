@@ -50,7 +50,7 @@ espera. Al lado, cuánto falta y cuántas sesiones hay abiertas. Le pasás el mo
 <p align="center">
   <img src="docs/capturas/es/isla-abierta.png" alt="La isla abierta: cuatro sesiones, de Claude Code, Codex y Cursor, con barras de progreso y el uso" width="760"><br>
   <b>Cada sesión</b><br>
-  <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a su ventana.</sub>
+  <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a ese chat.</sub>
 </p>
 
 Al pie, tus tokens de las últimas 5 horas y 7 días. El engranaje abre los ajustes. En Windows el vidrio desenfoca de
@@ -188,6 +188,12 @@ engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guard
   <b>Uso</b>
 </p>
 
+**Ver tu semana** resume tu última semana con Claude en ocho historias a pantalla completa: horas, tokens, hora pico, modelo,
+proyectos y el pedido más largo. Las cuenta la Dynamic Island, o la mascota si la tenés prendida. Los lunes te avisa que está
+lista, y la última trae una imagen para compartir en X, LinkedIn o WhatsApp: no dice en qué trabajaste, salvo que lo prendas.
+En Windows la imagen se pega sola en la publicación: por hasta 90 segundos WaveMascot mira si el campo donde estás es esa
+publicación, sin guardar lo que lee. Publicar, publicás vos.
+
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/capturas/es/ajustes-avisos.png" alt="Sección Avisos: la tabla de eventos con pantalla y sonido por evento"><br><b>Avisos</b></td>
@@ -203,12 +209,11 @@ engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guard
 | Sección | Qué cambiás |
 |---|---|
 | **No molestar** | Silencia todos los avisos hasta que lo apagues |
-| Avisos | Volumen, y por evento: pantalla y sonido. Con la mascota prendida, quién avisa |
-| Permisos | Aprobar desde la isla o el cartel de la mascota, y cuánto espera |
-| Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso y el vidrio |
+| Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla y sonido. En Avanzado, cuánto espera un permiso |
+| Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso, permisos y el vidrio |
 | Uso | Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
-| Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir |
-| Mascota | Mostrarla o no, estilo, color y esquina; en Avanzado: vestuario, tamaño, modo y tiempo en pantalla |
+| Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir. Se puede apagar |
+| Mascota | Mostrarla o no, permisos desde su cartel, estilo, color y esquina; en Avanzado: vestuario, tamaño, modo y tiempo en pantalla |
 | General | Idioma, tema, abrir al iniciar, con qué está conectada, actualizaciones |
 
 Todo se guarda en `~/.wavemascot/config.json`. Hay más pantallas en la [galería](docs/README.es.md#ajustes).
@@ -224,7 +229,7 @@ archivos, no los límites oficiales de tu cuenta.
 Usa internet solo para dos cosas:
 
 - **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
-- **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**.
+- **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
 
 El código está todo acá por si lo querés revisar. Las versiones anteriores también podían mandar avisos a Telegram; se
 sacó en la 1.5 y sigue en la rama [`con-telegram`](../../tree/con-telegram) para quien lo quiera.

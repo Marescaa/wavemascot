@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import mascota as m
 import sprites
+import ventanas
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath, QPen, QRadialGradient
@@ -31,7 +32,7 @@ def ancho_aviso(d: dict) -> float:
     titulo, texto = textos_aviso(d)
     ancho = max(QFontMetricsF(m.fuente(9, QFont.Weight.DemiBold)).horizontalAdvance(titulo),
                 QFontMetricsF(m.fuente(9)).horizontalAdvance(texto))
-    flecha = 16 if d.get("ventana") else 0
+    flecha = 16 if ventanas.se_puede_ir(d) else 0
     return max(230.0, min(400.0, 10 + ICONO + 11 + ancho + 16 + flecha))
 
 
@@ -40,7 +41,8 @@ def pintar_aviso(p: QPainter, r: QRectF, col: dict, d: dict, entra: float, queda
     """El circulito de color con su ícono, el nombre de la sesión y el texto corto; si se puede ir a la
     terminal, una flechita. Abajo, una línea finita que se acorta con el tiempo que le queda (queda, de 1 a 0;
     None: sin línea, el aviso ya se está yendo)."""
-    color = QColor(m.ESTADOS.get(d.get("estado"), m.ESTADOS["idle"])["acento"])
+    color = QColor("#E8906F" if d.get("estado") == "semana" else
+                   m.ESTADOS.get(d.get("estado"), m.ESTADOS["idle"])["acento"])
     cy = r.top() + ALTO_AVISO / 2
     sube = (1 - entra) * 4  # lo de adentro sube apenas mientras aparece
     centro = QPointF(r.left() + 10 + ICONO / 2, cy + sube)
@@ -54,7 +56,7 @@ def pintar_aviso(p: QPainter, r: QRectF, col: dict, d: dict, entra: float, queda
     pintar_icono_aviso(p, centro, d.get("estado") or "", color)
     titulo, texto = textos_aviso(d)
     x = r.left() + 10 + ICONO + 11
-    flecha = bool(d.get("ventana"))
+    flecha = ventanas.se_puede_ir(d)
     # (con su ancho completo: que el texto no se corte mientras la isla crece o se achica)
     derecha = r.left() + max(r.width(), d.get("_ancho") or 0.0)
     lugar = max(0.0, derecha - 14 - (16 if flecha else 0) - x)
@@ -67,7 +69,7 @@ def pintar_aviso(p: QPainter, r: QRectF, col: dict, d: dict, entra: float, queda
     p.setPen(col["tenue"])
     p.drawText(QRectF(x, cy + 1 + sube, lugar + 2, 18), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft,
                QFontMetricsF(suave).elidedText(texto, Qt.TextElideMode.ElideRight, lugar))
-    if flecha:  # "›": un clic lleva a la ventana de esa sesión
+    if flecha:  # "›": un clic lleva a esa sesión
         fx, pluma = r.right() - 19, QPen(con_alfa(col["texto"], 0.75 if encima else 0.4), 1.6)
         pluma.setCapStyle(Qt.PenCapStyle.RoundCap)
         pluma.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -107,6 +109,11 @@ def pintar_icono_aviso(p: QPainter, c: QPointF, estado: str, color: QColor) -> N
     elif estado == "renovado":  # una flecha que da la vuelta: se renovó
         p.drawArc(QRectF(c.x() - 5.5, c.y() - 5.5, 11, 11), 40 * 16, 280 * 16)
         p.drawPolyline([c + QPointF(2.5, -7), c + QPointF(5.2, -4.4), c + QPointF(1.6, -2.8)])
+    elif estado == "semana":  # la chispa de Wave: tu semana está lista
+        chispa = QPainterPath(c + QPointF(0, -8))
+        for dx, dy in ((8, 0), (0, 8), (-8, 0), (0, -8)):
+            chispa.quadTo(c, c + QPointF(dx, dy))
+        p.fillPath(chispa, color)
     else:  # (pensando u otro): tres puntitos
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(color)

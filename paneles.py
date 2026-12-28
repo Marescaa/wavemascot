@@ -764,6 +764,7 @@ class Uso(QWidget):
         arriba.addStretch(1)
         self.vivo = EnVivo()
         arriba.addWidget(self.vivo)
+        self.arriba = arriba  # ajustes.py le suma el botón de "Tu semana"
         caja.addLayout(arriba)
         self.curva = Area()
         self.dona = Dona(t("Modelos"))
@@ -795,6 +796,7 @@ class Uso(QWidget):
         if angosta == self.angosta:
             return
         self.angosta = angosta
+        self.vivo.setVisible(not angosta)  # le deja el lugar al botón de "Tu semana"
         for w in (self.curva, self.datos, self.derecha):
             self.rejilla.removeWidget(w)
         self.rejilla.addWidget(self.curva, 0, 0)

@@ -17,14 +17,29 @@ WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends 
   there are no alerts for those.
 - **Cursor**: its sessions on the island and an alert when it finishes, with nothing to set up. Cursor doesn't let other
   apps answer its permission requests: those stay in Cursor.
+- **Clicking a session, an alert or a permission takes you to that exact chat** in the Claude desktop app, and in VS Code on
+  Windows (with a single VS Code window open). In a terminal it brings the window to the front, as before.
+- **Your week with Claude**: eight full-screen stories with last week's hours, tokens, peak hour, model, projects and longest
+  request. The Dynamic Island tells them, or the mascot if you have it on. The last one has an image to share, which leaves
+  your project names out unless you turn them on: X, LinkedIn and WhatsApp open a post with the link and, on
+  Windows, paste the image into it (on Mac and Linux it's copied and you paste it). You're always the one who posts. On
+  Mondays WaveMascot tells you it's ready (you can turn that off); "See your week" in Settings → Usage opens it any time. It's all worked out on your
+  computer from Claude Code's transcripts. A request counts for up to 3 hours, so one left waiting for you doesn't inflate it.
 - **"Works with" in Settings → General**: what WaveMascot is connected to and what's missing, if anything.
-- **A switch for the mascot** in Settings → Mascot. Turned off, everything goes through the Dynamic Island.
+- **A switch for the mascot** in Settings → Mascot. Turned off, everything goes through the Dynamic Island. It goes hand in
+  hand with "Who alerts you": choosing only the Dynamic Island turns the mascot off, and the other two turn it on.
+- **A switch for Projects**: turned off, it doesn't read your repositories or run `git fetch` on them.
 
 ### Changed
 
 - **New installs start with just the Dynamic Island**, with the mascot turned off. If you already use WaveMascot, yours
-  stays as you had it.
+  stays as you had it, unless your alerts went only to the island: then the mascot is now off, and it no longer steps in
+  when the island isn't on screen. If you still saw it (as a companion or for permissions), it stays on and "Who alerts
+  you" becomes Both.
 - **The mascot takes one short section instead of two**: the switch, style, color and corner, with the rest under Advanced.
+- **Permissions no longer have their own section**: allowing or denying from the island is in Dynamic Island, from the
+  mascot's card in Mascot, and how long they wait in Alerts → Advanced. "Who alerts you" is always there, too.
+- **The settings window has round corners on Windows**, and "Advanced" lights up as a whole when you hover it.
 - **Settings and README say exactly what uses the internet**: asking GitHub for the latest version (you can turn it off) and
   a `git fetch` of your own repositories while the Projects section is open.
 

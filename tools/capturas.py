@@ -230,7 +230,7 @@ def desenfocar(foto, escala):
     return foto.filter(ImageFilter.GaussianBlur(22 * escala))
 
 
-def ventana_con_sombra(foto, escala, radio=10):
+def ventana_con_sombra(foto, escala, radio=22):  # (el de marco.RADIO)
     """La ventana de ajustes de vidrio como se ve en el escritorio: el fondo desenfocado detrás, las esquinas
     redondeadas y una sombra suave, sobre transparente (queda bien en el tema claro y el oscuro de GitHub)."""
     w, h = foto.size
@@ -583,7 +583,7 @@ def qt_capturas():
     def guardar(win, ruta):
         guardar_png(ventana_con_sombra(qimagen_a_pil(win.grab().toImage(), alfa=True), 2), ruta)
 
-    nombres = list(ajustes.PAGINAS)  # avisos, permisos, isla, uso, proyectos, mascota, general
+    nombres = list(ajustes.PAGINAS)  # avisos, isla, uso, proyectos, mascota, general
     # "Abrir al iniciar Windows" como queda después de instalar (prendido), sin mirar tu carpeta de Inicio
     import bandeja
     bandeja.ACCESO_INICIO = casa / "Inicio" / "WaveMascot.lnk"
@@ -635,7 +635,7 @@ def qt_capturas():
                 continue
             win.ir_a(i, animar=False)
             if nombre not in ajustes.SIN_VISTA:
-                win.ver_estado("permiso" if nombre == "permisos" else "listo")
+                win.ver_estado("listo")
             if nombre in ajustes.DE_DATOS:
                 esperar(lambda: win.uso.informe is not None and not any(r.moviendose for r in (
                     win.uso.curva.morfo, win.uso.curva.fundido, win.uso.curva.cuenta, win.uso.dona.corre,

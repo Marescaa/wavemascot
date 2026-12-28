@@ -150,13 +150,16 @@ class MascotaApagada(unittest.TestCase):
         config = self.leer()
         self.assertEqual((config["mascota"], config["avisos_en"], config["barra"]["activa"]), (False, "isla", True))
 
-    def test_a_quien_ya_la_tenia_no_se_le_cambia_nada(self):
+    def test_a_quien_ya_la_veia_no_se_le_apaga(self):
         for datos, esperado in (({"tema": "claro"}, (True, "mascota")),
                                 ({"avisos_en": "ambas"}, (True, "ambas")),
-                                ({"avisos_en": "isla", "modo": "compania"}, (True, "isla")),
-                                ({"avisos_en": "isla", "barra": {"activa": False}}, (True, "isla")),
-                                ({"avisos_en": "isla", "barra": {"permisos": False}}, (True, "isla")),
-                                ({"avisos_en": "isla"}, (True, "isla")),
+                                # Con los avisos solo en la isla la mascota está apagada, diga lo que diga la config…
+                                ({"avisos_en": "isla"}, (False, "isla")),
+                                ({"avisos_en": "isla", "mascota": True}, (False, "isla")),
+                                # …salvo que se la viera igual: la compañera, los permisos o la isla apagada.
+                                ({"avisos_en": "isla", "modo": "compania"}, (True, "ambas")),
+                                ({"avisos_en": "isla", "barra": {"permisos": False}}, (True, "ambas")),
+                                ({"avisos_en": "isla", "barra": {"activa": False}}, (True, "mascota")),
                                 ({"mascota": False, "avisos_en": "mascota"}, (False, "isla"))):
             config = self.leer(datos)
             self.assertEqual((config["mascota"], config["avisos_en"]), esperado, datos)

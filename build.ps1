@@ -47,7 +47,7 @@ $comunes = @('--noconfirm', '--clean', '--windowed', '--icon', $icono,
 Ejecutar $py (@('-m', 'PyInstaller') + $comunes + @(
     '--name', 'WaveMascot', '--distpath', (Join-Path $build 'dist'),
     '--add-data', "$(Join-Path $raiz 'assets');assets",
-    '--hidden-import', 'ajustes', '--hidden-import', 'bandeja', '--hidden-import', 'instalador', '--hidden-import', 'idiomas', '--hidden-import', 'actualizacion', '--hidden-import', 'marco', '--hidden-import', 'animacion', '--hidden-import', 'seguimiento', '--hidden-import', 'agentes', '--hidden-import', 'otras_sesiones', '--hidden-import', 'barra', '--hidden-import', 'estadisticas', '--hidden-import', 'paneles', '--hidden-import', 'ojos', '--hidden-import', 'pedidos', '--hidden-import', 'aviso_isla', '--hidden-import', 'repos', '--hidden-import', 'proyectos',
+    '--hidden-import', 'ajustes', '--hidden-import', 'wrapped', '--hidden-import', 'bandeja', '--hidden-import', 'instalador', '--hidden-import', 'idiomas', '--hidden-import', 'actualizacion', '--hidden-import', 'marco', '--hidden-import', 'animacion', '--hidden-import', 'seguimiento', '--hidden-import', 'agentes', '--hidden-import', 'otras_sesiones', '--hidden-import', 'barra', '--hidden-import', 'estadisticas', '--hidden-import', 'paneles', '--hidden-import', 'ojos', '--hidden-import', 'pedidos', '--hidden-import', 'aviso_isla', '--hidden-import', 'repos', '--hidden-import', 'proyectos',
     '--exclude-module', 'tkinter',
     (Join-Path $raiz 'principal.py')))
 

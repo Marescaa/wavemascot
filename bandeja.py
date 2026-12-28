@@ -26,6 +26,7 @@ DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(DIR))
 import idiomas  # noqa: E402
 import mascota as m  # noqa: E402
+import pedidos  # noqa: E402
 import sprites  # noqa: E402
 import ventanas  # noqa: E402
 from idiomas import t  # noqa: E402
@@ -109,6 +110,7 @@ def png(imagen) -> bytes:
 
 class Bandeja(QSystemTrayIcon):
     version_nueva = pyqtSignal(object)  # lo que encontró la búsqueda de actualizaciones (o None)
+    semana_lista = pyqtSignal(object, object)
 
     def __init__(self):
         super().__init__()
@@ -157,6 +159,7 @@ class Bandeja(QSystemTrayIcon):
         self.activated.connect(self.al_activar)
         self.messageClicked.connect(self.al_tocar_mensaje)
         self.mensaje_de_version = False  # el último mensaje del sistema ofrecía una versión nueva
+        self.mensaje_de_semana = False   # ... o tu semana con Claude
 
         m.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         self.vigia = QFileSystemWatcher([str(m.CONFIG_DIR)])  # config.json se reemplaza al guardar
@@ -177,6 +180,66 @@ class Bandeja(QSystemTrayIcon):
         self.timer_version = QTimer(self, interval=3 * 3600 * 1000, timeout=self.buscar_version)
         self.timer_version.start()
         QTimer.singleShot(90_000, self.buscar_version)
+        # Los lunes, "Tu semana con Claude" (wrapped.py): un aviso por semana, cuando estás en la compu.
+        self.semana_lista.connect(self.al_contar_semana)
+        self.contando_semana = False
+        self.semana_vista = None      # por si no se pudo anotar en el disco: no repetirla
+        self.semana_desde = 0.0       # si falló, hasta cuándo no insistir (time.monotonic)
+        self.timer_semana = QTimer(self, interval=5 * 60_000, timeout=self.revisar_semana)
+        self.timer_semana.start()
+        QTimer.singleShot(120_000, self.revisar_semana)
+
+    def revisar_semana(self) -> None:
+        if self.contando_semana or time.monotonic() < self.semana_desde:
+            return
+        import wrapped
+        lunes = wrapped.toca_avisar()
+        if not lunes or lunes == self.semana_vista or not self.se_puede_avisar_semana(m.cargar_config()):
+            return
+        self.contando_semana = True
+
+        def contar():
+            datos = None
+            try:
+                datos = wrapped.leer(lunes)
+            except Exception:
+                m.log("[bandeja] error contando la semana:\n" + traceback.format_exc())
+            try:
+                self.semana_lista.emit(lunes, datos)
+            except RuntimeError:
+                pass
+        threading.Thread(target=contar, daemon=True).start()
+
+    @staticmethod
+    def se_puede_avisar_semana(config: dict) -> bool:
+        """Si no estás o no hay que molestar, se vuelve a mirar en un rato."""
+        return bool(config["uso"]["avisar_semana"] and (ventanas.segundos_inactivo() or 0) <= 120
+                    and not m.motivo_para_no_avisar(config, {"hook_event_name": "Semana"}, "semana", None, 0))
+
+    def al_contar_semana(self, lunes, datos) -> None:
+        import wrapped
+        self.contando_semana = False
+        if datos is None:  # falló (quedó en el registro)
+            self.semana_desde = time.monotonic() + 3 * 3600
+            return
+        config = m.cargar_config()
+        if not self.se_puede_avisar_semana(config):  # cambió mientras se leía
+            return
+        if not wrapped.anotar_avisada(lunes):
+            self.semana_vista = lunes
+        if not wrapped.alcanza(datos):
+            m.log("[bandeja] semana con poco uso: no se avisa")
+            return
+        sonido = config["sonidos"].get("listo", "ninguno") if config["sonido"] else ""
+        titulo, cuando = t("Tu semana con Claude"), wrapped.fechas(lunes, corta=True)
+        if self.barra is not None and config["avisos_en"] != "mascota" and pedidos.isla_viva(m.AVISOS):
+            self.barra.encolar_aviso({"estado": "semana", "titulo": titulo, "mensaje": t("Tocá para verla"),
+                                      "detalle": cuando, "segundos": 12, "sonido": sonido, "abrir": "wrapped"})
+            m.log("[bandeja] tu semana está lista: aviso a la Dynamic Island")
+            return
+        self.mensaje_de_version, self.mensaje_de_semana = False, True
+        self.showMessage(titulo, f"{t('Tocá para verla')} · {cuando}", self.icono_normal, 12000)
+        m.log("[bandeja] tu semana está lista: aviso del sistema")
 
     def buscar_version(self) -> None:
         def buscar():
@@ -196,7 +259,7 @@ class Bandeja(QSystemTrayIcon):
         self.nueva = info
         self.actualizar()
         if info and info.get("avisar"):  # la mascota está apagada: lo dice el ícono
-            self.mensaje_de_version = True
+            self.mensaje_de_version, self.mensaje_de_semana = True, False
             self.showMessage(t("¡Hay una versión nueva de WaveMascot!"),
                              t("Versión {version}", version=info["version"]) + " · "
                              + t("Tenés la {version}", version=m.__version__), self.icono_normal, 12000)
@@ -204,6 +267,9 @@ class Bandeja(QSystemTrayIcon):
     def al_tocar_mensaje(self) -> None:
         if self.mensaje_de_version:
             self.actualizar_app()
+        elif self.mensaje_de_semana:
+            import wrapped
+            wrapped.abrir()
 
     def actualizar_app(self) -> None:
         if os.name == "nt":
@@ -292,7 +358,7 @@ class Bandeja(QSystemTrayIcon):
         if barra.hay_pantalla_completa() or not barra.debe_esconderse():
             return  # aparece (o se esconde por la pantalla completa, que es otra cosa)
         m.log("[bandeja] isla prendida sin chats activos: no aparece hasta que se mueva uno")
-        self.mensaje_de_version = False
+        self.mensaje_de_version = self.mensaje_de_semana = False
         self.showMessage("WaveMascot",
                          t("No tenés ningún chat activo y está activado \"{opcion}\", así que la Dynamic Island no "
                            "va a aparecer aunque la prendas. Vuelve sola apenas un chat se mueve.",
