@@ -3,7 +3,7 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
-## [1.5.0] - 2026-12-28
+## [1.5.0] - 2026-12-29
 
 WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends anything outside your computer.
 
@@ -53,7 +53,7 @@ WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends 
 
 - **Alerts and permissions on Telegram**, with the Phone section and the server's code. Updating deletes the key that linked
   your computer to the bot. To unlink the chat on the bot's side too, send it `/stop`. The code is still in the
-  [`con-telegram`](https://github.com/Marescaa/wavemascot/tree/con-telegram) branch.
+  [`v1.4.13`](https://github.com/Marescaa/wavemascot/tree/v1.4.13) tag.
 - **Mascot options almost nobody needs**: your own image, random look, take everything off, custom alert texts, what the
   card shows (only the summary can be turned off now), "a life of its own" and "the eyes follow the mouse" (both always on).
 
