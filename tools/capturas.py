@@ -24,7 +24,8 @@ DOCS = RAIZ / "docs"
 casa = Path(tempfile.mkdtemp(prefix="wave-capturas-"))
 os.environ["USERPROFILE"] = os.environ["HOME"] = str(casa)
 os.environ["USERNAME"] = os.environ["USER"] = "wave-capturas"  # otro canal: no le habla a tus ajustes abiertos
-os.environ.pop("CLAUDE_CONFIG_DIR", None)  # los transcripts de ejemplo, nunca los tuyos
+for variable in ("CLAUDE_CONFIG_DIR", "CODEX_HOME"):  # los transcripts de ejemplo, nunca los tuyos
+    os.environ.pop(variable, None)
 (casa / ".wavemascot").mkdir()
 (casa / ".wavemascot" / "config.json").write_text(json.dumps({"sonido": False, "volumen": 0}))
 sys.path.insert(0, str(RAIZ))
@@ -37,14 +38,14 @@ import sprites  # noqa: E402
 
 PROYECTOS = casa / ".claude" / "projects"
 ARGS = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
-SOLO = set(ARGS["solo"].split(",")) if "solo" in ARGS else None  # avisos, ajustes, isla
+SOLO = set(ARGS["solo"].split(",")) if "solo" in ARGS else None  # avisos, ajustes, isla, semana
 
 
 def toca(parte: str) -> bool:
     return SOLO is None or parte in SOLO
 
 IDIOMAS = ("en", "es", "pt")
-ESTADOS = ("listo", "permiso", "pensando", "subagente", "limite", "error")
+ESTADOS = ("listo", "permiso")  # los avisos de la mascota que se muestran
 FONDO = (0x1E, 0x1B, 0x22)  # "escritorio" oscuro: se ve bien con el tema claro y el oscuro de GitHub
 # Un aspecto lindo por estilo, para las galerías
 ASPECTOS = {
@@ -90,46 +91,6 @@ def mezclar_tiempos(listas):
     return salida, paso
 
 
-def funcion_estilo(aspecto, escala=3, ancho_lienzo=2):
-    """Entrada (deslizándose desde la derecha), festejo y salida de un estilo, en cuadros RGB."""
-    a = sprites.normalizar(aspecto)
-    n = sprites.CUADROS_DESLIZ
-    lado = sprites.LADO
-    if a["estilo"] == "clasico":
-        quieto, ms = cuadros_de(a, "idle")
-        entrada = [quieto[i % len(quieto)] for i in range(n)]
-        salida = [quieto[i % len(quieto)] for i in range(n)]
-        paso = 65
-    else:
-        entrada, paso = cuadros_de(a, "entrada")
-        salida, _ = cuadros_de(a, "salida")
-    listo, ms_listo = cuadros_de(a, "listo")
-    ms_listo = ms_listo if isinstance(ms_listo, int) else ms_listo[0]
-    festejo = [listo[int(i * paso / ms_listo) % len(listo)] for i in range(int(2200 / paso))]
-    ancho = lado * ancho_lienzo
-    centro = (ancho - lado) // 2
-
-    def colocar(cuadro, x):
-        hoja = Image.new("RGBA", (ancho, lado), (*FONDO, 255))
-        hoja.alpha_composite(cuadro, (int(x), 0)) if 0 <= x <= ancho - lado else hoja.paste(cuadro, (int(x), 0), cuadro)
-        return hoja.convert("RGB").crop((0, 2, ancho, lado)).resize((ancho * escala, (lado - 2) * escala), Image.NEAREST)
-
-    def suave(t):
-        return 1 - (1 - t) ** 3
-
-    cuadros = []
-    for i, c in enumerate(entrada):
-        x = ancho - (ancho - centro) * suave(min(1, (i + 1) / n)) if i < n else centro
-        cuadros.append(colocar(c, x))
-    cuadros += [colocar(c, centro) for c in festejo]
-    final = len(salida) - n
-    for i, c in enumerate(salida):
-        x = centro if i < final else centro + (ancho - centro) * ((i - final + 1) / n) ** 2
-        cuadros.append(colocar(c, x))
-    cuadros += [colocar(Image.new("RGBA", (lado, lado)), centro)] * 6  # pausa antes de repetir
-    return cuadros, paso
-
-
 def grilla_gif(listas, columnas, escala, ruta, recorte=(0, 2, 56, 56)):
     tiempos, paso = mezclar_tiempos(listas)
     x0, y0, x1, y1 = recorte
@@ -147,13 +108,8 @@ def grilla_gif(listas, columnas, escala, ruta, recorte=(0, 2, 56, 56)):
 
 def gifs_mascota():
     print("GIFs de la mascota")
-    # Los 6 estados del estilo clásico
-    grilla_gif([cuadros_de(ASPECTOS["clasico"], e) for e in ESTADOS], 6, 3, DOCS / "estados.gif")
     # Los estilos festejando
     grilla_gif([cuadros_de(a, "listo") for a in ASPECTOS.values()], len(ASPECTOS), 4, DOCS / "estilos.gif")
-    # Cada estilo entra, festeja y se va, como en la pantalla (desliza desde el borde derecho)
-    for estilo, a in ASPECTOS.items():
-        guardar_gif(*funcion_estilo(a), DOCS / "estilos" / f"{estilo}.gif")
     # Vestuario: varias combinaciones quietas en una tira
     combinaciones = [
         {"cabeza": "luna", "ropa": "bufanda", "accesorio": "anteojos", "color": "celeste"},
@@ -229,7 +185,7 @@ def desenfocar(foto, escala):
     return foto.filter(ImageFilter.GaussianBlur(22 * escala))
 
 
-def ventana_con_sombra(foto, escala, radio=10):
+def ventana_con_sombra(foto, escala, radio=22):  # (el de marco.RADIO)
     """La ventana de ajustes de vidrio como se ve en el escritorio: el fondo desenfocado detrás, las esquinas
     redondeadas y una sombra suave, sobre transparente (queda bien en el tema claro y el oscuro de GitHub)."""
     w, h = foto.size
@@ -256,125 +212,6 @@ def guardar_png(foto, ruta):
     ruta.parent.mkdir(parents=True, exist_ok=True)
     foto.save(ruta, optimize=True)
     print("  ", ruta.relative_to(RAIZ), f"{ruta.stat().st_size // 1024} KB")
-
-
-# Textos del bot (los mismos de servidor/worker.js)
-BOT = {"en": ("✅ Allow", "❌ Deny", "✅ Allowed from Telegram", "bot"),
-       "es": ("✅ Permitir", "❌ Denegar", "✅ Permitido desde Telegram", "bot"),
-       "pt": ("✅ Permitir", "❌ Negar", "✅ Permitido pelo Telegram", "bot")}
-
-
-def telegram(idioma, carpeta, t, ajustes):
-    """Ilustración (no es una captura) del chat con @WaveNotificationBot: un aviso con el GIF real de Wave y un
-    pedido de permiso que se aprueba tocando el botón. Colores y forma del tema oscuro de Telegram."""
-    from PyQt6.QtCore import QRectF, Qt
-    from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath
-
-    esc, ancho = 2, 400
-    fondo, burbuja, texto, gris, azul = (QColor("#0e1621"), QColor("#182533"), QColor("#f5f5f5"),
-                                          QColor("#7f91a4"), QColor("#6ab2f2"))
-    gif, _ = cuadros_de(ASPECTOS["clasico"], "listo")
-    permitir, denegar, aprobado, _ = BOT[idioma]
-    mensaje = t(ajustes.AUTOMATICO["listo"])
-    resumen = t(ajustes.RESUMEN_EJEMPLO["listo"])
-    meta = "2 min 05 s · " + t("mi-proyecto")
-    pedido = t(ajustes.AUTOMATICO["permiso"])
-    pedido = t(pedido, herramienta="Bash") if "{" in pedido else pedido
-    comando = "npm install --save-dev vitest"
-    total, toque = 56, 30  # cuadros; en el 30 se toca "Permitir"
-    alto = 560
-    cuadros = []
-    for i in range(total):
-        img = QImage(ancho * esc, alto * esc, QImage.Format.Format_RGB32)
-        img.fill(fondo)
-        p = QPainter(img)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        p.scale(esc, esc)
-        # barra de arriba
-        p.fillRect(QRectF(0, 0, ancho, 56), QColor("#17212b"))
-        avatar = sobre_fondo(gif[0], 1).crop((4, 10, 52, 58)).resize((36, 36), Image.NEAREST)
-        cabeza = QImage(avatar.tobytes("raw", "RGB"), 36, 36, 36 * 3, QImage.Format.Format_RGB888)
-        circulo = QPainterPath()
-        circulo.addEllipse(QRectF(14, 10, 36, 36))
-        p.save(); p.setClipPath(circulo); p.drawImage(QRectF(14, 10, 36, 36), cabeza); p.restore()
-        p.setPen(texto); p.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
-        p.drawText(QRectF(60, 10, 300, 20), "WaveNotificationBot")
-        p.setPen(gris); p.setFont(QFont("Segoe UI", 9))
-        p.drawText(QRectF(60, 29, 300, 18), "bot")
-
-        def caja(x, y, w, h, color=burbuja):
-            camino = QPainterPath()
-            camino.addRoundedRect(QRectF(x, y, w, h), 12, 12)
-            p.fillPath(camino, color)
-
-        # 1) el aviso con el GIF
-        x, y, w = 12, 70, 260
-        cuadro = sobre_fondo(gif[i % len(gif)], 1).crop((2, 6, 54, 54)).resize((w, int(w * 48 / 52)), Image.NEAREST)
-        caja(x, y, w, cuadro.height + 74)
-        q = QImage(cuadro.tobytes("raw", "RGB"), cuadro.width, cuadro.height, cuadro.width * 3,
-                   QImage.Format.Format_RGB888)
-        p.save()
-        recorte = QPainterPath(); recorte.addRoundedRect(QRectF(x, y, w, cuadro.height), 12, 12)
-        p.setClipPath(recorte); p.drawImage(QRectF(x, y, w, cuadro.height), q); p.restore()
-        yy = y + cuadro.height + 8
-        p.setPen(texto); p.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
-        p.drawText(QRectF(x + 10, yy, w - 20, 18), mensaje); yy += 20
-        p.setFont(QFont("Segoe UI", 10)); p.drawText(QRectF(x + 10, yy, w - 20, 18), resumen); yy += 20
-        f = QFont("Segoe UI", 9); f.setItalic(True); p.setFont(f); p.setPen(gris)
-        p.drawText(QRectF(x + 10, yy, w - 20, 18), meta)
-        # 2) el pedido de permiso
-        y = 70 + cuadro.height + 74 + 10
-        w = 300
-        alto_caja = 112 if i >= toque + 3 else 92
-        caja(x, y, w, alto_caja)
-        p.setPen(texto); p.setFont(QFont("Segoe UI Emoji", 10, QFont.Weight.Bold))
-        p.drawText(QRectF(x + 10, y + 8, w - 20, 18), "🔐 " + pedido)
-        caja(x + 10, y + 32, w - 20, 26, QColor("#0f1a24"))
-        p.setPen(azul); p.setFont(QFont("Consolas", 10))
-        p.drawText(QRectF(x + 18, y + 32, w - 30, 26), Qt.AlignmentFlag.AlignVCenter, comando)
-        f = QFont("Segoe UI", 9); f.setItalic(True); p.setFont(f); p.setPen(gris)
-        p.drawText(QRectF(x + 10, y + 64, w - 20, 18), t("mi-proyecto") + " · " + t("Título del chat"))
-        if i >= toque + 3:  # ya aprobado: el mensaje se edita y los botones desaparecen
-            p.setPen(texto); p.setFont(QFont("Segoe UI Emoji", 10))
-            p.drawText(QRectF(x + 10, y + 86, w - 20, 18), aprobado)
-        else:
-            by = y + alto_caja + 4
-            for j, etiqueta in enumerate((permitir, denegar)):
-                bx = x + j * (w / 2 + 2)
-                apretado = j == 0 and toque <= i < toque + 3
-                caja(bx, by, w / 2 - 2, 34, QColor("#3a5f86" if apretado else "#24394f"))
-                p.setPen(texto); p.setFont(QFont("Segoe UI Emoji", 10, QFont.Weight.DemiBold))
-                p.drawText(QRectF(bx, by, w / 2 - 2, 34), Qt.AlignmentFlag.AlignCenter, etiqueta)
-            if toque - 6 <= i < toque + 3:  # el dedo que toca
-                p.setBrush(QColor(255, 255, 255, 70 if i < toque else 120)); p.setPen(Qt.PenStyle.NoPen)
-                p.drawEllipse(QRectF(x + w / 4 - 14, by + 3, 28, 28))
-        p.end()
-        cuadros.append(qimagen_a_pil(img))
-    cuadros += [cuadros[-1]] * 14
-    guardar_gif(cuadros, 90, carpeta / "telegram.gif")
-    return cuadros
-
-
-def portada(aviso, celular, ruta):
-    """La imagen de arriba del README: el aviso en la compu y el mismo momento en el celular, lado a lado."""
-    alto = 600
-    tel = [c.resize((int(c.width * alto / c.height / 1.0), alto), Image.LANCZOS) for c in celular]
-    av = aviso[0]
-    escala = min(1.0, (alto - 40) / av.height)
-    av = [c.resize((int(c.width * escala), int(c.height * escala)), Image.LANCZOS) for c in aviso]
-    hueco = 80
-    ancho = av[0].width + hueco + tel[0].width + 120
-    mascara = Image.new("L", tel[0].size, 0)
-    ImageDraw.Draw(mascara).rounded_rectangle((0, 0, *[v - 1 for v in tel[0].size]), radius=26, fill=255)
-    cuadros = []
-    for i in range(len(tel)):
-        hoja = Image.new("RGB", (ancho, alto + 40), FONDO)
-        a = av[i % len(av)]
-        hoja.paste(a, (60, (alto + 40 - a.height) // 2))
-        hoja.paste(tel[i], (60 + a.width + hueco, 20), mascara)
-        cuadros.append(hoja)
-    guardar_gif(cuadros, 90, ruta)
 
 
 def logo():
@@ -422,20 +259,8 @@ def aviso_gif(m, estado, mensaje, resumen, meta, botones, ruta):
     return salida
 
 
-# Lo que "contesta el servidor" durante las capturas: nada sale a la red.
-SERVIDOR = {"estado": {}}
-
-
 def sin_red():
     import actualizacion
-    import celular
-
-    def pedir(metodo, ruta, llave="", datos=None, **_):
-        if ruta == "/v1/estado":
-            return dict(SERVIDOR["estado"])
-        raise celular.ErrorCelular("sin red durante las capturas")
-
-    celular.pedir = pedir
     actualizacion.buscar = lambda forzar=False: None
 
 
@@ -477,6 +302,7 @@ def isla(app, idioma, carpeta, esperar):
     from PyQt6.QtGui import QPainter
 
     datos_ejemplo.sesiones_de_ahora(PROYECTOS, time.time(), idioma)  # los títulos en este idioma
+    datos_ejemplo.otros_agentes(casa, time.time(), idioma)
     reloj = animacion._reloj()
 
     class Quieto:  # el reloj de los resortes no corre solo: avanza cuando se saca cada cuadro
@@ -491,15 +317,15 @@ def isla(app, idioma, carpeta, esperar):
     barra.revisar_encima = lambda: None
     barra.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     barra.mostrar()
-    if not esperar(lambda: barra.lector.uso is not None and len(barra.sesiones) == 3 and len(barra.eta) == 2, 90):
-        raise SystemExit(f"la isla no leyó las 3 sesiones de ejemplo (leyó {len(barra.sesiones)}): no se guarda nada")
+    if not esperar(lambda: barra.lector.uso is not None and len(barra.sesiones) == 4 and len(barra.eta) == 2, 90):
+        raise SystemExit(f"la isla no leyó las 4 sesiones de ejemplo (leyó {len(barra.sesiones)}): no se guarda nada")
     for timer in (barra.timer_cuadro, barra.timer_tic, barra.timer_pantalla):
         timer.stop()
     barra.lector.parar.set()
 
     escala = 2
     ancho_escena = 640
-    alto_escena = int(b.ARRIBA + b.CABECERA + 3 * b.FILA + b.PIE + b.USO + 34)
+    alto_escena = int(b.ARRIBA + b.CABECERA + 4 * b.FILA + b.PIE + b.USO + 34)
     dx = ancho_escena / 2 - barra.width() / 2  # la isla va arriba al centro
     fondo = escritorio(ancho_escena * escala, alto_escena * escala, editor=True)
     nitido, borroso = pil_a_qimagen(fondo), pil_a_qimagen(desenfocar(fondo, escala))
@@ -656,6 +482,64 @@ def isla(app, idioma, carpeta, esperar):
     app.processEvents()
 
 
+def semana(app, idioma, carpeta):
+    """Tu semana con Claude: el GIF con las ocho historias, la pantalla de compartir y la imagen que sale de ahí. La
+    cuenta la Dynamic Island, como viene de fábrica. El tiempo se avanza a mano, igual que en isla()."""
+    import animacion
+    import mascota as m
+    import wrapped
+    from PyQt6.QtCore import Qt
+
+    reloj = animacion._reloj()
+    virtual = [1000.0]
+
+    class Quieto:
+        def start(self, *a): pass
+        def stop(self): pass
+        def interval(self): return 0
+        def setInterval(self, *a): pass
+
+    class Hora:
+        monotonic = staticmethod(lambda: virtual[0])
+
+    reloj.timer.stop()
+    timer_original, reloj.timer = reloj.timer, Quieto()
+    tiempo_original, wrapped.time = wrapped.time, Hora
+    ventana = wrapped.Ventana({**m.cargar_config(), "mascota": False})
+    ventana.timer.stop()
+    ventana.timer, ventana.quieta = Quieto(), False
+    ventana.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    ventana.resize(900, 740)
+    ventana.show()
+    ventana.mostrar(datos_ejemplo.semana(idioma))
+
+    def correr(segundos, dt, cuadros=None):
+        for _ in range(round(segundos / dt)):
+            virtual[0] += dt
+            for resorte in list(reloj.activos):
+                resorte.avanzar(dt)
+            if cuadros is not None:
+                cuadros.append(qimagen_a_pil(ventana.grab().toImage()))
+
+    cuadros, dt = [], 0.06
+    correr(0.6, dt)  # que el GIF no arranque con la hoja vacía
+    for i in range(len(ventana.h.lista)):
+        ventana.ir_a(i)
+        correr(3.0 if ventana.h.lista[i] == "resumen" else 2.1, dt, cuadros)
+    guardar_gif_color(cuadros, int(dt * 1000), carpeta / "semana.gif", ancho=760)
+    ventana.h.isla.viva.proximo_parpadeo = 1e9  # que la foto no salga parpadeando
+    correr(2, dt)
+    guardar_png(qimagen_a_pil(ventana.grab().toImage()), carpeta / "semana-compartir.png")
+    foto = qimagen_a_pil(ventana.h.imagen())
+    guardar_png(foto.resize((720, 900), Image.LANCZOS), carpeta / "semana-imagen.png")
+    ventana.close()
+    ventana.deleteLater()
+    app.processEvents()
+    wrapped.time = tiempo_original
+    reloj.activos.clear()
+    reloj.timer = timer_original
+
+
 def qt_capturas():
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QApplication
@@ -686,7 +570,8 @@ def qt_capturas():
         return listo
 
     def abrir(config, tema="oscuro", estilo="clasico"):
-        base = {"sonido": True, "volumen": 70, "aspecto": {"estilo": "clasico", "cabeza": "chispa"}}
+        # como queda recién instalada: la mascota apagada y los avisos en la isla
+        base = {"mascota": False, "avisos_en": "isla", "sonido": True, "volumen": 70, "aspecto": {"estilo": "clasico", "cabeza": "chispa"}}
         base.update(config)
         (casa / ".wavemascot" / "config.json").write_text(json.dumps(base))
         # La ventana de vidrio: fuera de pantalla Windows no da el desenfoque, así que se pinta como si lo
@@ -700,7 +585,7 @@ def qt_capturas():
         win.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         win.resize(1080, 760)
         win.show()
-        esperar(lambda: False, 0.4)  # las respuestas "del servidor" llegan desde otro hilo
+        esperar(lambda: False, 0.4)
         return win
 
     def cerrar(win):
@@ -712,12 +597,21 @@ def qt_capturas():
     def guardar(win, ruta):
         guardar_png(ventana_con_sombra(qimagen_a_pil(win.grab().toImage(), alfa=True), 2), ruta)
 
-    nombres = list(ajustes.PAGINAS)  # avisos, permisos, celular, isla, uso, proyectos, mascota, cartel, general
+    nombres = list(ajustes.PAGINAS)  # avisos, isla, uso, proyectos, mascota, general
     # "Abrir al iniciar Windows" como queda después de instalar (prendido), sin mirar tu carpeta de Inicio
     import bandeja
     bandeja.ACCESO_INICIO = casa / "Inicio" / "WaveMascot.lnk"
     bandeja.ACCESO_INICIO.parent.mkdir(parents=True, exist_ok=True)
     bandeja.ACCESO_INICIO.touch()
+    # Y los tres programas conectados, como quedan después de instalar
+    import agentes
+    copia = instalador.esta_instalacion()
+    for carpeta in (".claude", ".codex", ".cursor"):
+        (casa / carpeta).mkdir(exist_ok=True)
+    instalador.escribir_json(casa / ".claude" / "settings.json", instalador.agregar_hooks({}, *copia)[0])
+    instalador.conectar_codex(*copia)
+    for agente in ("codex", "cursor"):
+        agentes.marcar_visto(agente)
     datos_ejemplo.historia(PROYECTOS, time.time())
     for idioma in [ARGS["idioma"]] if "idioma" in ARGS else IDIOMAS:
         print("Idioma", idioma)
@@ -730,33 +624,34 @@ def qt_capturas():
                 {"sonido": False, "volumen": 0, "idioma": idioma, "aspecto": {"estilo": "clasico"}}))
             isla(app, idioma, carpeta, esperar)
 
+        if toca("semana"):
+            (casa / ".wavemascot" / "config.json").write_text(json.dumps({"sonido": False, "volumen": 0, "idioma": idioma}))
+            semana(app, idioma, carpeta)
+
         if toca("avisos"):
-            avisos = {}
-            botones = {"listo": ["enfocar"], "permiso": ["permitir", "denegar", "enfocar"], "pensando": [],
-                       "subagente": ["enfocar"], "limite": [], "error": ["enfocar"]}
+            botones = {"listo": ["enfocar"], "permiso": ["permitir", "denegar", "enfocar"]}
             for estado in ESTADOS:
                 mensaje = ajustes.AUTOMATICO[estado]
                 mensaje = t(mensaje, herramienta="Bash") if "{" in mensaje else t(mensaje)
                 meta = " · ".join(x for x in ["2 min 05 s" if estado == "listo" else "", t("mi-proyecto"),
                                                t("Título del chat")] if x)
-                avisos[estado] = aviso_gif(m, estado, mensaje, t(ajustes.RESUMEN_EJEMPLO[estado]), meta,
-                                           botones[estado], carpeta / f"aviso-{estado}.gif")
-            # el aviso de versión nueva (Actualizar / Ahora no)
-            aviso_gif(m, "listo", t("¡Hay una versión nueva de WaveMascot!"),
-                      t("Versión {version}", version=instalador.VERSION), "", ["actualizar", "ahora_no"],
-                      carpeta / "aviso-actualizacion.gif")
-            portada(avisos["permiso"], telegram(idioma, carpeta, t, ajustes), carpeta / "portada.gif")
+                aviso_gif(m, estado, mensaje, t(ajustes.RESUMEN_EJEMPLO[estado]), meta, botones[estado],
+                          carpeta / f"aviso-{estado}.gif")
 
         if not toca("ajustes"):
             continue
         datos_ejemplo.sesiones_de_ahora(PROYECTOS, time.time(), idioma)  # lo de hoy, para Uso
-        # --- la ventana de ajustes, una captura por sección (recién instalada: Telegram sin conectar) --
-        SERVIDOR["estado"] = {}
-        win = abrir({"idioma": idioma})
+        # --- la ventana de ajustes, una captura por sección --------------------------------------
+        win = abrir({"idioma": idioma, "uso": {"lapso": "7d"}})
+        win.revisor.pedir = lambda *a, **k: False  # Proyectos: repositorios inventados, no se lee ninguno
         for i, nombre in enumerate(nombres):
+            if nombre == "mascota":  # con la mascota prendida, abajo
+                continue
             win.ir_a(i, animar=False)
+            if nombre == "proyectos":
+                win.proyectos.mostrar(datos_ejemplo.proyectos(time.time()))
             if nombre not in ajustes.SIN_VISTA:
-                win.ver_estado("permiso" if nombre in ("celular", "permisos") else "listo")
+                win.ver_estado("listo")
             if nombre in ajustes.DE_DATOS:
                 esperar(lambda: win.uso.informe is not None and not any(r.moviendose for r in (
                     win.uso.curva.morfo, win.uso.curva.fundido, win.uso.curva.cuenta, win.uso.dona.corre,
@@ -764,25 +659,21 @@ def qt_capturas():
                     win.uso.proyectos.corre)), 90)
             else:
                 esperar(lambda: False, 1.2)  # deja que la vista previa entre y muestre el cartel
-            guardar(win, carpeta / f"ajustes-{i + 1}-{nombre}.png")
+            guardar(win, carpeta / f"ajustes-{nombre}.png")
         cerrar(win)
 
-        # --- Telegram conectado ---------------------------------------------------------------------
-        SERVIDOR["estado"] = {"conectado": True, "nombre": "Alex"}
-        win = abrir({"idioma": idioma, "celular": {"activo": True, "llave": "demo", "conectado": True,
-                                                    "nombre": "Alex"}})
-        win.ir_a(nombres.index("celular"), animar=False)
-        win.ver_estado("permiso")
-        esperar(lambda: False, 1.2)
-        guardar(win, carpeta / "celular-conectado.png")
-        cerrar(win)
-
-        # --- el tema claro, con Sakura ---------------------------------------------------------------
-        SERVIDOR["estado"] = {}
-        win = abrir({"idioma": idioma, "tema": "claro", "aspecto": {"estilo": "sakura"}}, "claro", "sakura")
+        win = abrir({"idioma": idioma, "mascota": True, "avisos_en": "las_dos"})
         win.ir_a(nombres.index("mascota"), animar=False)
+        win.ver_estado("listo")
         esperar(lambda: False, 1.2)
-        guardar(win, carpeta / "ajustes-claro-sakura.png")
+        guardar(win, carpeta / "ajustes-mascota.png")
+        cerrar(win)
+
+        # --- el tema claro ---------------------------------------------------------------------------
+        win = abrir({"idioma": idioma, "tema": "claro"}, "claro")
+        win.ir_a(nombres.index("isla"), animar=False)
+        esperar(lambda: False, 1.2)
+        guardar(win, carpeta / "ajustes-claro.png")
         cerrar(win)
 
 

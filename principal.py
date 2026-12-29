@@ -7,11 +7,12 @@ Un solo ejecutable hace de todo según el primer argumento:
     WaveMascot.exe mascota --ui ...   la ventana de la mascota (la lanza el hook)
     WaveMascot.exe ajustes            centro de ajustes
     WaveMascot.exe bandeja            ícono junto al reloj
-    WaveMascot.exe celular --aviso=…  manda un aviso a Telegram (lo lanza el hook)
+    WaveMascot.exe wrapped            tu semana con Claude
     WaveMascot.exe desinstalar        desinstalador
 
 En macOS, abrir WaveMascot.app (sin argumentos) instala la primera vez y después abre los
 ajustes; "WaveMascot.app/Contents/MacOS/WaveMascot instalar --silencioso" instala sin preguntar.
+En Linux es igual con el WaveMascot de la carpeta descomprimida.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import traceback
 
 import mascota as m
 
-PROGRAMAS = ("mascota", "ajustes", "bandeja", "celular", "desinstalar") + (("instalar",) if m.MAC else ())
+PROGRAMAS = ("mascota", "ajustes", "bandeja", "wrapped", "desinstalar") + (() if os.name == "nt" else ("instalar",))
 
 
 def main() -> int:
@@ -30,6 +31,9 @@ def main() -> int:
     if m.MAC and m.CONGELADO and not argumentos:  # doble click en WaveMascot.app
         import instalador
         return instalador.abrir_app()
+    if m.LINUX and m.CONGELADO and not argumentos:  # doble click en la carpeta descomprimida
+        import instalador
+        return instalador.abrir_linux()
     programa = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in PROGRAMAS else "mascota"
     if len(sys.argv) > 1 and sys.argv[1] == programa:
         del sys.argv[1]  # cada módulo ve sus argumentos como si lo hubieran llamado directo
@@ -42,9 +46,9 @@ def main() -> int:
     if programa == "bandeja":
         import bandeja
         return bandeja.main()
-    if programa == "celular":
-        import celular
-        return celular.main(sys.argv[1:])
+    if programa == "wrapped":
+        import wrapped
+        return wrapped.main()
     if programa in ("desinstalar", "instalar"):
         import instalador
         return instalador.main([programa, *sys.argv[1:]])

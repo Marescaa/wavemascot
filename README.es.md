@@ -4,40 +4,42 @@
 
 # WaveMascot
 
-**La Dynamic Island para Claude Code.**<br>
+**La Dynamic Island para Claude Code, Codex y Cursor.**<br>
 Todas tus sesiones en una pastilla de vidrio arriba de la pantalla: cuánto falta, Permitir o Denegar, y el aviso de
-que terminó. Con una mascota en pixel art que te sale a buscar.
+que terminó. Nada sale de tu compu.
 
 [![Latest release](https://img.shields.io/github/v/release/Marescaa/wavemascot?style=flat-square&label=release&color=d97757)](../../releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Marescaa/wavemascot/total?style=flat-square&color=4c8bf5)](../../releases)
-![Windows | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-5b6470?style=flat-square)
+![Windows | macOS | Linux](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-5b6470?style=flat-square)
 [![License: MIT](https://img.shields.io/github/license/Marescaa/wavemascot?style=flat-square&color=5b6470)](LICENSE)
 
 <a href="../../releases/latest/download/WaveMascot-Setup.exe"><img src="https://img.shields.io/badge/Descargar-Windows-0a66c2?style=for-the-badge" alt="Descargar para Windows"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-AppleSilicon.dmg"><img src="https://img.shields.io/badge/Descargar-Mac%20(chip%20Apple)-1f1f1f?style=for-the-badge" alt="Descargar para Mac con chip Apple"></a>
 <a href="../../releases/latest/download/WaveMascot-Mac-Intel.dmg"><img src="https://img.shields.io/badge/Descargar-Mac%20(Intel)-1f1f1f?style=for-the-badge" alt="Descargar para Mac con Intel"></a>
+<a href="../../releases/latest/download/WaveMascot-Linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Descargar-Linux-e95420?style=for-the-badge" alt="Descargar para Linux"></a>
 
-<sub>Gratis y open source · Windows 10/11 y macOS 13+ · [English](README.md) · **Español** · [Português](README.pt.md)</sub>
+<sub>Gratis y open source · Windows 10/11, macOS 13+ y Linux · [English](README.md) · **Español** · [Português](README.pt.md)</sub>
 
 <br><br>
 
-<img src="docs/capturas/es/isla.gif" alt="La Dynamic Island: se estira con tres sesiones de Claude Code, pide permiso, se toca Permitir y avisa que terminó" width="800">
+<img src="docs/capturas/es/isla.gif" alt="La Dynamic Island: se estira con sesiones de Claude Code, Codex y Cursor, pide permiso, se toca Permitir y avisa que terminó" width="800">
 
 <br>
 
 [Dynamic Island](#dynamic-island) · [Permisos](#permitir-o-denegar-desde-la-isla) · [Avisos](#te-avisa-cuando-termina) ·
-[La mascota](#la-mascota) · [Instalación](#instalación) · [Ajustes](#ajustes) · [Celular](#en-tu-celular) ·
+[Con qué anda](#con-qué-anda) · [Tu semana](#tu-semana-con-claude) · [Instalación](#instalación) · [Ajustes](#ajustes) · [Privacidad](#privacidad) ·
 [Galería](docs/README.es.md) · [Preguntas](#preguntas-frecuentes) · [Cambios](CHANGELOG.md)
 
 </div>
 
 > [!NOTE]
-> **Nuevo:** contestá permisos desde la isla, recibí ahí los avisos y arrastrala a cualquier borde de cualquier monitor.
+> **Nuevo en la 1.5:** Linux (también en Wayland, gracias a [@superrob](https://github.com/superrob)), Codex y Cursor, un clic que te lleva al chat, y tu
+> semana con Claude en ocho historias.
 > [Ver todos los cambios →](CHANGELOG.md)
 
 ## Dynamic Island
 
-Una pastillita de vidrio con **los ojos de tu mascota**: despiertos mientras Claude trabaja, tranquilos mientras
+Una pastillita de vidrio con **los ojos de Wave**: despiertos mientras hay trabajo en curso, tranquilos mientras
 espera. Al lado, cuánto falta y cuántas sesiones hay abiertas. Le pasás el mouse y se estira, como un líquido.
 
 <p align="center">
@@ -47,9 +49,9 @@ espera. Al lado, cuánto falta y cuántas sesiones hay abiertas. Le pasás el mo
 </p>
 
 <p align="center">
-  <img src="docs/capturas/es/isla-abierta.png" alt="La isla abierta: tres sesiones con barras de progreso y el uso" width="760"><br>
+  <img src="docs/capturas/es/isla-abierta.png" alt="La isla abierta: cuatro sesiones, de Claude Code, Codex y Cursor, con barras de progreso y el uso" width="760"><br>
   <b>Cada sesión</b><br>
-  <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a su ventana.</sub>
+  <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a ese chat.</sub>
 </p>
 
 Al pie, tus tokens de las últimas 5 horas y 7 días. El engranaje abre los ajustes. En Windows el vidrio desenfoca de
@@ -57,7 +59,7 @@ verdad lo que hay atrás.
 
 ## Permitir o denegar desde la isla
 
-Cuando Claude Code pide permiso, la pastilla se estira en **Permitir** y **Denegar**. Sin buscar la terminal.
+Cuando Claude Code o Codex piden permiso, la pastilla se estira en **Permitir** y **Denegar**. Sin buscar la terminal.
 La flechita despliega antes el comando entero, un paso por renglón, para que leas lo que estás aprobando.
 
 <p align="center">
@@ -68,12 +70,12 @@ La flechita despliega antes el comando entero, un paso por renglón, para que le
   <img src="docs/capturas/es/isla-comando.png" alt="El pedido desplegado: la herramienta, el proyecto, el chat y el comando completo" width="760">
 </p>
 
-También podés contestar desde el cartel de la mascota o desde [tu celular](#en-tu-celular). Si la isla no está en pantalla, el pedido va a la mascota.
+Si no contestás a tiempo, pregunta la terminal, como siempre.
 
 ## Te avisa cuando termina
 
 Terminó, te necesita, error o límite de uso: la isla crece a dos renglones con el nombre del chat, y con un clic vas
-a su terminal. Viene apagado: elegí **Dynamic Island** o **Las dos** en **Ajustes → Avisos**.
+a su terminal. Cada evento tiene su interruptor y su sonido en **Ajustes → Avisos**.
 
 <p align="center">
   <img src="docs/capturas/es/isla-aviso.png" alt="La isla avisando que un chat terminó, con cuánto tardó y el proyecto" width="760">
@@ -90,43 +92,41 @@ a su terminal. Viene apagado: elegí **Dynamic Island** o **Las dos** en **Ajust
   <img src="docs/capturas/es/isla-raya.png" alt="La isla achicada a una rayita arriba de la pantalla" width="760">
 </p>
 
-## La mascota
+## Tu semana con Claude
 
-Te presento a **Wave**. Cuando Claude termina, pide permiso o se queda sin uso, aparece desde el borde de la
-pantalla, te dice de qué chat y proyecto se trata, y se va sola. Comparte el trabajo con la isla o lo hace sola:
-elegís vos.
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/capturas/es/aviso-listo.gif" alt="Aviso de listo" height="200"><br>
-      <sub>Listo, con un resumen de una línea</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/es/aviso-permiso.gif" alt="Aviso de permiso" height="200"><br>
-      <sub>Permitir o Denegar en el cartel</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/capturas/es/aviso-limite.gif" alt="Aviso de límite de uso" height="200"><br>
-      <sub>Límite de uso y errores de la API</sub>
-    </td>
-  </tr>
-</table>
+Todos los lunes, ocho historias a pantalla completa sobre la semana que pasó: horas, tokens, hora pico, modelo, proyectos y
+tu pedido más largo. Las cuenta la Dynamic Island. Las abrís cuando quieras desde **Ajustes → Uso → Ver tu semana**.
 
 <p align="center">
-  <img src="docs/estilos.gif" alt="Cinco estilos (Clásico, Sakura, Ninja, Robot y Hamburguesa), colores, vestuario o tu propia imagen, y un modo compañera que vive en tu barra de tareas o Dock." width="720">
-  <br>
-  <sub>Cinco estilos (Clásico, Sakura, Ninja, Robot y Hamburguesa), colores, vestuario o tu propia imagen, y un modo compañera que vive en tu barra de tareas o Dock. <a href="docs/README.es.md#estilos">Miralos moverse →</a></sub>
+  <img src="docs/capturas/es/semana.gif" alt="Tu semana con Claude: la isla cuenta las horas, los tokens, la hora pico, el modelo, los proyectos y el pedido más largo, y termina con una imagen para compartir" width="640">
 </p>
 
-Además: los avisos de varias sesiones hacen fila, nada aparece sobre pantalla completa ni si estás mirando la terminal,
-**No molestar** se puede programar por horario, hay tema claro y oscuro y sonidos propios, y en Windows se actualiza
-con un clic. Vale lo primero que contestes (isla, cartel o celular).
+La última trae una imagen para compartir en **X, LinkedIn o WhatsApp**. No dice en qué trabajaste, salvo que lo prendas, y
+publicar, publicás vos.
+
+<p align="center">
+  <img src="docs/capturas/es/semana-imagen.png" alt="La imagen para compartir: mi semana con Claude, con las horas, los tokens, los pedidos, los chats, la hora pico y el pedido más largo" width="300">
+</p>
+
+<sub>En Windows la imagen se pega sola en la publicación: por hasta 90 segundos WaveMascot mira si el campo donde estás es esa
+publicación, sin guardar lo que lee. En Mac y Linux queda copiada y la pegás vos.</sub>
+
+## Con qué anda
+
+| | Sesiones en la isla | Aviso de que terminó | Permitir / Denegar | Tokens y cuánto falta | Avisos de error y límite |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Codex** | ✓ | ✓ | ✓ | ✓ | – |
+| **Cursor** | ✓ | ✓ | en Cursor | – | solo errores |
+
+Lo que falta es lo que esos programas no le cuentan a otras apps. Codex te pide aprobar a WaveMascot una vez, con
+`/hooks`; Cursor corre solo los hooks de Claude Code, así que no hay que configurar nada. La sección Uso cuenta solo
+Claude Code.
 
 ## Instalación
 
-Necesitás [Claude Code](https://docs.claude.com/en/docs/claude-code): la CLI, la extensión del editor o la app de
-escritorio.
+Necesitás [Claude Code](https://docs.claude.com/en/docs/claude-code) (la CLI, la extensión del editor o la app de
+escritorio), Codex o Cursor: el que uses.
 
 **Windows 10 / 11**
 
@@ -143,29 +143,44 @@ Si aparece SmartScreen, elegí **Más información → Ejecutar de todas formas*
 
 La primera vez macOS te pide confirmar porque la app no está notarizada: [así se hace](docs/install.es.md#mac).
 
-Listo: la próxima vez que Claude Code termine, aparece Wave. No hace falta reiniciar nada. La
+**Linux**
+
+1. Bajá el `.tar.gz`: [Intel o AMD](../../releases/latest/download/WaveMascot-Linux-x86_64.tar.gz) · [ARM](../../releases/latest/download/WaveMascot-Linux-arm64.tar.gz).
+2. En esa carpeta, descomprimilo e instalalo. No necesita `sudo` ni Python:
+
+   ```bash
+   tar xzf WaveMascot-Linux-*.tar.gz && ./WaveMascot/WaveMascot instalar
+   ```
+
+Necesita una distribución de 2022 o más nueva (Ubuntu 22.04, Debian 12, Fedora 36…; en ARM, de 2024). Anda en X11 y en
+Wayland, con GNOME, KDE Plasma, Sway y Hyprland. En GNOME instala una extensión chica: cerrá la sesión y volvé a entrar una vez
+para que se cargue. [Qué puede hacer en cada escritorio](docs/install.es.md#x11-y-wayland).
+
+**Si usás Codex** falta un paso: abrilo, escribí `/hooks` y aprobá los de WaveMascot.
+
+Listo: la próxima vez que un chat termine, te avisa la isla. No hace falta reiniciar nada. La
 [guía de instalación](docs/install.es.md) explica cómo instalar desde el código, qué cambia el instalador, cómo
 desinstalar y los problemas frecuentes.
 
 ## Ajustes
 
-Hacé clic en el **ícono de Wave** (junto al reloj en Windows, en la barra de menús en Mac), en el engranaje de la
-isla, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo.
+Hacé clic en el **ícono de Wave** (junto al reloj en Windows y Linux, en la barra de menús en Mac), en el
+engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo.
 
 <p align="center">
-  <img src="docs/capturas/es/ajustes-4-isla.png" alt="Ajustes de la Dynamic Island con sus opciones" width="820"><br>
+  <img src="docs/capturas/es/ajustes-isla.png" alt="Ajustes de la Dynamic Island con sus opciones" width="820"><br>
   <b>Dynamic Island</b>
 </p>
 
 <p align="center">
-  <img src="docs/capturas/es/ajustes-5-uso.png" alt="Sección Uso: curva de tokens, modelos, sesiones, tiempo trabajado, caché y proyectos" width="820"><br>
+  <img src="docs/capturas/es/ajustes-uso.png" alt="Sección Uso: curva de tokens, modelos, sesiones, tiempo trabajado, caché y proyectos" width="820"><br>
   <b>Uso</b>
 </p>
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/capturas/es/ajustes-1-avisos.png" alt="Sección Avisos: la tabla de eventos con sonido y celular por evento"><br><b>Avisos</b></td>
-    <td width="50%" align="center"><img src="docs/capturas/es/ajustes-7-mascota.png" alt="Sección Apariencia con los cinco estilos"><br><b>Apariencia</b></td>
+    <td width="50%" align="center"><img src="docs/capturas/es/ajustes-avisos.png" alt="Sección Avisos: la tabla de eventos con pantalla y sonido por evento"><br><b>Avisos</b></td>
+    <td width="50%" align="center"><img src="docs/capturas/es/ajustes-proyectos.png" alt="Sección Proyectos: los repositorios con sus ramas, worktrees y lo que falta subir"><br><b>Proyectos</b></td>
   </tr>
 </table>
 
@@ -177,62 +192,49 @@ isla, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo.
 | Sección | Qué cambiás |
 |---|---|
 | **No molestar** | Silencia todos los avisos hasta que lo apagues |
-| Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla, sonido y celular |
-| Permisos | Aprobar desde la isla, el cartel de la mascota o Telegram |
-| Celular | Conectar Telegram y cuándo mandar |
-| Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso y el vidrio |
+| Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla y sonido. En Avanzado, cuánto espera un permiso |
+| Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso, permisos y el vidrio |
 | Uso | Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
-| Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir |
-| Apariencia · Cómo aparece | Estilo, color, vestuario, tamaño, modo, esquina y tiempo en pantalla |
-| General | Idioma, tema, abrir al iniciar, actualizaciones |
+| Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir. Se puede apagar |
+| Mascota | Mostrarla o no, su estilo, color y esquina |
+| General | Idioma, tema, abrir al iniciar, con qué está conectada, actualizaciones |
 
 Todo se guarda en `~/.wavemascot/config.json`. Hay más pantallas en la [galería](docs/README.es.md#ajustes).
 
 </details>
 
-## En tu celular
+### La mascota
 
-Cuando no estás en la compu, Wave te escribe por Telegram desde
-[@WaveNotificationBot](https://t.me/WaveNotificationBot), y los pedidos de permiso traen los botones **Permitir** y
-**Denegar**, que le contestan a Claude Code al instante. Es gratis, como todo WaveMascot.
+**Wave**, el dueño de esos ojos, también puede asomarse por el borde de la pantalla con cada aviso. Es opcional y viene apagado:
+**Ajustes → Mascota**. [Miralo →](docs/README.es.md#la-mascota)
 
-<p align="center">
-  <img src="docs/capturas/es/portada.gif" alt="Wave pidiendo permiso en la compu, y el mismo pedido aprobado desde Telegram" width="720">
-</p>
-
-Abrí **Celular** en los ajustes, tocá **Conectar con Telegram** y después **Iniciar** en el bot. No hay nada que crear
-ni pegar. Por defecto solo te escribe si no tocaste el mouse ni el teclado en unos minutos.
+<p align="center"><img src="docs/estilos.gif" alt="Los cinco estilos de Wave: Clásico, Sakura, Ninja, Robot y Hamburguesa" width="360"></p>
 
 ## Privacidad
 
-Todo corre en tu compu. El resumen, la Dynamic Island y Uso se leen localmente de los transcripts que
-Claude Code ya guarda en tu disco; son cuentas hechas con esos archivos, no los límites oficiales de tu cuenta.
-WaveMascot solo se conecta a internet para buscar en GitHub si hay una versión nueva (una vez por día como mucho) y,
-si lo conectás, para mandar los avisos a Telegram. Las dos cosas se pueden apagar.
+**WaveMascot no manda nada tuyo a ningún lado.** No hay cuenta, ni servidor, ni telemetría. La isla, los resúmenes y Uso
+se leen en tu compu de los archivos que Claude Code, Codex y Cursor ya guardan en tu disco; son cuentas hechas con esos
+archivos, no los límites oficiales de tu cuenta.
 
-<details>
-<summary><b>Cómo funciona Telegram</b></summary>
+Usa internet solo para dos cosas:
 
-<br>
+- **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
+- **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
 
-La clave del bot vive solo en un pequeño [Worker de Cloudflare](servidor/) que pasa cada mensaje sin guardarlo, y cada
-instalación tiene su propia llave, que solo puede escribirle al chat que vinculó. Se manda lo que muestra el aviso
-(mensaje, resumen, proyecto, título del chat, comando a aprobar). Mandale `/stop` al bot o tocá **Desconectar** para
-cortar.
-
-</details>
+El código está todo acá por si lo querés revisar.
 
 ## Preguntas frecuentes
 
 <details>
-<summary><b>¿Cómo sabe qué está haciendo Claude Code?</b></summary>
+<summary><b>¿Cómo sabe qué están haciendo mis agentes?</b></summary>
 
 <br>
 
-Con los [hooks](https://docs.claude.com/en/docs/claude-code/hooks) de Claude Code. El instalador agrega unas líneas a
-`~/.claude/settings.json` (con una copia de respaldo antes, y sin tocar las tuyas), y Claude Code llama a Wave cuando
-termina, necesita algo, termina un subagente o llega a un límite. Al desinstalar se borran solo esas líneas. La
-Dynamic Island además lee los transcripts de las sesiones en `~/.claude/projects`.
+Con sus [hooks](https://docs.claude.com/en/docs/claude-code/hooks). El instalador agrega unas líneas a
+`~/.claude/settings.json` y, si usás Codex, a `~/.codex/hooks.json` (con una copia de respaldo antes, y sin tocar las
+tuyas), y ellos llaman a WaveMascot cuando un chat termina, necesita algo, termina un subagente o llega a un límite. Al
+desinstalar se borran solo esas líneas. La Dynamic Island además lee los archivos de las sesiones en
+`~/.claude/projects` y `~/.codex/sessions`.
 
 </details>
 
@@ -284,6 +286,13 @@ Las preguntas e ideas van a [Discussions](../../discussions) y los errores a [Is
 pull requests son bienvenidos, en español, inglés o portugués: mirá [CONTRIBUTING.md](CONTRIBUTING.md). Las imágenes
 del README las dibuja la app misma con [`tools/capturas.py`](tools/capturas.py), con sesiones inventadas en vez de las
 tuyas.
+
+## Gracias
+
+A **[Robin Madsen (@superrob)](https://github.com/superrob)**, que hizo que WaveMascot ande bien en Wayland. Wayland no deja que una app sepa qué ventana
+estás mirando ni que traiga una al frente, y Robin encontró por dónde entrar en cada escritorio: **una extensión chica en
+GNOME**, un script de KWin en KDE Plasma, y los sockets de Sway y Hyprland. También son de Robin las pruebas en siete escritorios
+de verdad ([#33](https://github.com/Marescaa/wavemascot/pull/33)).
 
 ## Licencia
 

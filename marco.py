@@ -16,15 +16,18 @@ import os
 from ctypes import wintypes
 
 from PyQt6.QtCore import QEvent, QMargins, QObject, QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
 
+import ventanas
 from idiomas import t
 
 ACTIVO = os.name == "nt"
 ANCHO_BOTON, ALTO_BOTON = 46, 32  # como los de Windows 10 y 11
 ANCHO_BOTONES = 3 * ANCHO_BOTON
 BORDE = 6  # píxeles del borde que sirven para estirar la ventana
+RADIO = 22  # las esquinas de la ventana de vidrio
+METIDO = 7  # cuánto se mete el desenfoque para que sus esquinas, que son rectas, no asomen (más que 0,3 x RADIO)
 ROJO_CERRAR = "#C42B1C"  # el rojo del botón cerrar de Windows
 
 C: dict = {}
@@ -39,6 +42,7 @@ def usar_colores(colores: dict) -> None:
 # Windows
 
 WM_NCCALCSIZE, WM_NCHITTEST = 0x0083, 0x0084
+WM_WINDOWPOSCHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE = 0x0047, 0x0231, 0x0232
 HT = {(True, False, False, False): 10, (False, True, False, False): 11, (False, False, True, False): 12,
       (True, False, True, False): 13, (False, True, True, False): 14, (False, False, False, True): 15,
       (True, False, False, True): 16, (False, True, False, True): 17}  # (izq, der, arriba, abajo) -> HT*
@@ -123,6 +127,44 @@ def evento_nativo(ventana: QWidget, tipo, mensaje) -> tuple[bool, int] | None:
     return None
 
 
+def mensaje_de(tipo, mensaje) -> int:
+    """El número del mensaje de Windows (0 si no es uno)."""
+    return wintypes.MSG.from_address(int(mensaje)).message if ACTIVO and bytes(tipo) == b"windows_generic_MSG" else 0
+
+
+class Vidrio(QWidget):
+    """El desenfoque de la ventana: otra ventana, vacía, justo debajo. Windows solo desenfoca rectángulos; aparte
+    y metida METIDO píxeles para adentro, la de los ajustes puede tener las esquinas redondas."""
+
+    def __init__(self):
+        super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
+                         | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.WindowTransparentForInput
+                         | Qt.WindowType.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        self.setWindowTitle("WaveMascot")
+        self.posible = ventanas.desenfocar_detras(int(self.winId()))  # False: el sistema no lo da
+
+    def poner_detras(self, ventana: QWidget, metido: float) -> None:
+        """La muestra justo debajo de la ventana, con su tamaño menos lo que se mete (en píxeles de Qt)."""
+        rect, hwnd = wintypes.RECT(), int(ventana.winId())
+        if not ctypes.windll.user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
+            return
+        if not self.isVisible():
+            self.show()
+        c = round(metido * ventana.devicePixelRatioF())
+        ventanas.poner_debajo(int(self.winId()), hwnd, rect.left + c, rect.top + c,
+                              max(1, rect.right - rect.left - 2 * c), max(1, rect.bottom - rect.top - 2 * c))
+
+
+def en_otro_escritorio(ventana: QWidget) -> bool:
+    """La ventana sigue abierta pero Windows no la muestra: está en otro escritorio virtual."""
+    tapada = ctypes.c_int(0)
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(int(ventana.winId())), 14, ctypes.byref(tapada), 4)
+    return bool(tapada.value)  # 14: DWMWA_CLOAKED
+
+
 def alternar_maximizada(ventana: QWidget) -> None:
     ventana.showNormal() if ventana.isMaximized() else ventana.showMaximized()
 
@@ -145,6 +187,18 @@ class BotonVentana(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
 
+    def forma_esquina(self) -> QPainterPath:
+        """El botón de cerrar llega hasta la esquina de la ventana: su fondo la acompaña si es redonda."""
+        r = getattr(self.window(), "radio_esquina", lambda: 0)()
+        ancho, alto = self.width(), self.height()
+        forma = QPainterPath(QPointF(0, 0))
+        forma.lineTo(ancho - r, 0)
+        forma.arcTo(QRectF(ancho - 2 * r, 0, 2 * r, 2 * r), 90, -90)
+        forma.lineTo(ancho, alto)
+        forma.lineTo(0, alto)
+        forma.closeSubpath()
+        return forma
+
     def paintEvent(self, _evento) -> None:
         p = QPainter(self)
         encima, apretado = self.underMouse(), self.isDown()
@@ -153,7 +207,8 @@ class BotonVentana(QAbstractButton):
             fondo = QColor(ROJO_CERRAR)
             if apretado:
                 fondo.setAlpha(200)
-            p.fillRect(self.rect(), fondo)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.fillPath(self.forma_esquina(), fondo)
             texto = QColor("#FFFFFF")
         elif encima or apretado:
             fondo = QColor(C.get("texto", "#FFFFFF"))

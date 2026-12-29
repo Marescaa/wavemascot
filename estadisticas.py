@@ -12,6 +12,7 @@ salida (lo que respondió Claude). Las lecturas de la caché van aparte.
 from __future__ import annotations
 
 import json
+import math
 import os
 import statistics
 import threading
@@ -123,15 +124,18 @@ def suavizar(puntos: list[float], radio: int = 2, pasadas: int = 3) -> list[floa
 
 def resumen_sano(resumen) -> bool:
     """Un resumen del caché con la forma esperada (uno roto o tocado a mano se descarta y se vuelve a leer)."""
+    def numeros(lista, cuantos: int) -> bool:
+        return (isinstance(lista, list) and len(lista) == cuantos
+                and all(isinstance(x, (int, float)) and math.isfinite(x) for x in lista))
+
     if not isinstance(resumen, dict) or not isinstance(resumen.get("tramos"), dict):
         return False
     for por_modelo in resumen["tramos"].values():
         if not isinstance(por_modelo, dict) or not all(
-                isinstance(c, list) and len(c) == 4 and all(isinstance(x, (int, float)) for x in c)
-                for c in por_modelo.values()):
+                numeros(c, 4) for c in por_modelo.values()):
             return False
     turnos = resumen.get("turnos")
-    return isinstance(turnos, list) and all(isinstance(x, list) and len(x) == 2 for x in turnos)
+    return isinstance(turnos, list) and all(numeros(x, 2) for x in turnos)
 
 
 class Analisis:
@@ -145,6 +149,7 @@ class Analisis:
         self.guardados: dict[str, dict] = {}   # ruta -> {"firma": [...], "resumen": {...}}
         self.cancelado = lambda: False
         self.cargado = False
+        self.resumenes: list[dict] = []        # los de la última pasada (los usa wrapped.py)
 
     # --- lectura ----------------------------------------------------------------
 
@@ -259,6 +264,7 @@ class Analisis:
             self.abiertos.pop(viejo, None)
         if leido[0]:
             self.guardar_cache()
+        self.resumenes = resumenes
         informe = armar_informe(resumenes, ahora)
         informe["analisis"] = {"archivos": len(resumenes), "bytes": leido[0], "hora": ahora,
                                "segundos": time.perf_counter() - empezo}

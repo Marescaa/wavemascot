@@ -227,7 +227,7 @@ def pendientes(carpeta: Path, ahora: float, vivo=proceso_vivo) -> list[dict]:
             continue
         vence = datos.get("vence")
         if not isinstance(vence, (int, float)) or vence <= ahora:
-            continue  # se le pasó el tiempo a la isla; el hook lo borra al terminar (quizás espera a Telegram)
+            continue  # se le pasó el tiempo a la isla; el hook lo borra al terminar
         lista.append(datos)
     return sorted(lista, key=lambda d: (d.get("creado") or 0, d["pid"]))
 
@@ -357,6 +357,15 @@ def etiqueta(herramienta: str, entrada: dict | None) -> str:
         if not programas or programas[0] == "…":
             return herramienta + (" …" if programas else "")
         return programas[0] + (" …" if len(programas) > 1 else "")
+    if herramienta == "apply_patch":  # Codex: los archivos van adentro del parche
+        cambios = re.findall(r"^\*\*\* (Add|Update|Delete) File: (.+)$", texto("command"), re.MULTILINE)
+        if not cambios:
+            return herramienta
+        accion, archivo = cambios[0]
+        nombre = re.split(r"[\\/]", archivo.strip())[-1]
+        hecho = {"Add": t("Escribir {archivo}", archivo=nombre), "Update": t("Editar {archivo}", archivo=nombre),
+                 "Delete": t("Borrar {archivo}", archivo=nombre)}[accion]
+        return hecho + (" …" if len(cambios) > 1 else "")
     archivo = texto("file_path") or texto("notebook_path")
     if archivo:
         nombre = re.split(r"[\\/]", archivo)[-1] or archivo

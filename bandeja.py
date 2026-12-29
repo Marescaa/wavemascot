@@ -26,6 +26,7 @@ DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(DIR))
 import idiomas  # noqa: E402
 import mascota as m  # noqa: E402
+import pedidos  # noqa: E402
 import sprites  # noqa: E402
 import ventanas  # noqa: E402
 from idiomas import t  # noqa: E402
@@ -37,7 +38,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon  # noqa: E402
 
 ACCESO_INICIO = (Path(os.environ.get("APPDATA", Path.home())) / "Microsoft" / "Windows" / "Start Menu"
                  / "Programs" / "Startup" / "WaveMascot.lnk")
-if m.MAC:  # macOS: un LaunchAgent que abre el ícono al iniciar sesión
+if os.name != "nt":  # macOS: un LaunchAgent que abre el ícono al iniciar sesión; Linux: un .desktop
     import instalador  # noqa: E402
     ACCESO_INICIO = instalador.acceso_inicio()
 CANAL_BANDEJA = m.CANAL + "-bandeja"
@@ -58,6 +59,10 @@ def activar_inicio_automatico(activar: bool) -> None:
         partes = ([str(app / "Contents" / "MacOS" / "WaveMascot"), "bandeja"] if app
                   else [sys.executable, str(DIR / "bandeja.py")])
         instalador.crear_agente_inicio(ACCESO_INICIO, partes)
+        return
+    if m.LINUX:
+        tipo, destino = instalador.esta_instalacion()
+        instalador.crear_desktop(ACCESO_INICIO, tipo, destino)
         return
     exe = Path(sys.executable).with_name("pythonw.exe")
     ACCESO_INICIO.parent.mkdir(parents=True, exist_ok=True)
@@ -105,8 +110,9 @@ def png(imagen) -> bytes:
 
 class Bandeja(QSystemTrayIcon):
     version_nueva = pyqtSignal(object)  # lo que encontró la búsqueda de actualizaciones (o None)
+    semana_lista = pyqtSignal(object, object)
 
-    def __init__(self):
+    def __init__(self, isla=None):
         super().__init__()
         menu = QMenu()
         self.accion_actualizar = menu.addAction("")
@@ -120,7 +126,7 @@ class Bandeja(QSystemTrayIcon):
         self.accion_probar = menu.addAction("")
         self.accion_probar.triggered.connect(self.probar)
         menu.addSeparator()
-        # No molestar: un interruptor que silencia los avisos (pantalla, sonido y Telegram) hasta apagarlo.
+        # No molestar: un interruptor que silencia los avisos (pantalla y sonido) hasta apagarlo.
         self.accion_no_molestar = menu.addAction("")
         self.accion_no_molestar.setCheckable(True)
         self.accion_no_molestar.toggled.connect(lambda activo: self.silenciar(INDEFINIDO if activo else 0))
@@ -129,18 +135,18 @@ class Bandeja(QSystemTrayIcon):
         self.accion_reactivar = menu.addAction("")
         self.accion_reactivar.triggered.connect(lambda: self.silenciar(0))
         menu.addSeparator()
-        self.accion_compania = menu.addAction("")
-        self.accion_compania.setCheckable(True)
-        self.accion_compania.toggled.connect(self.cambiar_modo)
         self.accion_barra = menu.addAction("")
         self.accion_barra.setCheckable(True)
         self.accion_barra.toggled.connect(self.cambiar_barra)
+        self.accion_mascota = menu.addAction("")
+        self.accion_mascota.setCheckable(True)
+        self.accion_mascota.toggled.connect(self.cambiar_mascota)
         self.accion_inicio = menu.addAction("")
         self.accion_inicio.setCheckable(True)
         self.accion_inicio.toggled.connect(self.cambiar_inicio)
         menu.addSeparator()
         self.accion_desinstalar = None
-        if m.MAC:  # en macOS no hay menú Inicio: se desinstala desde acá
+        if os.name != "nt":  # en macOS no hay menú Inicio: se desinstala desde acá
             self.accion_desinstalar = menu.addAction("")
             self.accion_desinstalar.triggered.connect(self.desinstalar)
         self.accion_salir = menu.addAction("")
@@ -151,6 +157,9 @@ class Bandeja(QSystemTrayIcon):
         self.menu = menu
         self.setContextMenu(menu)
         self.activated.connect(self.al_activar)
+        self.messageClicked.connect(self.al_tocar_mensaje)
+        self.mensaje_de_version = False  # el último mensaje del sistema ofrecía una versión nueva
+        self.mensaje_de_semana = False   # ... o tu semana con Claude
 
         m.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         self.vigia = QFileSystemWatcher([str(m.CONFIG_DIR)])  # config.json se reemplaza al guardar
@@ -162,7 +171,7 @@ class Bandeja(QSystemTrayIcon):
         self.timer_renovacion.start()
         self.color = None
         self.nueva = None
-        self.barra = None
+        self.barra = isla
         self.iniciada = False  # al abrir la app la isla se prende sola: ahí no se avisa nada
         self.actualizar()
         self.iniciada = True
@@ -171,6 +180,66 @@ class Bandeja(QSystemTrayIcon):
         self.timer_version = QTimer(self, interval=3 * 3600 * 1000, timeout=self.buscar_version)
         self.timer_version.start()
         QTimer.singleShot(90_000, self.buscar_version)
+        # Los lunes, "Tu semana con Claude" (wrapped.py): un aviso por semana, cuando estás en la compu.
+        self.semana_lista.connect(self.al_contar_semana)
+        self.contando_semana = False
+        self.semana_vista = None      # por si no se pudo anotar en el disco: no repetirla
+        self.semana_desde = 0.0       # si falló, hasta cuándo no insistir (time.monotonic)
+        self.timer_semana = QTimer(self, interval=5 * 60_000, timeout=self.revisar_semana)
+        self.timer_semana.start()
+        QTimer.singleShot(120_000, self.revisar_semana)
+
+    def revisar_semana(self) -> None:
+        if self.contando_semana or time.monotonic() < self.semana_desde:
+            return
+        import wrapped
+        lunes = wrapped.toca_avisar()
+        if not lunes or lunes == self.semana_vista or not self.se_puede_avisar_semana(m.cargar_config()):
+            return
+        self.contando_semana = True
+
+        def contar():
+            datos = None
+            try:
+                datos = wrapped.leer(lunes)
+            except Exception:
+                m.log("[bandeja] error contando la semana:\n" + traceback.format_exc())
+            try:
+                self.semana_lista.emit(lunes, datos)
+            except RuntimeError:
+                pass
+        threading.Thread(target=contar, daemon=True).start()
+
+    @staticmethod
+    def se_puede_avisar_semana(config: dict) -> bool:
+        """Si no estás o no hay que molestar, se vuelve a mirar en un rato."""
+        return bool(config["uso"]["avisar_semana"] and (ventanas.segundos_inactivo() or 0) <= 120
+                    and not m.motivo_para_no_avisar(config, {"hook_event_name": "Semana"}, "semana", None, 0))
+
+    def al_contar_semana(self, lunes, datos) -> None:
+        import wrapped
+        self.contando_semana = False
+        if datos is None:  # falló (quedó en el registro)
+            self.semana_desde = time.monotonic() + 3 * 3600
+            return
+        config = m.cargar_config()
+        if not self.se_puede_avisar_semana(config):  # cambió mientras se leía
+            return
+        if not wrapped.anotar_avisada(lunes):
+            self.semana_vista = lunes
+        if not wrapped.alcanza(datos):
+            m.log("[bandeja] semana con poco uso: no se avisa")
+            return
+        sonido = config["sonidos"].get("listo", "ninguno") if config["sonido"] else ""
+        titulo, cuando = t("Tu semana con Claude"), wrapped.fechas(lunes, corta=True)
+        if self.barra is not None and config["avisos_en"] != "mascota" and pedidos.isla_viva(m.AVISOS):
+            self.barra.encolar_aviso({"estado": "semana", "titulo": titulo, "mensaje": t("Tocá para verla"),
+                                      "detalle": cuando, "segundos": 12, "sonido": sonido, "abrir": "wrapped"})
+            m.log("[bandeja] tu semana está lista: aviso a la Dynamic Island")
+            return
+        self.mensaje_de_version, self.mensaje_de_semana = False, True
+        self.showMessage(titulo, f"{t('Tocá para verla')} · {cuando}", self.icono_normal, 12000)
+        m.log("[bandeja] tu semana está lista: aviso del sistema")
 
     def buscar_version(self) -> None:
         def buscar():
@@ -189,6 +258,18 @@ class Bandeja(QSystemTrayIcon):
     def al_encontrar_version(self, info) -> None:
         self.nueva = info
         self.actualizar()
+        if info and info.get("avisar"):  # la mascota está apagada: lo dice el ícono
+            self.mensaje_de_version, self.mensaje_de_semana = True, False
+            self.showMessage(t("¡Hay una versión nueva de WaveMascot!"),
+                             t("Versión {version}", version=info["version"]) + " · "
+                             + t("Tenés la {version}", version=m.__version__), self.icono_normal, 12000)
+
+    def al_tocar_mensaje(self) -> None:
+        if self.mensaje_de_version:
+            self.actualizar_app()
+        elif self.mensaje_de_semana:
+            import wrapped
+            wrapped.abrir()
 
     def actualizar_app(self) -> None:
         if os.name == "nt":
@@ -210,11 +291,11 @@ class Bandeja(QSystemTrayIcon):
         for accion, texto in ((self.accion_ajustes, "Abrir ajustes"), (self.accion_probar, "Probar aviso"),
                               (self.accion_no_molestar, "No molestar"),
                               (self.accion_hora, "Silenciar por 1 hora"),
-                              (self.accion_compania, "Modo compañera (fija en pantalla)"),
+                              (self.accion_mascota, "Mascota"),
                               (self.accion_barra, "Dynamic Island (barra de sesiones)"),
                               (self.accion_inicio, "Abrir al iniciar Windows"), (self.accion_salir, "Salir")):
             accion.setText(t(texto))
-        if m.MAC:
+        if os.name != "nt":
             self.accion_inicio.setText(t("Abrir al iniciar sesión"))
             self.accion_desinstalar.setText(t("Desinstalar {nombre}…", nombre="WaveMascot"))
         hay_nueva = bool(self.nueva)
@@ -241,7 +322,7 @@ class Bandeja(QSystemTrayIcon):
         self.accion_reactivar.setVisible(silenciada and not no_molestar)  # silenciada por una hora
         self.accion_reactivar.setText(t("Reactivar avisos ({estado})", estado=estado))
         for accion, marcada in ((self.accion_inicio, inicio_automatico()),
-                                (self.accion_compania, config["modo"] == "compania"),
+                                (self.accion_mascota, config["mascota"]),
                                 (self.accion_no_molestar, no_molestar),
                                 (self.accion_barra, config["barra"]["activa"])):
             accion.blockSignals(True)
@@ -277,6 +358,7 @@ class Bandeja(QSystemTrayIcon):
         if barra.hay_pantalla_completa() or not barra.debe_esconderse():
             return  # aparece (o se esconde por la pantalla completa, que es otra cosa)
         m.log("[bandeja] isla prendida sin chats activos: no aparece hasta que se mueva uno")
+        self.mensaje_de_version = self.mensaje_de_semana = False
         self.showMessage("WaveMascot",
                          t("No tenés ningún chat activo y está activado \"{opcion}\", así que la Dynamic Island no "
                            "va a aparecer aunque la prendas. Vuelve sola apenas un chat se mueve.",
@@ -311,12 +393,12 @@ class Bandeja(QSystemTrayIcon):
         m.log(f"[bandeja] silenciado_hasta={hasta:.0f}")
         self.actualizar()
 
-    def cambiar_modo(self, compania: bool) -> None:
-        """La compañera se va sola al ver modo "aviso" en la config; al activarla hay que abrirla."""
+    def cambiar_mascota(self, prendida: bool) -> None:
+        """La compañera abierta se va sola al ver la mascota apagada en la config; al prenderla hay que abrirla."""
         config = m.cargar_config()
-        config["modo"] = "compania" if compania else "aviso"
+        m.prender_mascota(config, prendida)
         m.guardar_config(config)
-        if compania:
+        if prendida and config["modo"] == "compania":
             abrir_compania()
         self.actualizar()
 
@@ -328,7 +410,7 @@ class Bandeja(QSystemTrayIcon):
         self.actualizar()
 
     def desinstalar(self) -> None:
-        """macOS: el desinstalador pregunta antes; si se confirma, cierra también este ícono."""
+        """macOS y Linux: el desinstalador pregunta antes; si se confirma, cierra también este ícono."""
         if m.CONGELADO:
             m.lanzar_desacoplado(["desinstalar"], suelto=True)
         else:
@@ -339,11 +421,16 @@ def main() -> int:
     # Un error se registra en el log; no cierra el ícono (PyQt6 aborta ante errores no atrapados).
     sys.excepthook = lambda tipo, valor, tb: m.log("[bandeja] error:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
+    if ventanas.sin_pantalla():  # por ssh: Qt cerraría el proceso de golpe
+        m.log("[bandeja] no hay escritorio donde abrirse")
+        return 0
     if m.MAC:  # solo el ícono de la barra de menús, sin ícono en el Dock
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
+    if "--ajustes" in sys.argv[1:]:  # Linux: "WaveMascot" en el menú de aplicaciones
+        m.lanzar_desacoplado([str(DIR / "ajustes.py")])
     s = QLocalSocket()
     s.connectToServer(CANAL_BANDEJA)
     if s.waitForConnected(300):
@@ -352,16 +439,28 @@ def main() -> int:
     m.escuchar(servidor, CANAL_BANDEJA)
     # macOS: abrir WaveMascot.app con el ícono ya corriendo le avisa a este proceso (se abren los ajustes).
     ventanas.al_reabrir(m.reabrir_app)
+    isla = None
+    if m.LINUX:
+        config = m.cargar_config()
+        idiomas.usar(config["idioma"])
+        if config["barra"]["activa"]:  # la isla no espera a que haya lugar para el ícono (en GNOME puede no haber nunca)
+            import barra
+            isla = barra.Barra()
+            isla.mostrar()
+            m.log("[bandeja] barra de sesiones abierta")
+        ventanas.preparar_icono(app.processEvents)
     for _ in range(30):  # al iniciar Windows la barra de tareas puede tardar en estar lista
-        if QSystemTrayIcon.isSystemTrayAvailable():
-            break
+        if m.LINUX or QSystemTrayIcon.isSystemTrayAvailable():
+            break  # (en Linux ya se esperó)
         time.sleep(1)
-    bandeja = Bandeja()
+    bandeja = Bandeja(isla)
     bandeja.show()
     m.log("[bandeja] ícono junto al reloj activo")
-    if m.cargar_config()["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
+    config = m.cargar_config()
+    if config["mascota"] and config["modo"] == "compania":  # al iniciar Windows, la compañera vuelve a su lugar
         abrir_compania()
     codigo = app.exec()
+    ventanas.cerrar_icono()
     servidor.close()
     return codigo
 

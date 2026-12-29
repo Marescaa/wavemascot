@@ -26,50 +26,29 @@ def t(texto: str, **datos) -> str:
 
 TEXTOS: dict[str, dict[str, str]] = {
     # --- ajustes por módulo (núcleo, Herramienta, Mascota) ---------------------------------
-    "Herramienta": {"en": "Tool", "pt": "Ferramenta"},
     "Avanzado": {"en": "Advanced", "pt": "Avançado"},
     "Dónde llegan": {"en": "Where they arrive", "pt": "Onde chegam"},
     "Las dos": {"en": "Both", "pt": "Os dois"},
-    "Mascota: el cartel de siempre. Dynamic Island: la isla se estira con el aviso (si está apagada, avisa la mascota). Los permisos se eligen en su propia sección.": {"en": "Mascot: the usual card. Dynamic Island: the island stretches with the alert (if it's off, the mascot alerts you). Permissions are chosen in their own section.", "pt": "Mascote: o cartão de sempre. Dynamic Island: a ilha se estica com o aviso (se estiver desligada, o mascote avisa). As permissões são escolhidas na seção delas."},
     "En 0 no suena ningún aviso.": {"en": "At 0 no alert makes a sound.", "pt": "Em 0 nenhum aviso toca som."},
-    "Cuando Claude pide permiso para usar una herramienta, podés contestarle sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas de Claude se contestan en la terminal.": {"en": "When Claude asks for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Claude's questions are answered in the terminal.", "pt": "Quando o Claude pede permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se você não escolher a tempo, o terminal decide. As perguntas do Claude são respondidas no terminal."},
-    "Aprobar desde": {"en": "Approve from", "pt": "Aprovar de"},
-    "La Dynamic Island": {"en": "The Dynamic Island", "pt": "A Dynamic Island"},
-    "La pastilla se alarga con Permitir y Denegar en lugar del cartel de la mascota.": {"en": "The pill stretches with Allow and Deny instead of the mascot's card.", "pt": "A pílula se alonga com Permitir e Negar no lugar do cartão do mascote."},
-    "El cartel de la mascota": {"en": "The mascot's card", "pt": "O cartão do mascote"},
+    "Permitir o denegar desde la isla": {"en": "Allow or deny from the island", "pt": "Permitir ou negar pela ilha"},
+    "Seguir mis proyectos": {"en": "Follow my projects", "pt": "Acompanhar meus projetos"},
+    "Mientras mirás esta sección, lee tus repos con tu git y cada cinco minutos les hace un git fetch para saber qué hay en GitHub. Apagado no hace ninguna de las dos cosas.": {"en": "While you're looking at this section, it reads your repos with your git and runs a git fetch on them every five minutes to see what's on GitHub. When off, it does neither.", "pt": "Enquanto você olha esta seção, ela lê seus repositórios com o seu git e faz um git fetch neles a cada cinco minutos para saber o que há no GitHub. Desligado, não faz nenhuma das duas coisas."},
+    "Está apagado: no se leen tus repos ni se les hace git fetch.": {"en": "It's off: your repos aren't read and no git fetch is run on them.", "pt": "Está desligado: seus repositórios não são lidos nem recebem git fetch."},
+    "Permitir o denegar desde su cartel": {"en": "Allow or deny from its card", "pt": "Permitir ou negar pelo cartão dele"},
     "Si la isla también aprueba permisos y está a la vista, el pedido va a la isla.": {"en": "If the island also approves permissions and is on screen, the request goes to the island.", "pt": "Se a ilha também aprova permissões e está à vista, o pedido vai para a ilha."},
-    "Te llega el comando completo con los botones Permitir y Denegar. Hace falta conectar Telegram en la sección Celular.": {"en": "You get the full command with Allow and Deny buttons. Telegram must be connected in the Phone section.", "pt": "Chega o comando completo com os botões Permitir e Negar. É preciso conectar o Telegram na seção Celular."},
-    "Podés prender más de uno: vale la primera respuesta.": {"en": "You can turn on more than one: the first answer wins.", "pt": "Você pode ligar mais de um: vale a primeira resposta."},
-    "Esperar mi respuesta en la compu": {"en": "Wait for my answer on the computer", "pt": "Esperar minha resposta no computador"},
-    "Esperar mi respuesta en Telegram": {"en": "Wait for my answer on Telegram", "pt": "Esperar minha resposta no Telegram"},
-    "Vida propia": {"en": "A life of its own", "pt": "Vida própria"},
-    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre el Dock.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the Dock.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre o Dock."},
-    "Animaciones de reposo, una caminatita de vez en cuando y esperar chiquita, parada sobre la barra de tareas.": {"en": "Idle animations, a little walk now and then, and waiting small, standing on the taskbar.", "pt": "Animações em repouso, uma voltinha de vez em quando e esperar pequena, em pé sobre a barra de tarefas."},
-    "Qué muestra el cartel": {"en": "What the card shows", "pt": "O que o cartão mostra"},
-    "Aprobar permisos desde Telegram": {"en": "Approve permissions from Telegram", "pt": "Aprovar permissões pelo Telegram"},
-    "Elegir en Permisos": {"en": "Choose in Permissions", "pt": "Escolher em Permissões"},
     "En toda la app": {"en": "Across the app", "pt": "Em todo o app"},
     "Silencio en pantalla completa": {"en": "Quiet in full screen", "pt": "Silêncio em tela cheia"},
     "Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana maximizada no cuenta.": {"en": "Games, videos and presentations: no alerts show up and the Dynamic Island hides. A maximized window does not count.", "pt": "Jogos, vídeos e apresentações: não aparecem avisos e a Dynamic Island se esconde. Uma janela maximizada não conta."},
-    "Los de la mascota y los de la Dynamic Island.": {"en": "The mascot's and the Dynamic Island's.", "pt": "Os do mascote e os da Dynamic Island."},
     "Esconderla sin chats activos por": {"en": "Hide it with no active chats for", "pt": "Escondê-la sem chats ativos por"},
     # --- ajustes: barra lateral, tabla de eventos, probador y sonidos nuevos -----------
-    "Anterior": {"en": "Previous", "pt": "Anterior"},
     "Apariencia": {"en": "Appearance", "pt": "Aparência"},
     "Avisos": {"en": "Alerts", "pt": "Avisos"},
     "Cuenco": {"en": "Singing bowl", "pt": "Taça tibetana"},
-    "Cómo aparece": {"en": "How it appears", "pt": "Como aparece"},
-    "Elegir en Avisos": {"en": "Choose in Alerts", "pt": "Escolher em Avisos"},
     "Eventos": {"en": "Events", "pt": "Eventos"},
     "General": {"en": "General", "pt": "Geral"},
     "Idioma": {"en": "Language", "pt": "Idioma"},
-    "Imagen": {"en": "Image", "pt": "Imagem"},
-    "La mascota de siempre, dibujada a tu gusto: estilo, color, vestuario o una imagen propia.": {"en": "The usual mascot, drawn your way: style, color, outfits or your own image.", "pt": "O mascote de sempre, desenhado do seu jeito: estilo, cor, roupas ou uma imagem própria."},
     "Límite y Error se prenden y se apagan juntos en la pantalla.": {"en": "Limit and Error turn on and off together on screen.", "pt": "Limite e Erro ligam e desligam juntos na tela."},
     "Pantalla": {"en": "Screen", "pt": "Tela"},
-    "Para recibir avisos en el celular, conectá Telegram.": {"en": "To get alerts on your phone, connect Telegram.", "pt": "Para receber avisos no celular, conecte o Telegram."},
-    "Qué avisos te llegan": {"en": "Which alerts you get", "pt": "Quais avisos chegam"},
-    "Siguiente": {"en": "Next", "pt": "Próximo"},
     "Tocá un evento para verlo en la vista previa.": {"en": "Click an event to see it in the preview.", "pt": "Clique em um evento para vê-lo na pré-visualização."},
     # --- avisos de la mascota --------------------------------------------------------
     "¡Listo!": {"en": "Done!", "pt": "Pronto!"},
@@ -105,8 +84,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Probar aviso": {"en": "Test notice", "pt": "Testar aviso"},
     "Silenciar por 1 hora": {"en": "Mute for 1 hour", "pt": "Silenciar por 1 hora"},
     "Reactivar avisos ({estado})": {"en": "Turn notices back on ({estado})", "pt": "Reativar avisos ({estado})"},
-    "Modo compañera (fija en pantalla)": {"en": "Companion mode (stays on screen)",
-                                          "pt": "Modo companheira (fica na tela)"},
     "Abrir al iniciar Windows": {"en": "Open when Windows starts", "pt": "Abrir ao iniciar o Windows"},
     "Abrir al iniciar sesión": {"en": "Open at login", "pt": "Abrir ao iniciar a sessão"},  # macOS
     "Desinstalar {nombre}…": {"en": "Uninstall {nombre}…", "pt": "Desinstalar {nombre}…"},
@@ -130,9 +107,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Restablecer valores": {"en": "Reset to defaults", "pt": "Restaurar padrões"},
     "Cerrar": {"en": "Close", "pt": "Fechar"},
     "Restablecer": {"en": "Reset", "pt": "Restaurar"},
-    "¿Volver a los valores por defecto? Las imágenes propias quedan guardadas.": {
-        "en": "Go back to the default settings? Your own images stay saved.",
-        "pt": "Voltar às configurações padrão? Suas imagens continuam salvas."},
     # estados (vista previa y sonidos)
     "Listo": {"en": "Done", "pt": "Pronto"},
     "Permiso": {"en": "Permission", "pt": "Permissão"},
@@ -148,20 +122,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Abajo a la derecha": {"en": "Bottom right", "pt": "Inferior direito"},
     "Abajo a la izquierda": {"en": "Bottom left", "pt": "Inferior esquerdo"},
     "Duración en pantalla": {"en": "Time on screen", "pt": "Tempo na tela"},
-    "Resumen del último mensaje": {"en": "Summary of the last message", "pt": "Resumo da última mensagem"},
-    "Duración de la tarea": {"en": "Task duration", "pt": "Duração da tarefa"},
-    "Proyecto o carpeta": {"en": "Project or folder", "pt": "Projeto ou pasta"},
     "Título del chat": {"en": "Chat title", "pt": "Título do chat"},
-    "Cuando termina (Stop)": {"en": "When it finishes (Stop)", "pt": "Quando termina (Stop)"},
-    "Cuando necesita algo (Notification)": {"en": "When it needs something (Notification)",
-                                            "pt": "Quando precisa de algo (Notification)"},
-    "Vacío = texto automático": {"en": "Empty = automatic text", "pt": "Vazio = texto automático"},
-    "Podés usar {mensaje} (el texto original del aviso, por ejemplo «Necesito permiso para usar Bash»), "
-    "{proyecto} y {chat}.": {
-        "en": "You can use {mensaje} (the original notice text, for example “I need permission to use Bash”), "
-              "{proyecto} and {chat}.",
-        "pt": "Você pode usar {mensaje} (o texto original do aviso, por exemplo “Preciso de permissão para usar "
-              "Bash”), {proyecto} e {chat}."},
     "Probar aviso «{estado}»": {"en": "Test “{estado}” notice", "pt": "Testar aviso “{estado}”"},
     "Muestra el aviso real en tu pantalla, con lo guardado.": {
         "en": "Shows the real notice on your screen, with what's saved.",
@@ -200,9 +161,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Aviso: aparece pela borda e vai embora sozinha. Companheira: vive sobre o Dock (arraste para onde "
               "quiser), cresce para avisar e dorme quando o limite de uso acaba."},
     "No molestar": {"en": "Do not disturb", "pt": "Não perturbe"},
-    "Silencia todos los avisos (pantalla, sonido y Telegram) hasta que lo apagues": {
-        "en": "Mutes every notification (screen, sound and Telegram) until you turn it off",
-        "pt": "Silencia todos os avisos (tela, som e Telegram) até você desligar"},
     "Silenciar entre": {"en": "Mute between", "pt": "Silenciar entre"},
     "y": {"en": "and", "pt": "e"},
     "Escribí la hora o cambiala con la ruedita del mouse o las flechas": {
@@ -214,8 +172,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Avisar «terminó» solo si la tarea duró más de": {"en": "Only notify “done” if the task took longer than",
                                                       "pt": "Só avisar “terminou” se a tarefa durou mais de"},
     "Siempre": {"en": "Always", "pt": "Sempre"},
-    "Botón «Ir a la terminal» en el cartel": {"en": "“Go to terminal” button in the notice",
-                                              "pt": "Botão “Ir ao terminal” no aviso"},
     # pestaña Sonido y estilo
     "Sonido": {"en": "Sound", "pt": "Som"},
     "Volumen": {"en": "Volume", "pt": "Volume"},
@@ -243,18 +199,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "O aviso e esta janela. Destaque pinta o aviso com a cor de cada estado."},
     "Ícono junto al reloj": {"en": "Tray icon", "pt": "Ícone ao lado do relógio"},
     "Ícono en la barra de menús": {"en": "Menu bar icon", "pt": "Ícone na barra de menus"},
-    "Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes, silenciar los avisos o "
-    "cambiar de modo.": {
-        "en": "Click the mascot icon (in the menu bar) to come back to these settings, mute notices or switch "
-              "modes.",
-        "pt": "Clique no ícone do mascote (na barra de menus) para voltar a estas configurações, silenciar os "
-              "avisos ou mudar de modo."},
-    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho para silenciar "
-    "o cambiar de modo.": {
-        "en": "Click the mascot icon (next to the clock) to come back to these settings; right-click to mute or "
-              "switch modes.",
-        "pt": "Clique no ícone do mascote (ao lado do relógio) para voltar a estas configurações; clique com o botão "
-              "direito para silenciar ou mudar de modo."},
     "No se pudo crear el acceso directo de inicio": {"en": "Couldn't create the startup shortcut",
                                                      "pt": "Não foi possível criar o atalho de inicialização"},
     # pestaña Mascota
@@ -272,20 +216,11 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Carmesí": {"en": "Crimson", "pt": "Carmesim"},
     "Bosque": {"en": "Forest", "pt": "Floresta"},
     "Noche": {"en": "Night", "pt": "Noite"},
-    "de {estilo}": {"en": "for {estilo}", "pt": "do {estilo}"},
-    "Cada estilo guarda su propio color: cambiar este no cambia el de los otros.": {
-        "en": "Each style keeps its own color: changing this one doesn't change the others.",
-        "pt": "Cada estilo guarda a própria cor: mudar esta não muda a dos outros."},
-    "Estilo": {"en": "Style", "pt": "Estilo"},
-    "BETA": {"en": "BETA", "pt": "BETA"},
     "Clásico": {"en": "Classic", "pt": "Clássico"},
     "Sakura": {"en": "Sakura", "pt": "Sakura"},
     "Ninja": {"en": "Ninja", "pt": "Ninja"},
     "Robot": {"en": "Robot", "pt": "Robô"},
     "Hamburguesa": {"en": "Burger", "pt": "Hambúrguer"},
-    "Cambia la cara de la mascota y cómo aparece, festeja y se va. El vestuario se mantiene.": {
-        "en": "Changes the mascot's face and how it shows up, celebrates and leaves. The outfit stays.",
-        "pt": "Muda o rosto do mascote e como ele aparece, comemora e vai embora. A roupa continua."},
     "Piel": {"en": "Skin", "pt": "Pele"},
     "Clara": {"en": "Light", "pt": "Clara"},
     "Trigueña": {"en": "Tan", "pt": "Morena clara"},
@@ -296,25 +231,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Mediana": {"en": "Medium", "pt": "Média"},
     "Grande": {"en": "Large", "pt": "Grande"},
     "Enorme": {"en": "Huge", "pt": "Enorme"},
-    "Mascota dibujada": {"en": "Drawn mascot", "pt": "Mascote desenhado"},
-    "Agregar PNG/GIF…": {"en": "Add PNG/GIF…", "pt": "Adicionar PNG/GIF…"},
-    "Quitar": {"en": "Remove", "pt": "Remover"},
-    "Una imagen propia reemplaza a la mascota dibujada en los tres estados (los GIF animados también andan). "
-    "Se guarda una copia en ~/.wavemascot/imagenes.": {
-        "en": "Your own image replaces the drawn mascot in every state (animated GIFs work too). A copy is saved in "
-              "~/.wavemascot/imagenes.",
-        "pt": "Uma imagem própria substitui o mascote desenhado em todos os estados (GIFs animados também "
-              "funcionam). Uma cópia é salva em ~/.wavemascot/imagenes."},
-    "Elegí una imagen para la mascota": {"en": "Choose an image for the mascot", "pt": "Escolha uma imagem para o mascote"},
-    "Imágenes": {"en": "Images", "pt": "Imagens"},
-    "Imagen no válida": {"en": "Invalid image", "pt": "Imagem inválida"},
-    "No pude leer esa imagen. Probá con un PNG o GIF de menos de 20 MB.": {
-        "en": "I couldn't read that image. Try a PNG or GIF under 20 MB.",
-        "pt": "Não consegui ler essa imagem. Tente um PNG ou GIF com menos de 20 MB."},
-    "Quitar imagen": {"en": "Remove image", "pt": "Remover imagem"},
-    "¿Quitar «{nombre}»? Tu archivo original no se toca.": {
-        "en": "Remove “{nombre}”? Your original file is not touched.",
-        "pt": "Remover “{nombre}”? Seu arquivo original não é alterado."},
     # pestaña Vestuario
     "Cabeza": {"en": "Head", "pt": "Cabeça"},
     "Ropa": {"en": "Clothes", "pt": "Roupa"},
@@ -337,11 +253,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Lentes de sol": {"en": "Sunglasses", "pt": "Óculos de sol"},
     "Auriculares": {"en": "Headphones", "pt": "Fones"},
     "Flor": {"en": "Flower", "pt": "Flor"},
-    "Estás usando una imagen propia: elegí cualquier prenda o color para volver a la mascota dibujada.": {
-        "en": "You're using your own image: pick any outfit or color to go back to the drawn mascot.",
-        "pt": "Você está usando uma imagem própria: escolha qualquer roupa ou cor para voltar ao mascote desenhado."},
-    "Al azar": {"en": "Random", "pt": "Aleatório"},
-    "Sacar todo": {"en": "Remove all", "pt": "Tirar tudo"},
 
     # --- instalador ------------------------------------------------------------------
     "Abre los ajustes de {nombre}": {"en": "Opens the {nombre} settings", "pt": "Abre as configurações do {nombre}"},
@@ -429,70 +340,6 @@ TEXTOS: dict[str, dict[str, str]] = {
               "~/.claude/settings.json sem mexer nos que você já tem (antes é salvo um backup)."},
     "No se pudo completar:\n\n{error}": {"en": "Couldn't finish:\n\n{error}", "pt": "Não foi possível concluir:\n\n{error}"},
     "Listo.": {"en": "Done.", "pt": "Pronto."},
-    # --- avisos al celular (Telegram) ----------------------------------------------------
-    "Te manda los avisos a Telegram, con Wave animada: te enterás aunque no estés en la compu. Te escribe el bot "
-    "oficial, @WaveNotificationBot.": {
-        "en": "Sends your notifications to Telegram, with Wave animated: you'll know even when you're away from the "
-              "computer. They come from the official bot, @WaveNotificationBot.",
-        "pt": "Manda os avisos para o Telegram, com o Wave animado: você fica sabendo mesmo longe do computador. "
-              "Quem escreve é o bot oficial, @WaveNotificationBot."},
-    "Conectar con Telegram": {"en": "Connect Telegram", "pt": "Conectar com o Telegram"},
-    "Tu código:": {"en": "Your code:", "pt": "Seu código:"},
-    "Abrir @WaveNotificationBot": {"en": "Open @WaveNotificationBot", "pt": "Abrir @WaveNotificationBot"},
-    "Copiar código": {"en": "Copy code", "pt": "Copiar código"},
-    "Cancelar": {"en": "Cancel", "pt": "Cancelar"},
-    "Se abre Telegram con el código listo: tocá «Iniciar» y listo. También podés escribirle el código al bot. "
-    "Vence en 15 minutos.": {
-        "en": "Telegram opens with the code ready: tap \u201cStart\u201d and you're done. You can also type the "
-              "code to the bot. It expires in 15 minutes.",
-        "pt": "O Telegram abre com o código pronto: toque em \u201cIniciar\u201d e pronto. Você também pode "
-              "escrever o código para o bot. Ele vence em 15 minutos."},
-    "Los avisos pasan por el servidor de WaveMascot para llegar a Telegram; no se guardan. Para dejar de "
-    "recibirlos: Desconectar, o mandale /stop al bot.": {
-        "en": "Notifications go through the WaveMascot server to reach Telegram; they aren't stored. To stop "
-              "them: Disconnect, or send /stop to the bot.",
-        "pt": "Os avisos passam pelo servidor do WaveMascot para chegar ao Telegram; não são guardados. Para "
-              "parar: Desconectar, ou mande /stop para o bot."},
-    "✓ Conectado al Telegram de {nombre}": {"en": "✓ Connected to {nombre}'s Telegram",
-                                            "pt": "✓ Conectado ao Telegram de {nombre}"},
-    "✓ Conectado a Telegram": {"en": "✓ Connected to Telegram", "pt": "✓ Conectado ao Telegram"},
-    "Sin conectar: tocá el botón, se abre Telegram y tocás «Iniciar».": {
-        "en": "Not connected: tap the button, Telegram opens and you tap \u201cStart\u201d.",
-        "pt": "Não conectado: toque no botão, o Telegram abre e você toca em \u201cIniciar\u201d."},
-    "Preparando tu código…": {"en": "Getting your code…", "pt": "Preparando seu código…"},
-    "El código venció. Tocá «Conectar con Telegram» para sacar otro.": {
-        "en": "The code expired. Tap \u201cConnect Telegram\u201d to get a new one.",
-        "pt": "O código venceu. Toque em \u201cConectar com o Telegram\u201d para gerar outro."},
-    "Esperando que le mandes el código al bot…": {"en": "Waiting for you to send the code to the bot…",
-                                                  "pt": "Esperando você mandar o código para o bot…"},
-    "No pude conectarme con el servidor de WaveMascot ({error}). Probá de nuevo en un rato.": {
-        "en": "Couldn't reach the WaveMascot server ({error}). Try again in a while.",
-        "pt": "Não consegui falar com o servidor do WaveMascot ({error}). Tente de novo daqui a pouco."},
-    "Telegram se desconectó (¿le mandaste /stop al bot?). Conectalo de nuevo cuando quieras.": {
-        "en": "Telegram got disconnected (did you send /stop to the bot?). Connect it again whenever you want.",
-        "pt": "O Telegram foi desconectado (você mandou /stop para o bot?). Conecte de novo quando quiser."},
-    "¿Dejar de mandar avisos a Telegram? Podés volver a conectarlo cuando quieras.": {
-        "en": "Stop sending notifications to Telegram? You can connect it again anytime.",
-        "pt": "Parar de mandar avisos para o Telegram? Você pode conectar de novo quando quiser."},
-    "Celular": {"en": "Phone", "pt": "Celular"},
-    "Telegram": {"en": "Telegram", "pt": "Telegram"},
-    "Mandarme los avisos a Telegram": {"en": "Send my notifications to Telegram", "pt": "Mandar os avisos para o Telegram"},
-    "Mandar un aviso de prueba": {"en": "Send a test notification", "pt": "Mandar um aviso de teste"},
-    "Desconectar": {"en": "Disconnect", "pt": "Desconectar"},
-    "Solo si no estoy usando la compu": {"en": "Only when I'm not using the computer",
-                                         "pt": "Só quando eu não estiver usando o computador"},
-    "Sin tocar el mouse ni el teclado por": {"en": "No mouse or keyboard for", "pt": "Sem mexer no mouse nem no teclado por"},
-    "Si estás en la compu te avisa solo la mascota, así no te llega todo dos veces. El silencio y el «no molestar» "
-    "también valen para Telegram.": {
-        "en": "When you're at the computer only the mascot lets you know, so you don't get everything twice. "
-              "Mute and Do Not Disturb apply to Telegram too.",
-        "pt": "Se você estiver no computador, só o mascote avisa, assim nada chega duas vezes. O silêncio e o "
-              "\u201cnão perturbe\u201d também valem para o Telegram."},
-    "Con Wave animada (GIF)": {"en": "With Wave animated (GIF)", "pt": "Com o Wave animado (GIF)"},
-    "✓ Mensaje enviado: mirá tu Telegram.": {"en": "✓ Message sent: check your Telegram.",
-                                            "pt": "✓ Mensagem enviada: olhe o seu Telegram."},
-    "No se pudo mandar ({error}).": {"en": "Couldn't send it ({error}).", "pt": "Não foi possível mandar ({error})."},
-    "Mandando…": {"en": "Sending…", "pt": "Mandando…"},
     # --- versiones nuevas (actualizacion.py) -----------------------------------------------
     "¡Hay una versión nueva de WaveMascot!": {"en": "There's a new version of WaveMascot!",
                                               "pt": "Tem uma versão nova do WaveMascot!"},
@@ -536,10 +383,8 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Tenés la versión {version}. No pude buscar si hay una nueva ({error}).": {
         "en": "You have version {version}. Couldn't check for a new one ({error}).",
         "pt": "Você tem a versão {version}. Não consegui procurar uma nova ({error})."},
-    # --- permisos desde Telegram --------------------------------------------------------------
+    # --- permisos -----------------------------------------------------------------------------
     "Permisos": {"en": "Permissions", "pt": "Permissões"},
-    "Permitido desde Telegram ✓": {"en": "Allowed from Telegram ✓", "pt": "Permitido pelo Telegram ✓"},
-    "Denegado desde Telegram": {"en": "Denied from Telegram", "pt": "Negado pelo Telegram"},
     # Uso (paneles.py)
     "Analizando…": {
         "en": "Analyzing…",
@@ -589,9 +434,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Al pasar el mouse': {
         "en": 'On hover',
         "pt": 'Ao passar o mouse'},
-    'Al pie, con un clic se abre la sección Uso.': {
-        "en": 'At the bottom; one click opens the Usage section.',
-        "pt": 'No rodapé; um clique abre a seção Uso.'},
     'Cantidad de sesiones': {
         "en": 'Number of sessions',
         "pt": 'Quantidade de sessões'},
@@ -616,12 +458,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Esconderla si no hay ningún chat activo': {
         "en": 'Hide it when no chat is active',
         "pt": 'Escondê-la se nenhum chat estiver ativo'},
-    'También si Claude está cerrado. Vuelve sola apenas un chat se mueve.': {
-        "en": 'Also when Claude is closed. It comes back on its own as soon as a chat moves.',
-        "pt": 'Também se o Claude estiver fechado. Volta sozinha assim que um chat se mexer.'},
-    'La pastilla de vidrio con tus sesiones de Claude Code: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.': {
-        "en": 'The glass pill with your Claude Code sessions: it expands to show the details and you can drag it to any edge of the screen. Changes apply instantly.',
-        "pt": 'A pílula de vidro com suas sessões do Claude Code: se estica para ver os detalhes e dá para arrastá-la para qualquer borda da tela. As mudanças aparecem na hora.'},
     'Achicarla a una rayita si no hay nada que mirar': {
         "en": 'Shrink it to a thin line when there is nothing to see',
         "pt": 'Encolhê-la a um risquinho quando não há nada para ver'},
@@ -631,9 +467,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Los ojos de tu mascota': {
         "en": "Your mascot's eyes",
         "pt": 'Os olhos do seu mascote'},
-    'Los ojos siguen al mouse': {
-        "en": 'The eyes follow the mouse',
-        "pt": 'Os olhos seguem o mouse'},
     'Mostrar la Dynamic Island': {
         "en": 'Show the Dynamic Island',
         "pt": 'Mostrar a Dynamic Island'},
@@ -677,15 +510,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Quitaste las sesiones en espera: vuelven solas si se mueven': {
         "en": 'You removed the waiting sessions: they come back on their own if they move',
         "pt": 'Você tirou as sessões em espera: elas voltam sozinhas se se mexerem'},
-    'No hay sesiones de Claude Code en la última media hora': {
-        "en": 'No Claude Code sessions in the last half hour',
-        "pt": 'Nenhuma sessão do Claude Code na última meia hora'},
     'Pensando {tiempo}': {
         "en": 'Thinking {tiempo}',
         "pt": 'Pensando {tiempo}'},
-    'Sesiones de Claude Code': {
-        "en": 'Claude Code sessions',
-        "pt": 'Sessões do Claude Code'},
     'Sin sesiones activas': {
         "en": 'No active sessions',
         "pt": 'Sem sessões ativas'},
@@ -887,4 +714,137 @@ TEXTOS: dict[str, dict[str, str]] = {
     '1 propio': {
         "en": '1 of its own',
         "pt": '1 próprio'},
+    "Esperar mi respuesta a un permiso": {"en": "Wait for my answer to a permission", "pt": "Esperar minha resposta a uma permissão"},
+    "Silencia todos los avisos (pantalla y sonido) hasta que lo apagues": {"en": "Mutes every notification (screen and sound) until you turn it off", "pt": "Silencia todos os avisos (tela e som) até você desligar"},
+    "Así no te va a llegar ningún aviso: la Dynamic Island y la mascota están apagadas.": {"en": "You won't get any notifications like this: both the Dynamic Island and the mascot are off.", "pt": "Assim nenhum aviso vai chegar: a Dynamic Island e a mascote estão desligadas."},
+    "Cada estilo guarda su propio color. También son los de los ojos de la Dynamic Island y los de esta ventana.": {"en": "Each style keeps its own color. They're also used for the Dynamic Island's eyes and for this window.", "pt": "Cada estilo guarda a sua própria cor. Também valem para os olhos da Dynamic Island e para esta janela."},
+    "Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes o silenciar los avisos.": {"en": "Click the mascot icon (in the menu bar) to get back to these settings or to mute notifications.", "pt": "Clique no ícone da mascote (na barra de menus) para voltar a estes ajustes ou silenciar os avisos."},
+    "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho para silenciar los avisos.": {"en": "Click the mascot icon (next to the clock) to get back to these settings; right-click to mute notifications.", "pt": "Clique no ícone da mascote (ao lado do relógio) para voltar a estes ajustes; clique com o botão direito para silenciar os avisos."},
+    "Dynamic Island: la isla se estira con el aviso y la mascota queda apagada. Mascota o Las dos: la mascota se prende.": {"en": "Dynamic Island: the island stretches to show the notification and the mascot is turned off. Mascot or Both: the mascot turns on.", "pt": "Dynamic Island: a ilha se estica com o aviso e o mascote fica desligado. Mascote ou Os dois: o mascote é ligado."},
+    "Estilo y color": {"en": "Style and color", "pt": "Estilo e cor"},
+    "La pastilla se alarga con Permitir y Denegar.": {"en": "The pill grows to show Allow and Deny.", "pt": "A pílula se alonga com Permitir e Negar."},
+    "Mostrar el último mensaje de Claude": {"en": "Show Claude's last message", "pt": "Mostrar a última mensagem do Claude"},
+    "Mostrar la mascota": {"en": "Show the mascot", "pt": "Mostrar a mascote"},
+    "Prendé la Dynamic Island o la mascota para ver el aviso": {"en": "Turn on the Dynamic Island or the mascot to see it", "pt": "Ligue a Dynamic Island ou a mascote para ver o aviso"},
+    "Un personaje que aparece en una esquina con cada aviso. Apagada no sale nunca: los avisos y los permisos quedan en la Dynamic Island.": {"en": "A character that pops up in a corner with each notification. When off it never shows: notifications and permissions stay in the Dynamic Island.", "pt": "Um personagem que aparece em um canto a cada aviso. Desligada, nunca aparece: os avisos e as permissões ficam na Dynamic Island."},
+    "¿Volver a los valores por defecto?": {"en": "Go back to the default settings?", "pt": "Voltar aos valores padrão?"},
+    "Anda solo: usa los hooks de Claude Code": {"en": "Works on its own: it uses Claude Code's hooks", "pt": "Funciona sozinho: usa os hooks do Claude Code"},
+    "Claude Code": {"en": "Claude Code", "pt": "Claude Code"},
+    "Codex": {"en": "Codex", "pt": "Codex"},
+    "Cursor": {"en": "Cursor", "pt": "Cursor"},
+    "Codex conectado ({ruta}): la próxima vez que lo abras escribí /hooks y aprobá los de WaveMascot": {"en": "Codex connected ({ruta}): next time you open it, type /hooks and approve WaveMascot's", "pt": "Codex conectado ({ruta}): na próxima vez que abrir, digite /hooks e aprove os do WaveMascot"},
+    "Codex ya estaba conectado": {"en": "Codex was already connected", "pt": "O Codex já estava conectado"},
+    "Con qué anda": {"en": "Works with", "pt": "Funciona com"},
+    "Conectado": {"en": "Connected", "pt": "Conectado"},
+    "Conectado. Los permisos se contestan en Cursor.": {"en": "Connected. Permissions are answered in Cursor.", "pt": "Conectado. As permissões são respondidas no Cursor."},
+    "Conectar": {"en": "Connect", "pt": "Conectar"},
+    "Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se contestan en la terminal. Cursor no deja contestar sus permisos desde afuera.": {"en": "When Claude Code or Codex ask for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Questions are answered in the terminal. Cursor doesn't let other apps answer its permissions.", "pt": "Quando o Claude Code ou o Codex pedem permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se não escolher a tempo, o terminal decide. As perguntas são respondidas no terminal. O Cursor não deixa responder as permissões dele de fora."},
+    "El de Claude Code, al pie: con un clic se abre la sección Uso.": {"en": "Claude Code's, at the bottom: click it to open the Usage section.", "pt": "O do Claude Code, no rodapé: com um clique abre a seção Uso."},
+    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí).": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there).", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá)."},
+    "Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot": {"en": "One step left: open Codex, type /hooks and approve WaveMascot's", "pt": "Falta um passo: abra o Codex, digite /hooks e aprove os do WaveMascot"},
+    "La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.": {"en": "The glass pill with your Claude Code, Codex and Cursor sessions: it stretches to show the details and you can drag it to any edge of the screen. Changes show instantly.", "pt": "A pílula de vidro com suas sessões do Claude Code, Codex e Cursor: ela se estica para mostrar os detalhes e pode ser arrastada para qualquer borda da tela. As mudanças aparecem na hora."},
+    "No está instalado en esta computadora": {"en": "Not installed on this computer", "pt": "Não está instalado neste computador"},
+    "No hay sesiones en la última media hora": {"en": "No sessions in the last half hour", "pt": "Nenhuma sessão na última meia hora"},
+    "Sin conectar": {"en": "Not connected", "pt": "Não conectado"},
+    "Sin conectar: volvé a instalar WaveMascot": {"en": "Not connected: reinstall WaveMascot", "pt": "Não conectado: reinstale o WaveMascot"},
+    "También si está todo cerrado. Vuelve sola apenas un chat se mueve.": {"en": "Even if everything is closed. It comes back as soon as a chat moves.", "pt": "Também se tudo estiver fechado. Volta sozinha assim que um chat se move."},
+    "no se pudieron quitar los hooks de Codex: {error}": {"en": "couldn't remove Codex's hooks: {error}", "pt": "não foi possível remover os hooks do Codex: {error}"},
+    "no se pudo conectar con Codex: {error}": {"en": "couldn't connect to Codex: {error}", "pt": "não foi possível conectar com o Codex: {error}"},
+    "Borrar {archivo}": {"en": "Delete {archivo}", "pt": "Apagar {archivo}"},
+    "extensión de GNOME instalada: cerrá la sesión y volvé a entrar para que se cargue": {
+        "en": "GNOME extension installed: log out and back in to load it",
+        "pt": "extensão do GNOME instalada: saia da sessão e entre de novo para carregá-la"},
+    "no se pudo prender la extensión de GNOME: prendela desde la app Extensiones": {
+        "en": "could not turn on the GNOME extension: turn it on in the Extensions app",
+        "pt": "não foi possível ativar a extensão do GNOME: ative-a no app Extensões"},
+    "no se pudo instalar la extensión de GNOME: {error}": {
+        "en": "could not install the GNOME extension: {error}",
+        "pt": "não foi possível instalar a extensão do GNOME: {error}"},
+    "extensión de GNOME borrada": {"en": "GNOME extension deleted", "pt": "extensão do GNOME apagada"},
+    "\"{nombre}\" en el menú de aplicaciones": {"en": "\"{nombre}\" in the applications menu", "pt": "\"{nombre}\" no menu de aplicativos"},
+    "[S/n] ": {"en": "[Y/n] ", "pt": "[S/n] "},
+    "arranca al iniciar sesión": {"en": "starts at login", "pt": "inicia com a sessão"},
+    # Tu semana con Claude (wrapped.py)
+    "Ver tu semana": {"en": "See your week", "pt": "Ver sua semana"},
+    "Avisarme los lunes cuando mi semana está lista": {"en": "Tell me on Mondays when my week is ready", "pt": "Me avisar às segundas quando minha semana estiver pronta"},
+    "Tu semana con Claude": {"en": "Your week with Claude", "pt": "Sua semana com o Claude"},
+    "Mi semana con Claude": {"en": "My week with Claude", "pt": "Minha semana com o Claude"},
+    "Tocá para verla": {"en": "Click to see it", "pt": "Toque para ver"},
+    "enero": {"en": "January", "pt": "janeiro"},
+    "febrero": {"en": "February", "pt": "fevereiro"},
+    "marzo": {"en": "March", "pt": "março"},
+    "abril": {"en": "April", "pt": "abril"},
+    "mayo": {"en": "May", "pt": "maio"},
+    "junio": {"en": "June", "pt": "junho"},
+    "julio": {"en": "July", "pt": "julho"},
+    "agosto": {"en": "August", "pt": "agosto"},
+    "septiembre": {"en": "September", "pt": "setembro"},
+    "octubre": {"en": "October", "pt": "outubro"},
+    "noviembre": {"en": "November", "pt": "novembro"},
+    "diciembre": {"en": "December", "pt": "dezembro"},
+    "Trasnochás: a esta hora solo quedan vos y Claude.": {"en": "Burning the midnight oil: just you and Claude at this hour.", "pt": "Virando a noite: a esta hora só restam você e o Claude."},
+    "Arrancás temprano: antes del primer café ya hay algo andando.": {"en": "Early start: something's already running before the first coffee.", "pt": "Você começa cedo: antes do primeiro café já tem algo rodando."},
+    "Sos del turno mañana: lo importante sale antes de almorzar.": {"en": "You're on the morning shift: the big things ship before lunch.", "pt": "Você é do turno da manhã: o importante sai antes do almoço."},
+    "Sos de la siesta corta: después de almorzar, a full.": {"en": "No time for naps: right after lunch, full speed.", "pt": "Nada de soneca: depois do almoço, a todo vapor."},
+    "Sos del turno tarde: cuando otros cierran la compu, vos seguís.": {"en": "You're on the late shift: others close their laptops, you keep going.", "pt": "Você é do turno da tarde: quando os outros fecham o notebook, você continua."},
+    "Sos del turno noche: de noche se programa mejor.": {"en": "You're on the night shift: code comes out better after dark.", "pt": "Você é do turno da noite: à noite se programa melhor."},
+    "{a} – {b} {mes}": {"en": "{mes} {a} – {b}", "pt": "{a} – {b} {mes}"},
+    "{a} {mes} – {b} {mes2}": {"en": "{mes} {a} – {mes2} {b}", "pt": "{a} {mes} – {b} {mes2}"},
+    "Del {a} al {b} de {mes}": {"en": "{mes} {a} to {b}", "pt": "De {a} a {b} de {mes}"},
+    "Del {a} de {mes} al {b} de {mes2}": {"en": "{mes} {a} to {mes2} {b}", "pt": "De {a} de {mes} a {b} de {mes2}"},
+    "de tokens.": {"en": "tokens.", "pt": "de tokens."},
+    "de tokens: {n} veces los de la semana anterior.": {"en": "tokens: {n} times the week before.", "pt": "de tokens: {n} vezes os da semana anterior."},
+    "de tokens, casi igual que la semana anterior.": {"en": "tokens, about the same as the week before.", "pt": "de tokens, quase igual à semana anterior."},
+    "de tokens: un {p} % más que la semana anterior.": {"en": "tokens: {p}% more than the week before.", "pt": "de tokens: {p}% a mais que na semana anterior."},
+    "de tokens: un {p} % menos que la semana anterior.": {"en": "tokens: {p}% less than the week before.", "pt": "de tokens: {p}% a menos que na semana anterior."},
+    "Claude trabajó para vos": {"en": "Claude worked for you", "pt": "O Claude trabalhou para você"},
+    "hora": {"en": "hour", "pt": "hora"},
+    "horas": {"en": "hours", "pt": "horas"},
+    "minuto": {"en": "minute", "pt": "minuto"},
+    "minutos": {"en": "minutes", "pt": "minutos"},
+    "y 1 minuto, en {n} pedidos.": {"en": "and 1 minute, over {n} requests.", "pt": "e 1 minuto, em {n} pedidos."},
+    "y {m} minutos, en {n} pedidos.": {"en": "and {m} minutes, over {n} requests.", "pt": "e {m} minutos, em {n} pedidos."},
+    "en {n} pedidos.": {"en": "over {n} requests.", "pt": "em {n} pedidos."},
+    "LMMJVSD": {"en": "MTWTFSS", "pt": "STQQSSD"},
+    "Gastaste": {"en": "You used", "pt": "Você gastou"},
+    "millón": {"en": "million", "pt": "milhão"},
+    "millones": {"en": "million", "pt": "milhões"},
+    "mil": {"en": "thousand", "pt": "mil"},
+    "esta": {"en": "this one", "pt": "esta"},
+    "la anterior": {"en": "the one before", "pt": "a anterior"},
+    "Tu hora pico": {"en": "Your peak hour", "pt": "Sua hora de pico"},
+    "Tu compañero de la semana": {"en": "Your partner this week", "pt": "Seu parceiro da semana"},
+    "Se llevó el {p} % de tus tokens.": {"en": "It took {p}% of your tokens.", "pt": "Ficou com {p}% dos seus tokens."},
+    "Tu proyecto de la semana": {"en": "Your project of the week", "pt": "Seu projeto da semana"},
+    "{tiempo}: {p} de cada 100 minutos fueron para él.": {"en": "{tiempo}: {p} out of every 100 minutes went to it.", "pt": "{tiempo}: {p} de cada 100 minutos foram para ele."},
+    "Tu pedido más largo": {"en": "Your longest request", "pt": "Seu pedido mais longo"},
+    "en un solo pedido, en el chat": {"en": "on a single request, in the chat", "pt": "em um só pedido, no chat"},
+    "en un solo pedido.": {"en": "on a single request.", "pt": "em um só pedido."},
+    "Guardar imagen": {"en": "Save image", "pt": "Salvar imagem"},
+    "de trabajo": {"en": "of work", "pt": "de trabalho"},
+    "tokens": {"en": "tokens", "pt": "tokens"},
+    "pedidos": {"en": "requests", "pt": "pedidos"},
+    "chat": {"en": "chat", "pt": "chat"},
+    "chats": {"en": "chats", "pt": "chats"},
+    "hora pico": {"en": "peak hour", "pt": "hora de pico"},
+    "por día": {"en": "per day", "pt": "por dia"},
+    "a esa hora": {"en": "at that hour", "pt": "nessa hora"},
+    "en total": {"en": "in total", "pt": "no total"},
+    "Compartí tu semana": {"en": "Share your week", "pt": "Compartilhe sua semana"},
+    "{red}: la imagen se pega sola. Si no, Ctrl + V.": {"en": "{red}: the image is pasted for you. If not, Ctrl + V.", "pt": "{red}: a imagem é colada sozinha. Se não, Ctrl + V."},
+    "{red}: pegá la imagen con {teclas}.": {"en": "{red}: paste the image with {teclas}.", "pt": "{red}: cole a imagem com {teclas}."},
+    "Guardada. Tocá para abrir la carpeta": {"en": "Saved. Click to open the folder", "pt": "Salva. Clique para abrir a pasta"},
+    "Copiar imagen": {"en": "Copy image", "pt": "Copiar imagem"},
+    "Imagen copiada": {"en": "Image copied", "pt": "Imagem copiada"},
+    "Mostrar mi proyecto": {"en": "Show my project", "pt": "Mostrar meu projeto"},
+    "Mi semana con Claude, contada por WaveMascot:": {"en": "My week with Claude, told by WaveMascot:", "pt": "Minha semana com o Claude, contada pelo WaveMascot:"},
+    "días activos": {"en": "active days", "pt": "dias ativos"},
+    "el más largo": {"en": "the longest", "pt": "o mais longo"},
+    "Con {modelo}": {"en": "With {modelo}", "pt": "Com {modelo}"},
+    "Hecho con WaveMascot": {"en": "Made with WaveMascot", "pt": "Feito com WaveMascot"},
+    "Todavía no hay una semana para contar": {"en": "There isn't a week to tell yet", "pt": "Ainda não há uma semana para contar"},
+    "Usá Claude Code esta semana y el lunes la tenés lista.": {"en": "Use Claude Code this week and it will be ready on Monday.", "pt": "Use o Claude Code esta semana e na segunda ela estará pronta."},
+    "Juntando tu semana…": {"en": "Putting your week together…", "pt": "Juntando sua semana…"},
+    "Clic o flechas para pasar · Esc para cerrar": {"en": "Click or arrow keys to move · Esc to close", "pt": "Clique ou setas para passar · Esc para fechar"},
+    "semana": {"en": "week", "pt": "semana"},
 }

@@ -153,6 +153,8 @@ class Informe(unittest.TestCase):
         self.assertFalse(e.resumen_sano({"tramos": {"1": {"m": [1, 2, 3]}}, "turnos": []}))
         self.assertFalse(e.resumen_sano({"tramos": {}, "turnos": [[1]]}))
         self.assertTrue(e.resumen_sano({"tramos": {"1": {"m": [1, 2, 3, 4]}}, "turnos": [[1.0, 2.0]]}))
+        for turno in ([None, 5], ["a", 5], [float("nan"), 5]):  # se descarta y se relee, no rompe Uso ni la semana
+            self.assertFalse(e.resumen_sano({"tramos": {}, "turnos": [turno]}))
 
     def test_seis_meses_contra_los_seis_anteriores(self):
         self.assertGreaterEqual(self.analisis().dias * 86400, 2 * e.LAPSOS["180d"][0])

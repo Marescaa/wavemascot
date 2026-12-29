@@ -14,6 +14,7 @@ leyendo solo lo nuevo de cada transcript; acá solo se dibuja.
 from __future__ import annotations
 
 import math
+import os
 import threading
 from datetime import datetime, timedelta
 
@@ -51,7 +52,7 @@ def con_alfa(color, alfa: float) -> QColor:
 
 def letra(px: float, peso: QFont.Weight = QFont.Weight.Normal) -> QFont:
     fuente = QFont(QApplication.font())
-    if not m.MAC:
+    if os.name == "nt":
         fuente.setFamily("Segoe UI")
     fuente.setPixelSize(round(px))
     fuente.setWeight(peso)
@@ -763,6 +764,7 @@ class Uso(QWidget):
         arriba.addStretch(1)
         self.vivo = EnVivo()
         arriba.addWidget(self.vivo)
+        self.arriba = arriba  # ajustes.py le suma el botón de "Tu semana"
         caja.addLayout(arriba)
         self.curva = Area()
         self.dona = Dona(t("Modelos"))
@@ -794,6 +796,7 @@ class Uso(QWidget):
         if angosta == self.angosta:
             return
         self.angosta = angosta
+        self.vivo.setVisible(not angosta)  # le deja el lugar al botón de "Tu semana"
         for w in (self.curva, self.datos, self.derecha):
             self.rejilla.removeWidget(w)
         self.rejilla.addWidget(self.curva, 0, 0)

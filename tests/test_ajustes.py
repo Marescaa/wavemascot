@@ -1,0 +1,221 @@
+"""La ventana de ajustes, armada fuera de pantalla: quién avisa, la mascota, los permisos y Proyectos."""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+try:
+    from PyQt6.QtCore import QPointF, Qt
+    from PyQt6.QtWidgets import QApplication
+except ImportError:  # sin PyQt6 no hay nada que probar
+    QApplication = None
+
+
+@unittest.skipIf(QApplication is None, "falta PyQt6")
+class Ventana(unittest.TestCase):
+    # No se destruyen: con varias ventanas borradas en el mismo proceso, el recolector de Python 3.14 a veces cortaba
+    # todo con un acceso inválido adentro de PyQt. La app abre una sola y termina con ella.
+    abiertas = []
+
+    @classmethod
+    def setUpClass(cls):
+        import ajustes
+        import animacion
+        cls.ajustes, cls.m, cls.animacion = ajustes, ajustes.m, animacion
+        cls.app = QApplication.instance() or QApplication([])
+        # El estilo, una sola vez: si no, cada ventana nueva recalcula el de todas las de antes.
+        ajustes.aplicar_tema("oscuro", "clasico")
+        parche = mock.patch.object(ajustes, "aplicar_tema")
+        parche.start()
+        cls.addClassCleanup(parche.stop)
+
+    def setUp(self):
+        """Nada de lo tuyo: otra config, sin red, sin leer transcripts ni repos y sin abrir ningún programa."""
+        carpeta = Path(tempfile.mkdtemp(prefix="wave-ajustes-"))
+        self.ruta = carpeta / "config.json"
+        defectos = self.m.cargar_config.__defaults__, self.m.guardar_config.__defaults__
+        self.m.cargar_config.__defaults__ = self.m.guardar_config.__defaults__ = (self.ruta,)
+        self.addCleanup(lambda: (setattr(self.m.cargar_config, "__defaults__", defectos[0]),
+                                 setattr(self.m.guardar_config, "__defaults__", defectos[1])))
+        self.pedidos = []  # las lecturas de repos que de verdad arrancaron: (github, forzar)
+        for parche in (mock.patch.object(self.m, "CONFIG_DIR", carpeta), mock.patch.object(self.m, "CONFIG", self.ruta),
+                       mock.patch.object(self.m, "log"), mock.patch.object(self.m, "lanzar_desacoplado"),
+                       mock.patch.object(self.ajustes.Ajustes, "buscar_version"),
+                       mock.patch.object(self.ajustes.Ajustes, "programar_uso"),
+                       mock.patch.object(self.ajustes.proyectos.Revisor, "correr",
+                                         lambda revisor, *pedido: self.pedidos.append(pedido)),
+                       mock.patch.object(self.ajustes.bandeja, "inicio_automatico", return_value=False),
+                       mock.patch.object(self.animacion, "_reducir", True)):
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    def abrir(self, **config):
+        self.ruta.write_text(json.dumps(config), encoding="utf-8")
+        ventana = self.ajustes.Ajustes()
+        ventana.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        ventana.resize(1080, 760)
+        ventana.show()
+        self.app.processEvents()
+
+        def cerrar():
+            for timer in (ventana.timer_guardar, ventana.timer_modo, ventana.timer_proyectos):
+                timer.stop()
+            ventana.close()
+            self.abiertas.append(ventana)
+            self.app.processEvents()
+        self.addCleanup(cerrar)
+        return ventana
+
+    def guardado(self):
+        datos = json.loads(self.ruta.read_text(encoding="utf-8"))
+        return datos["mascota"], datos["avisos_en"], datos["barra"]["activa"]
+
+    def tocar(self, ventana, clave):
+        ventana.seg_avisos_en.tocar(ventana.seg_avisos_en.claves.index(clave))
+
+    def ir_a(self, ventana, clave):
+        ventana.ir_a(list(self.ajustes.PAGINAS).index(clave), animar=False)
+        self.app.processEvents()
+
+    def test_solo_la_isla_apaga_la_mascota(self):
+        ventana = self.abrir(mascota=True, avisos_en="ambas")
+        self.assertTrue(ventana.mascota.isChecked())
+        self.tocar(ventana, "isla")
+        self.assertFalse(ventana.mascota.isChecked())
+        self.assertEqual(self.guardado(), (False, "isla", True))
+        self.tocar(ventana, "mascota")
+        self.assertTrue(ventana.mascota.isChecked())
+        self.assertEqual(self.guardado(), (True, "mascota", True))
+
+    def test_al_abrir_con_solo_la_isla_ya_esta_apagada(self):
+        for config in ({"avisos_en": "isla"}, {"avisos_en": "isla", "mascota": True}, {"avisos_en": "isla", "mascota": False}):
+            ventana = self.abrir(**config)
+            self.assertFalse(ventana.mascota.isChecked(), config)
+            self.assertEqual(ventana.seg_avisos_en.actual, "isla")
+
+    def test_apagar_la_mascota_deja_quien_avisa_a_la_vista(self):
+        ventana = self.abrir(mascota=True, avisos_en="mascota")
+        ventana.mascota.setChecked(False)
+        self.assertEqual(ventana.seg_avisos_en.actual, "isla")
+        self.assertTrue(ventana.seg_avisos_en.isVisible())
+        ventana.mascota.setChecked(True)
+        self.assertEqual(ventana.seg_avisos_en.actual, "ambas")
+
+    def test_sin_isla_avisa_la_mascota_y_elegirla_la_prende(self):
+        ventana = self.abrir(mascota=True, avisos_en="ambas", barra={"activa": False})
+        self.assertEqual(ventana.seg_avisos_en.actual, "mascota")
+        self.tocar(ventana, "isla")
+        self.assertTrue(ventana.isla["activa"].isChecked())
+        self.assertEqual(self.guardado(), (False, "isla", True))
+
+    def test_la_vista_previa_muestra_quien_avisa(self):
+        ventana = self.abrir(mascota=True, avisos_en="ambas")
+        self.assertEqual(ventana.vista.donde, "ambas")
+        ventana.isla["activa"].setChecked(False)
+        self.assertEqual((ventana.seg_avisos_en.actual, ventana.vista.donde), ("mascota", "mascota"))
+
+    def test_un_guardado_pendiente_no_pisa_lo_del_icono(self):
+        ventana = self.abrir(mascota=True, avisos_en="ambas")
+        ventana.duracion.setValue(9)  # queda por guardarse
+        disco = self.m.cargar_config()
+        self.m.prender_mascota(disco, False)
+        self.m.guardar_config(disco)
+        ventana.guardar()
+        self.assertEqual(self.guardado(), (False, "isla", True))
+        self.assertEqual(self.m.cargar_config()["duracion"], 9)
+        self.assertFalse(ventana.mascota.isChecked())
+        self.assertEqual(ventana.seg_avisos_en.actual, "isla")
+
+    def test_con_todo_apagado_tocar_la_isla_la_prende(self):
+        ventana = self.abrir(mascota=False, barra={"activa": False})
+        self.assertTrue(ventana.sin_avisos.isVisible())
+        self.tocar(ventana, "isla")
+        self.assertFalse(ventana.sin_avisos.isVisible())
+        self.assertEqual(self.guardado(), (False, "isla", True))
+
+    def test_lo_que_cambia_el_icono_se_refleja(self):
+        ventana = self.abrir(mascota=True, avisos_en="ambas")
+        disco = self.m.cargar_config()
+        self.m.prender_mascota(disco, False)
+        self.m.guardar_config(disco)
+        ventana.sincronizar()
+        self.assertFalse(ventana.mascota.isChecked())
+        self.assertEqual(ventana.seg_avisos_en.actual, "isla")
+
+    def test_cada_permiso_en_su_seccion(self):
+        self.assertNotIn("permisos", self.ajustes.PAGINAS)
+        ventana = self.abrir(mascota=False)
+        self.ir_a(ventana, "isla")
+        self.assertTrue(ventana.isla["permisos"].isVisible())
+        self.ir_a(ventana, "mascota")
+        self.assertTrue(ventana.fila_permisos.isVisible())  # apagada la mascota no desaparece: queda gris
+        self.assertFalse(ventana.fila_permisos.isEnabled())
+        self.assertFalse(ventana.permisos.isChecked())
+        ventana.mascota.setChecked(True)
+        self.assertTrue(ventana.fila_permisos.isEnabled())
+        self.assertTrue(ventana.permisos.isChecked())  # vuelve a lo que habías elegido
+
+    def test_proyectos_apagado_no_lee_ni_va_a_la_red(self):
+        ventana = self.abrir(proyectos={"activo": False})
+        self.ir_a(ventana, "proyectos")
+        ventana.revisar_proyectos()
+        ventana.proyectos.revisar.emit()  # la flechita de "preguntar a GitHub ahora"
+        self.assertEqual(self.pedidos, [])
+        self.assertFalse(ventana.timer_proyectos.isActive())
+        self.assertFalse(ventana.proyectos.isVisible())
+        ventana.seguir_proyectos.setChecked(True)
+        self.assertTrue(ventana.proyectos.isVisible())
+        self.assertTrue(ventana.timer_proyectos.isActive())
+        self.assertEqual(self.pedidos, [(False, False)])
+        ventana.seguir_proyectos.setChecked(False)
+        self.assertFalse(ventana.timer_proyectos.isActive())
+        ventana.guardar()
+        self.assertFalse(self.m.cargar_config()["proyectos"]["activo"])
+
+    def test_apagarlo_corta_lo_que_estaba_leyendo(self):
+        revisor = self.ajustes.proyectos.Revisor()
+        avisos = []
+        revisor.listo.connect(avisos.append)
+        revisor.pedir()
+        revisor.pedir(forzar=True)  # espera su turno
+        revisor.prender(False)
+        self.assertTrue(revisor.proyectos.cancelado())
+        self.assertIsNone(revisor.pendiente)
+        revisor.avisar(revisor.listo, {"repos": [], "error": ""})
+        self.assertEqual(avisos, [])
+        revisor.prender(True)
+        self.assertFalse(revisor.proyectos.cancelado())
+
+    def test_avanzado_se_resalta_entero(self):
+        ventana = self.abrir()
+        cabecera = next(c for c in ventana.findChildren(self.ajustes.CabeceraDesplegable) if c.isVisible())
+        forma, alto, ancho = cabecera.forma_resaltada(), cabecera.height(), cabecera.width()
+        self.assertEqual(cabecera.size(), cabecera.parentWidget().size())  # cerrada, es toda la tarjeta
+        for x, y in ((1.5, alto / 2), (ancho - 1.5, alto / 2), (ancho / 2, 1.5), (ancho / 2, alto - 1.5)):
+            self.assertTrue(forma.contains(QPointF(x, y)), (x, y))
+        for x, y in ((1, 1), (ancho - 1, 1), (1, alto - 1), (ancho - 1, alto - 1)):  # las esquinas, redondas
+            self.assertFalse(forma.contains(QPointF(x, y)), (x, y))
+        cabecera.girar(1.0)  # abierta: lo de abajo sigue con las filas
+        self.assertTrue(cabecera.forma_resaltada().contains(QPointF(1, alto - 1)))
+
+    def test_tu_semana(self):
+        ventana = self.abrir(uso={"lapso": "hoy", "avisar_semana": False})
+        self.assertFalse(ventana.op_semana.isChecked())
+        self.ir_a(ventana, "uso")
+        self.assertTrue(ventana.op_semana.isVisible() and ventana.boton_semana.isVisible())
+        ventana.op_semana.setChecked(True)
+        ventana.guardar()
+        self.assertTrue(self.m.cargar_config()["uso"]["avisar_semana"])
+        ventana.boton_semana.click()
+        self.assertTrue(self.m.lanzar_desacoplado.call_args[0][0][0].endswith("wrapped.py"))
+
+
+if __name__ == "__main__":
+    unittest.main()

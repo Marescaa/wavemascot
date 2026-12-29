@@ -17,6 +17,7 @@ import json
 import os
 import platform
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,9 @@ def archivo_para_esta_compu(nombres: list[str]) -> str:
     if m.MAC:
         chip = "AppleSilicon" if platform.machine().lower() in ("arm64", "aarch64") else "Intel"
         return next((n for n in nombres if chip in n and n.endswith(".dmg")), "")
+    if m.LINUX:
+        chip = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+        return next((n for n in nombres if n == f"WaveMascot-Linux-{chip}.tar.gz"), "")
     return "WaveMascot-Setup.exe" if "WaveMascot-Setup.exe" in nombres else ""
 
 
@@ -97,11 +101,24 @@ def leer_release(datos: dict) -> dict:
             "sumas": archivos.get("SHA256SUMS.txt", "")}
 
 
+def contexto_ssl() -> ssl.SSLContext:
+    contexto = ssl.create_default_context()
+    if m.MAC and Path("/etc/ssl/cert.pem").is_file():
+        # La app empaquetada no trae los certificados de Python.org: se usan los del sistema.
+        contexto.load_verify_locations("/etc/ssl/cert.pem")
+    if m.LINUX and m.CONGELADO:  # cada distribución los guarda en otro lado
+        for ruta in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem",
+                     "/etc/ssl/cert.pem"):
+            if Path(ruta).is_file():
+                contexto.load_verify_locations(ruta)
+                break
+    return contexto
+
+
 def bajar(url: str, espera: float = 20) -> bytes:
     pedido = urllib.request.Request(url, headers={"User-Agent": f"WaveMascot/{m.__version__}",
                                                   "Accept": "application/vnd.github+json"})
-    import celular  # el mismo contexto SSL (en macOS, los certificados del sistema)
-    with urllib.request.urlopen(pedido, timeout=espera, context=celular.contexto_ssl()) as respuesta:
+    with urllib.request.urlopen(pedido, timeout=espera, context=contexto_ssl()) as respuesta:
         return respuesta.read()
 
 
@@ -164,10 +181,9 @@ def descargar(info: dict, progreso=None) -> Path:
     """Baja el instalador a una carpeta temporal y lo comprueba con SHA256SUMS.txt."""
     destino = Path(tempfile.mkdtemp(prefix="wavemascot-")) / info["instalador"]
     pedido = urllib.request.Request(info["url"], headers={"User-Agent": f"WaveMascot/{m.__version__}"})
-    import celular
     suma = hashlib.sha256()
     try:
-        with urllib.request.urlopen(pedido, timeout=60, context=celular.contexto_ssl()) as respuesta, \
+        with urllib.request.urlopen(pedido, timeout=60, context=contexto_ssl()) as respuesta, \
                 destino.open("wb") as archivo:
             total, hecho = int(respuesta.headers.get("Content-Length") or 0), 0
             while trozo := respuesta.read(256 * 1024):
@@ -216,7 +232,8 @@ def aviso_de_version(info: dict, config: dict) -> dict:
 
 def revisar_y_avisar(forzar: bool = False) -> dict | None:
     """Lo que hace el ícono del reloj de vez en cuando: si hay versión nueva y no se avisó, Wave avisa una vez.
-    Devuelve la versión nueva (o None) para que el menú del ícono ofrezca actualizar."""
+    Devuelve la versión nueva (o None) para que el menú del ícono ofrezca actualizar. Con la mascota apagada
+    el aviso lo da el ícono: vuelve con "avisar" prendido (bandeja.al_encontrar_version)."""
     import idiomas
     import ventanas
 
@@ -233,7 +250,9 @@ def revisar_y_avisar(forzar: bool = False) -> dict | None:
     if m.silenciada(config) or (nm["activo"] and m.en_franja(nm["desde"], nm["hasta"])) or ventanas.pantalla_completa():
         return info  # se avisa en la próxima vuelta
     idiomas.usar(config["idioma"])
-    m.lanzar_ventana(aviso_de_version(info, config))
     marcar_avisada(version)
+    if not config["mascota"]:
+        return {**info, "avisar": True}
+    m.lanzar_ventana(aviso_de_version(info, config))
     m.log(f"[actualización] Wave avisó de la versión {version}")
     return info

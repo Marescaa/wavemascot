@@ -47,13 +47,13 @@ $comunes = @('--noconfirm', '--clean', '--windowed', '--icon', $icono,
 Ejecutar $py (@('-m', 'PyInstaller') + $comunes + @(
     '--name', 'WaveMascot', '--distpath', (Join-Path $build 'dist'),
     '--add-data', "$(Join-Path $raiz 'assets');assets",
-    '--hidden-import', 'ajustes', '--hidden-import', 'bandeja', '--hidden-import', 'instalador', '--hidden-import', 'idiomas', '--hidden-import', 'celular', '--hidden-import', 'actualizacion', '--hidden-import', 'marco', '--hidden-import', 'animacion', '--hidden-import', 'seguimiento', '--hidden-import', 'barra', '--hidden-import', 'estadisticas', '--hidden-import', 'paneles', '--hidden-import', 'ojos', '--hidden-import', 'pedidos', '--hidden-import', 'aviso_isla', '--hidden-import', 'repos', '--hidden-import', 'proyectos',
+    '--hidden-import', 'ajustes', '--hidden-import', 'wrapped', '--hidden-import', 'bandeja', '--hidden-import', 'instalador', '--hidden-import', 'idiomas', '--hidden-import', 'actualizacion', '--hidden-import', 'marco', '--hidden-import', 'animacion', '--hidden-import', 'seguimiento', '--hidden-import', 'agentes', '--hidden-import', 'otras_sesiones', '--hidden-import', 'barra', '--hidden-import', 'estadisticas', '--hidden-import', 'paneles', '--hidden-import', 'ojos', '--hidden-import', 'pedidos', '--hidden-import', 'aviso_isla', '--hidden-import', 'repos', '--hidden-import', 'proyectos',
     '--exclude-module', 'tkinter',
     (Join-Path $raiz 'principal.py')))
 
 # Lo que PyInstaller suma por las dudas y la mascota nunca usa (no dibuja con OpenGL, no abre PDF,
-# no lee AVIF ni dibuja texto con Pillow): ~45 MB menos. libssl y libcrypto se quedan: los avisos a
-# Telegram (celular.py) van por HTTPS.
+# no lee AVIF ni dibuja texto con Pillow): ~45 MB menos. libssl y libcrypto se quedan: buscar versiones
+# nuevas (actualizacion.py) va por HTTPS.
 $interno = Join-Path $build 'dist\WaveMascot\_internal'
 $sobran = 'PyQt6\Qt6\bin\opengl32sw.dll', 'PyQt6\Qt6\bin\Qt6Pdf.dll', 'PyQt6\Qt6\plugins\imageformats\qpdf.dll',
           'PyQt6\Qt6\plugins\tls', 'PyQt6\Qt6\plugins\networkinformation',

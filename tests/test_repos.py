@@ -210,6 +210,22 @@ class RepoDeVerdad(unittest.TestCase):
             repo = proyectos.leer_repo(comun, str(tmp / "app-wt"), 0.0, True, True)
             self.assertIsNotNone(repo.revisado)
 
+    def test_cancelado_no_hace_fetch(self):
+        """Proyectos apagado (o la ventana cerrada) justo antes del fetch: ni forzándolo sale a la red."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            self.armar(tmp)
+            proyectos = repos.Proyectos(tmp / "nada")
+            hechos = []
+            proyectos.fetch = lambda *a: hechos.append(a)
+            comun = proyectos.comun_de(str(self.repo))
+            proyectos.cancelado = lambda: True
+            proyectos.leer_repo(comun, str(self.repo), 0.0, True, True)
+            self.assertEqual(hechos, [])
+            proyectos.cancelado = lambda: False
+            proyectos.leer_repo(comun, str(self.repo), 0.0, True, True)
+            self.assertEqual(len(hechos), 1)
+
     def test_un_fetch_que_falla_no_esconde_las_ramas(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)

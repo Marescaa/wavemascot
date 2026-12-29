@@ -40,7 +40,7 @@ def hooks_planos(settings: dict) -> list:
 class Instalador(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        raiz = Path(self.tmp.name)
+        raiz = Path(self.tmp.name).resolve()  # (en macOS la carpeta temporal es un enlace)
         self.claude = raiz / ".claude"
         self.destino = raiz / "Programs" / "WaveMascot"
         self.destino.mkdir(parents=True)
@@ -48,6 +48,8 @@ class Instalador(unittest.TestCase):
         entorno = {"APPDATA": str(raiz / "AppData"), "USERPROFILE": str(raiz), "HOME": str(raiz)}
         self.entorno = mock.patch.dict(os.environ, entorno)
         self.entorno.start()
+        for variable in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "CODEX_HOME"):  # nunca las carpetas de verdad
+            os.environ.pop(variable, None)
         self.escritorio = raiz / "Desktop"  # nunca el escritorio de verdad
         self.falso_escritorio = mock.patch.object(instalador, "escritorio", lambda: self.escritorio)
         self.falso_escritorio.start()
@@ -73,6 +75,51 @@ class Instalador(unittest.TestCase):
 
     def leer(self) -> dict:
         return json.loads(self.settings.read_text(encoding="utf-8"))
+
+    def test_actualizar_no_cambia_la_mascota_de_quien_nunca_toco_los_ajustes(self):
+        """Sin config.json valían los valores de antes (la mascota avisa); los nuevos son solo para los nuevos."""
+        config = Path(self.tmp.name) / ".wavemascot" / "config.json"
+        instalador.conservar_mascota({})  # instalación nueva
+        instalador.conservar_mascota({"version": "1.5.0"})
+        self.assertFalse(config.exists())
+        instalador.conservar_mascota({"version": "1.4.13"})
+        self.assertEqual(json.loads(config.read_text(encoding="utf-8")), {"mascota": True, "avisos_en": "mascota"})
+        config.write_text('{"tema": "claro"}', encoding="utf-8")  # ya tenía la suya: no se toca
+        instalador.conservar_mascota({"version": "1.4.13"})
+        self.assertEqual(config.read_text(encoding="utf-8"), '{"tema": "claro"}')
+
+    def test_un_hooks_json_raro_de_codex_no_rompe_nada(self):
+        codex = Path(self.tmp.name) / ".codex"
+        codex.mkdir(exist_ok=True)
+        for contenido in ('{"hooks": {}}'.encode("utf-16"), b'{"hooks": {"Stop": [{"hooks": 5}]}}', b"[]", b"{"):
+            (codex / "hooks.json").write_bytes(contenido)
+            self.assertFalse(instalador.codex_conectado("fuente", self.destino))
+        (codex / "hooks.json").write_text('{"description": "x \\ud83d", "hooks": {}}', encoding="utf-8")
+        instalador.conectar_codex("fuente", self.destino)
+        self.assertTrue(instalador.codex_conectado("fuente", self.destino))
+        (codex / "hooks.json").write_bytes('{"hooks": {}}'.encode("utf-16"))
+        self.instalar()  # avisa en el informe y sigue
+        self.assertTrue(instalador.ruta_manifiesto(self.destino).exists())
+        self.assertEqual((codex / "hooks.json").read_bytes(), '{"hooks": {}}'.encode("utf-16"))
+
+    def test_rutas_con_caracteres_de_la_terminal(self):
+        for nombre in ("a(b)", "ana's", "a $HOME b", "Ana Perez"):
+            destino = Path(self.tmp.name) / nombre / "WaveMascot"
+            for sistema in ("LINUX", "WINDOWS"):
+                with mock.patch.object(instalador, "MAC", False), mock.patch.object(instalador, "LINUX", sistema == "LINUX"):
+                    comando = instalador.comando_hook("exe", destino, "listo", "codex")
+                    self.assertTrue(instalador.es_hook_nuestro({"command": comando}), comando)
+                    self.assertIn(f"/{nombre}/".lower(), instalador.comando_normalizado({"command": comando}))
+                    if sistema == "WINDOWS":
+                        self.assertTrue(comando.startswith("cmd /c call \""), comando)
+
+    def test_actualizar_borra_la_llave_de_telegram(self):
+        carpeta = Path(self.tmp.name) / ".wavemascot"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "config.json").write_text(json.dumps({"tema": "claro", "celular": {"llave": "secreta"}}), encoding="utf-8")
+        self.instalar()
+        self.assertEqual(json.loads((carpeta / "config.json").read_text(encoding="utf-8")), {"tema": "claro"})
+        self.assertFalse([a for a in carpeta.rglob("*") if a.is_file() and "secreta" in a.read_text("utf-8", "ignore")])
 
     def instalar(self):
         return instalador.configurar("fuente", self.destino, self.claude, sin_inicio=True)
@@ -207,7 +254,7 @@ class Instalador(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "accesos del menú Inicio: solo Windows")
     def test_menu_inicio_abre_la_app_y_limpia_los_de_otro_idioma(self):
-        if instalador.MAC:
+        if instalador.MAC or instalador.LINUX:
             self.skipTest("en macOS la app está en Aplicaciones")
 
         def falso(lnk, partes, icono, descripcion):  # un .lnk de mentira que apunta_a reconoce
@@ -238,7 +285,7 @@ class Instalador(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "acceso del escritorio: solo Windows")
     def test_acceso_en_el_escritorio(self):
-        if instalador.MAC:
+        if instalador.MAC or instalador.LINUX:
             self.skipTest("en macOS la app está en Aplicaciones")
 
         def falso(lnk, partes, icono, descripcion):
@@ -308,7 +355,7 @@ class Instalador(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "rutas de Windows")
     def test_no_confunde_una_carpeta_con_otra_que_empieza_igual(self):
-        if instalador.MAC:
+        if instalador.MAC or instalador.LINUX:
             self.skipTest("rutas de Windows")
         lnk = Path(self.tmp.name) / "otra.lnk"
         lnk.write_bytes(str(self.destino.with_name("WaveMascot2") / instalador.EXE).encode("utf-16-le"))
@@ -323,7 +370,7 @@ class InstaladorMac(Instalador):
 
     def setUp(self):
         super().setUp()
-        self.mac = mock.patch.object(instalador, "MAC", True)
+        self.mac = mock.patch.multiple(instalador, MAC=True, LINUX=False)
         self.mac.start()
         self.app = Path(self.tmp.name) / "Applications" / "WaveMascot.app"
         self.crear_app(self.app)
@@ -404,6 +451,67 @@ class InstaladorMac(Instalador):
         exe.unlink()  # la app ya no está: el hook no hace nada y no falla
         r = subprocess.run(["/bin/sh", "-c", comando], capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+
+class InstaladorLinux(Instalador):
+    """Lo mismo para Linux. También corre en cualquier sistema."""
+
+    def setUp(self):
+        super().setUp()
+        self.linux = mock.patch.multiple(instalador, MAC=False, LINUX=True)
+        self.linux.start()
+        self.raiz = Path(self.tmp.name).resolve()
+        self.menu = self.raiz / ".local" / "share" / "applications" / "wavemascot.desktop"
+        self.inicio = self.raiz / ".config" / "autostart" / "wavemascot.desktop"
+
+    def tearDown(self):
+        self.linux.stop()
+        super().tearDown()
+
+    def paquete(self, nombre: str = "Descargas", contenido: str = "nuevo") -> Path:
+        carpeta = self.raiz / nombre / "WaveMascot"
+        (carpeta / "_internal").mkdir(parents=True)
+        (carpeta / "WaveMascot").write_text(contenido)
+        (carpeta / "_internal" / "lib.so").write_text(contenido)
+        return carpeta
+
+    def test_el_paquete_se_instala_se_actualiza_y_se_va(self):
+        self.escribir(AJENOS)
+        destino = (self.raiz / ".local" / "share" / "WaveMascot").resolve()
+        with mock.patch.object(instalador.subprocess, "Popen") as abrir:
+            instalador.instalar_linux(self.paquete(contenido="viejo"), self.claude, False)
+            self.assertEqual(abrir.call_args.args[0], [str(destino / "WaveMascot"), "bandeja"])
+            instalador.instalar_linux(self.paquete("Otra"), self.claude, False)
+        self.assertEqual((destino / "_internal" / "lib.so").read_text(), "nuevo")
+        self.assertEqual([p.name for p in destino.parent.iterdir() if "nuevo" in p.name], [])
+        self.assertEqual(len(self.nuestros(self.leer(), "Stop")), 1)
+        self.assertIn("X-GNOME-Autostart-enabled=true", self.inicio.read_text(encoding="utf-8"))
+        menu = self.menu.read_text(encoding="utf-8")
+        self.assertIn("bandeja --ajustes", menu)
+        self.assertIn("[Desktop Action desinstalar]", menu)
+        instalador.desinstalar(destino, self.claude)
+        self.assertEqual(self.leer(), AJENOS)
+        self.assertFalse(self.menu.exists() or self.inicio.exists() or destino.exists())
+        self.assertTrue(self.menu.parent.is_dir())  # la carpeta es de todas las aplicaciones: no se toca
+
+    def test_cancelar_no_toca_nada(self):
+        self.assertIsNone(instalador.instalar_linux(self.paquete(), self.claude, False, lambda destino: False))
+        self.assertFalse(self.settings.exists() or self.menu.exists())
+
+    def test_el_menu_aguanta_rutas_raras(self):
+        destino = self.raiz / "con espacio $x 100%"
+        instalador.crear_desktop(self.menu, "exe", destino)
+        linea = next(x for x in self.menu.read_text(encoding="utf-8").splitlines() if x.startswith("Exec="))
+        self.assertIn("100%%", linea)
+        self.assertIn(r"\\$x", linea)
+        self.assertTrue(linea.endswith('" bandeja --ajustes'), linea)
+
+    def test_el_hook_no_falla_si_borran_la_carpeta(self):
+        comando = instalador.comando_hook("exe", self.destino, "listo")
+        self.assertTrue(comando.startswith("[ -e ") and comando.endswith("--estado listo || true"), comando)
+        self.assertTrue(instalador.es_hook_nuestro({"command": comando}))
+        self.assertTrue(instalador.de_esta_instalacion(self.destino)({"command": comando}))
+        self.assertFalse(instalador.es_hook_nuestro({"command": "/usr/bin/wavemascot-otro --estado listo"}))
 
 
 if __name__ == "__main__":

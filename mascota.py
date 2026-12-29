@@ -34,14 +34,23 @@ import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import agentes
 import idiomas
 import sprites
 import ventanas
 from idiomas import t
 
-__version__ = "1.4.13"
-CONGELADO = getattr(sys, "frozen", False)  # corriendo como WaveMascot.exe o WaveMascot.app (PyInstaller)
-MAC = ventanas.ES_MAC
+__version__ = "1.5.0"
+CONGELADO = getattr(sys, "frozen", False)  # la app empaquetada con PyInstaller (.exe, .app o Linux)
+MAC, LINUX = ventanas.ES_MAC, ventanas.ES_LINUX
+if LINUX:
+    if CONGELADO:  # las bibliotecas empaquetadas son para la app: git o el navegador usan las del sistema
+        original = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+        os.environ.pop("LD_LIBRARY_PATH", None)
+        if original:
+            os.environ["LD_LIBRARY_PATH"] = original
+        # Y cuando la app se abre a sí misma (los ajustes, el aviso), que las vuelva a preparar.
+        os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
 DIR = Path(__file__).resolve().parent
 # Empaquetado, los assets viven en la carpeta interna de PyInstaller.
 ASSETS = Path(getattr(sys, "_MEIPASS", DIR)) / "assets"
@@ -50,7 +59,6 @@ SONIDOS = ASSETS / "sonidos"
 CONFIG_DIR = Path.home() / ".wavemascot"
 CONFIG = CONFIG_DIR / "config.json"
 LOG = CONFIG_DIR / "mascota.log"  # junto a la config: la carpeta del programa puede no ser escribible
-IMAGENES = CONFIG_DIR / "imagenes"  # PNG/GIF propios subidos desde ajustes
 PEDIDOS = CONFIG_DIR / "permisos"    # los pedidos de permiso que muestra la Dynamic Island (pedidos.py)
 RENOVACION = CONFIG_DIR / "renovacion"  # a qué hora (epoch) se renueva el límite de uso que se agotó
 AVISOS = CONFIG_DIR / "avisos"       # los avisos comunes que van a la Dynamic Island (pedidos.py)
@@ -93,9 +101,6 @@ AVISOS_EN = ("mascota", "isla", "ambas")
 # ("Renovacion" no es un hook de Claude Code: lo dispara la bandeja cuando se renueva el límite de uso.)
 EVENTOS = ("Stop", "Notification", "UserPromptSubmit", "SubagentStop", "StopFailure", "Renovacion")
 NO_SE_APRUEBAN = ("AskUserQuestion", "ExitPlanMode")  # no son permisos de verdad: los responde la terminal
-# Lo más que el hook PermissionRequest espera tu respuesta en Telegram: Claude Code lo corta a los 600 s
-# (el timeout que pone el instalador), así que queda margen para devolver la decisión.
-ESPERA_TELEGRAM_MAX = 540
 ESQUINAS = ("arriba-derecha", "arriba-izquierda", "abajo-derecha", "abajo-izquierda")
 
 PIXEL_ASSET = sprites.ESCALA  # cada pixel de arte ocupa 4x4 en los GIF dibujados
@@ -109,13 +114,10 @@ CONFIG_DEFECTO = {
     "duracion": 5,
     "sonido": True,
     "volumen": 60,
-    "mensajes": {"Stop": "", "Notification": ""},  # vacío = el texto automático, en tu idioma
     "aspecto": dict(sprites.ASPECTO_DEFECTO),  # color y vestuario de la mascota dibujada
-    "imagen": "",                              # nombre de una imagen propia; vacío = mascota dibujada
     "tamano": 3,
     "silenciado_hasta": 0,                     # hora (epoch) hasta la que no se muestran avisos
-    # Qué muestra el cartel debajo del mensaje.
-    "contenido": {"resumen": True, "chat": True, "proyecto": True, "duracion": True},
+    "contenido": {"resumen": True},            # el último mensaje de Claude, abajo del cartel de la mascota
     # Qué eventos avisan (UserPromptSubmit = "pensando").
     "eventos": {evento: True for evento in EVENTOS},
     "no_molestar": {"activo": False, "desde": "22:00", "hasta": "08:00", "pantalla_completa": True},
@@ -123,26 +125,17 @@ CONFIG_DEFECTO = {
     "umbral_segundos": 0,         # no avisar "listo" si la tarea duró menos que esto
     "permisos_desde_mascota": True,
     "espera_permiso": 30,         # segundos que la mascota espera tu respuesta antes de dejarlo a la terminal
-    "boton_enfocar": True,
+    # La mascota: apagada no aparece nunca (ni avisos, ni permisos, ni compañera); los avisos van a la isla.
+    "mascota": False,
     "modo": "aviso",              # "aviso": aparece y se va; "compania": queda fija en pantalla
-    # Avisos en la Dynamic Island (ajustes): apagado "mascota"; prendido, "isla" (solo la isla) o "ambas".
-    # Con "isla" la mascota no sale y el aviso igual llega (si la isla no está, va a la mascota).
-    "avisos_en": "mascota",
+    # Quién avisa: la mascota, la Dynamic Island o las dos. "isla" es lo mismo que tener la mascota
+    # apagada ("isla" y mascota prendida no conviven: lo ordena cargar_config).
+    "avisos_en": "isla",
     "posicion": None,             # [x, y] si arrastraste a la compañera; None = la esquina elegida
-    # Compañera: animaciones de reposo, ojos que siguen al cursor, esperar chiquita parada sobre la
-    # barra de tareas y dar una caminatita de vez en cuando.
-    "vida": {"idle": True, "mirada": True, "chiquita": True, "pasear": True},
     "sonidos": {"listo": "brillo", "permiso": "llamado", "pensando": "ninguno", "subagente": "toque",
                 "limite": "pausa", "error": "descenso", "renovado": "amanecer"},
     "tema": "oscuro",
     "idioma": idiomas.POR_DEFECTO,  # en, es o pt: la banderita de los ajustes
-    # Avisos a Telegram (celular.py) por el bot oficial: la llave de esta instalación en el servidor y el
-    # nombre de quien la vinculó en Telegram.
-    "celular": {"activo": False, "llave": "", "conectado": False, "nombre": "", "solo_ausente": True, "minutos": 3,
-                "gif": True, "estados": {"listo": True, "permiso": True, "subagente": False, "limite": True,
-                                         "error": True, "renovado": True},
-                # Permitir / Denegar desde Telegram, y cuántos segundos se espera tu respuesta.
-                "permisos": True, "espera_permisos": 240},
     # Buscar versiones nuevas (actualizacion.py); "ignorada": la versión a la que le dijiste "Ahora no".
     "actualizaciones": {"buscar": True, "ignorada": ""},
     # La barra de sesiones arriba al centro (barra.py): siempre a la vista (menos en pantalla completa);
@@ -160,19 +153,21 @@ CONFIG_DEFECTO = {
               "pantalla": "",              # el monitor donde la dejaste la última vez ("" = el principal)
               "pestana": False,            # sin nada que mirar se achica a una rayita contra el borde
               "ojos": True,                # los ojos de la mascota (si no, un punto de color)
-              "seguir_mouse": True,        # los ojos miran al mouse cuando anda cerca
               "tiempo": True,              # el tiempo que falta, en la pastilla
               "sesiones": True,            # cuántas sesiones hay, en la pastilla
               "uso": True,                 # el uso de 5 horas y 7 días, al pie de la isla abierta
               "filas": 5,                  # cuántas sesiones se listan como mucho (3, 5 u 8)
-              "saltar": True,              # un clic en una sesión trae su ventana al frente
+              "saltar": True,              # un clic en una sesión lleva a su chat (o a su ventana)
               "desenfoque": True,          # el vidrio desenfoca lo de atrás (Windows)
               "opacidad": 68,              # cuánto tapa el vidrio, en % (40 a 95)
               "rebote": True,              # se estira rebotando, como un líquido
               "latido": True,              # el color de la mascota late mientras Claude trabaja
               "permisos": True},           # Permitir / Denegar en la pastilla cuando Claude pide permiso
     # La sección Uso de los ajustes: el lapso que se estaba mirando (5h, hoy, 7d, 30d o 180d).
-    "uso": {"lapso": "hoy"},
+    # avisar_semana: los lunes, "Tu semana con Claude" está lista (wrapped.py).
+    "uso": {"lapso": "hoy", "avisar_semana": True},
+    # La sección Proyectos: apagada no lee tus repos ni les hace git fetch.
+    "proyectos": {"activo": True},
 }
 CANAL = "wavemascot-" + re.sub(r"\W", "", os.environ.get("USERNAME") or os.environ.get("USER") or "yo")
 
@@ -215,22 +210,13 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     viejo = str(datos.get("skin") or "")  # configuraciones de la versión con skins fijos
     aspecto = datos.get("aspecto") if isinstance(datos.get("aspecto"), dict) else sprites.PRESETS.get(viejo)
     config["aspecto"] = sprites.normalizar(aspecto)
-    imagen = datos.get("imagen", viejo.split(":", 1)[1] if viejo.startswith("propio:") else "")
-    if isinstance(imagen, str):
-        config["imagen"] = Path(imagen).name if imagen else ""
     try:
         config["silenciado_hasta"] = max(0.0, float(datos.get("silenciado_hasta", 0)))
     except (TypeError, ValueError):
         pass
-    if isinstance(datos.get("mensajes"), dict):
-        for evento in config["mensajes"]:
-            if isinstance(datos["mensajes"].get(evento), str):
-                config["mensajes"][evento] = datos["mensajes"][evento]
-    for evento, texto in config["mensajes"].items():  # los de antes por defecto: ahora salen en tu idioma
-        if texto.strip() in ("¡Listo! Terminé", "{mensaje}"):
-            config["mensajes"][evento] = ""
     # Grupos de opciones: se copia cada valor que tenga el mismo tipo que el de por defecto.
-    for grupo in ("contenido", "eventos", "no_molestar", "vida", "sonidos", "actualizaciones", "barra", "uso"):
+    for grupo in ("contenido", "eventos", "no_molestar", "sonidos", "actualizaciones", "barra", "uso",
+                  "proyectos"):
         if isinstance(datos.get(grupo), dict):
             for clave, defecto in config[grupo].items():
                 if type(datos[grupo].get(clave)) is type(defecto):
@@ -261,7 +247,7 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
         sonido = config["sonidos"][estado] = sprites.SONIDOS_VIEJOS.get(sonido, sonido)
         if sonido != "ninguno" and sonido not in sprites.SONIDOS:
             config["sonidos"][estado] = CONFIG_DEFECTO["sonidos"][estado]
-    for clave in ("omitir_si_enfocada", "permisos_desde_mascota", "boton_enfocar"):
+    for clave in ("omitir_si_enfocada", "permisos_desde_mascota"):
         if isinstance(datos.get(clave), bool):
             config[clave] = datos[clave]
     for clave, minimo, maximo in (("umbral_segundos", 0, 3600), ("espera_permiso", 5, 120)):
@@ -271,8 +257,18 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
             pass
     if datos.get("modo") in MODOS:
         config["modo"] = datos["modo"]
-    if datos.get("avisos_en") in AVISOS_EN:
-        config["avisos_en"] = datos["avisos_en"]
+    # Una config de antes de la 1.5.0 no tiene "mascota": ahí la mascota venía prendida y era la que avisaba.
+    config["avisos_en"] = datos["avisos_en"] if datos.get("avisos_en") in AVISOS_EN else "mascota"
+    config["mascota"] = datos["mascota"] if isinstance(datos.get("mascota"), bool) else True
+    if not config["mascota"]:
+        config["avisos_en"] = "isla"
+    elif config["avisos_en"] == "isla":  # avisa solo la isla: la mascota está apagada, aunque la config diga otra cosa
+        if not isla["activa"]:  # con la isla apagada avisaba ella: sigue, así los avisos no se pierden
+            config["avisos_en"] = "mascota"
+        elif config["modo"] == "compania" or (config["permisos_desde_mascota"] and not isla["permisos"]):
+            config["avisos_en"] = "ambas"  # se la veía igual (la compañera, o su cartel para los permisos)
+        else:
+            config["mascota"] = False
     if datos.get("tema") in TEMAS:
         config["tema"] = datos["tema"]
     if datos.get("idioma") in idiomas.IDIOMAS:
@@ -280,18 +276,6 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     posicion = datos.get("posicion")
     if isinstance(posicion, list) and len(posicion) == 2 and all(isinstance(v, int) for v in posicion):
         config["posicion"] = posicion
-    celular = datos.get("celular")
-    if isinstance(celular, dict):
-        cel = config["celular"]
-        for clave, defecto in cel.items():
-            if clave != "estados" and type(celular.get(clave)) is type(defecto):
-                cel[clave] = celular[clave]
-        cel["minutos"] = min(60, max(1, cel["minutos"]))
-        cel["espera_permisos"] = min(ESPERA_TELEGRAM_MAX, max(60, cel["espera_permisos"]))
-        if isinstance(celular.get("estados"), dict):
-            for estado in cel["estados"]:
-                if isinstance(celular["estados"].get(estado), bool):
-                    cel["estados"][estado] = celular["estados"][estado]
     return config
 
 
@@ -317,6 +301,16 @@ def guardar_config(config: dict, ruta: Path = CONFIG) -> None:
     os.replace(temporal, ruta)
 
 
+def prender_mascota(config: dict, si: bool) -> None:
+    """El interruptor de la mascota. Al prenderla empieza a avisar junto con la isla (si no, no se vería nada
+    distinto); al apagarla los avisos quedan solo en la isla."""
+    config["mascota"] = si
+    if not si:
+        config["avisos_en"] = "isla"
+    elif config["avisos_en"] == "isla":
+        config["avisos_en"] = "ambas"
+
+
 def silenciada(config: dict) -> bool:
     return config["silenciado_hasta"] > time.time()
 
@@ -324,25 +318,6 @@ def silenciada(config: dict) -> bool:
 def no_molestar_ahora(config: dict) -> bool:
     """El botón No molestar: silenciada sin hora de fin (el horario de No molestar de los ajustes es otra cosa)."""
     return config["silenciado_hasta"] >= INDEFINIDO
-
-
-def listar_imagenes() -> list[Path]:
-    """Las imágenes propias subidas desde ajustes."""
-    if not IMAGENES.is_dir():
-        return []
-    return sorted(p for p in IMAGENES.iterdir() if p.suffix.lower() in (".png", ".gif"))
-
-
-def ruta_sprite(aspecto: dict, imagen: str, estado: str, mirada=None) -> tuple[Path, int | None]:
-    """Archivo del sprite y tamaño de su pixel de arte (None para imágenes propias).
-
-    Una imagen propia se usa para todos los estados; si no hay, se dibuja la mascota
-    con su vestuario (queda en caché, así la próxima vez es instantáneo)."""
-    if imagen:
-        archivo = IMAGENES / Path(imagen).name
-        if archivo.is_file():
-            return archivo, None
-    return sprites.gif(aspecto, estado, mirada), PIXEL_ASSET
 
 
 def normalizar_estado(valor: str) -> str:
@@ -353,16 +328,11 @@ def normalizar_estado(valor: str) -> str:
 
 
 def avisar_renovacion(config: dict) -> None:
-    """"Se renovaron tus tokens", en la pantalla y en Telegram. Sigue los interruptores del aviso de
+    """"Se renovaron tus tokens". Sigue los interruptores del aviso de
     evento; no se calla porque la terminal tenga el foco."""
     evento = {"hook_event_name": "Renovacion"}
     mensaje = t("¡Se renovaron tus tokens!")
     sonido = config["sonidos"].get("renovado", "ninguno") if config["sonido"] else ""
-    motivo_celular = motivo_para_no_mandar_al_celular(config, evento, "renovado", ventanas.segundos_inactivo())
-    if not motivo_celular:
-        mandar_al_celular({"estado": "renovado", "sesion": "renovacion", "mensaje": mensaje, "resumen": "",
-                           "meta": "", "aspecto": config["aspecto"], "imagen": config["imagen"],
-                           "gif": config["celular"]["gif"]})
     motivo = motivo_para_no_avisar(config, evento, "renovado", None, 0)
     if motivo:
         log(f"renovación del límite: no se avisa porque {motivo}")
@@ -378,13 +348,13 @@ def avisar_renovacion(config: dict) -> None:
                                           "titulo": "Claude Code", "detalle": "", "ventana": 0,
                                           "segundos": config["duracion"], "sonido": "" if a_mascota else sonido})
         except OSError as e:
-            log(f"no se pudo dejar el aviso para la isla ({e}): va a la mascota")
-            a_mascota = True
+            log(f"no se pudo dejar el aviso para la isla ({e})")
+            a_isla, a_mascota = False, config["mascota"]
     if a_mascota:
         lanzar_ventana(aviso)
     elif aviso["modo"] == "compania":
         lanzar_ventana({**aviso, "mensaje": "", "sonido": ""})
-    log("renovación del límite: avisado")
+    log("renovación del límite: avisado" if a_mascota or a_isla else f"renovación del límite: {SIN_DESTINO}")
 
 
 def parsear(argv: list[str]) -> argparse.Namespace:
@@ -392,6 +362,7 @@ def parsear(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--estado", type=normalizar_estado, default="listo", help="listo | permiso | error")
     p.add_argument("--mensaje", help="texto principal (por defecto se arma con el evento)")
     p.add_argument("--detalle", help="línea secundaria (por defecto, el título del chat o el proyecto)")
+    p.add_argument("--agente", default="", help="de quién es el hook: codex (Cursor se reconoce solo)")
     p.add_argument("--duracion", type=float, help="segundos en pantalla (por defecto, el de la config)")
     p.add_argument("--esquina", choices=ESQUINAS, help="por defecto, la de la config")
     p.add_argument("--config", type=Path, default=CONFIG, help=f"archivo de ajustes (default {CONFIG})")
@@ -457,7 +428,7 @@ def mensaje_para(estado: str, evento: dict) -> str:
         return t("¡Listo! Terminé")
     if nombre == "SubagentStop" and evento.get("agent_type"):
         return t("Terminó el subagente {nombre}", nombre=evento["agent_type"])
-    if nombre == "StopFailure" and estado == "error":
+    if nombre == "StopFailure" and estado == "error" and evento.get("agente") != "cursor":  # (Cursor no dice cuál)
         return t("Error de la API ({error})", error=evento.get("error") or t("desconocido"))
     if nombre == "PermissionRequest":
         return t("¿Permitir {herramienta}?", herramienta=evento.get("tool_name") or t("esta acción"))
@@ -596,11 +567,13 @@ def resumen_para(evento: dict) -> str:
         return texto_corto(prompt, 90)
     if nombre == "PermissionRequest":
         return comando_corto(detalle_permiso(evento))
+    if evento.get("etiqueta"):  # un permiso de Codex que se contesta allá (ver main)
+        return comando_corto(evento["etiqueta"])
     return ""
 
 
 def detalle_permiso(evento: dict) -> str:
-    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (Telegram, la isla y el cartel),
+    """Qué quiere hacer la herramienta: el comando, el archivo, la URL... completo (la isla y el cartel),
     con lo invisible a la vista."""
     entrada = evento.get("tool_input") or {}
     return marcar_invisibles(next((entrada[c].strip() for c in ("command", "file_path", "url", "pattern",
@@ -615,22 +588,34 @@ def archivo_sesion(evento: dict) -> Path | None:
     return SESIONES / f"{sesion}.json" if sesion else None
 
 
-def registrar_inicio(evento: dict, ventana: int = 0) -> None:
-    """UserPromptSubmit: anota cuándo empezó la tarea (y en qué ventana corre la sesión, para que la barra
-    de sesiones pueda saltar a ella) y limpia sesiones viejas."""
+def registrar_inicio(evento: dict, ventana: int = 0, chat: str = "") -> None:
+    """UserPromptSubmit: anota cuándo empezó la tarea (y en qué ventana y en qué chat corre la sesión, para que la
+    barra de sesiones pueda saltar a ella) y limpia sesiones viejas."""
     archivo = archivo_sesion(evento)
     if not archivo:
         return
     try:
         SESIONES.mkdir(parents=True, exist_ok=True)
         proceso = ventanas.pid_de_ventana(ventana) if ventana and ventanas.ES_WINDOWS else 0
-        archivo.write_text(json.dumps({"inicio": time.time(), "ventana": int(ventana or 0), "proceso": proceso}),
+        archivo.write_text(json.dumps({"inicio": time.time(), "ventana": int(ventana or 0), "proceso": proceso,
+                                       "chat": chat}),
                            encoding="utf-8")
         for viejo in SESIONES.glob("*.json"):
             if time.time() - viejo.stat().st_mtime > 3 * 86400:
                 viejo.unlink(missing_ok=True)
     except OSError as e:
         log(f"no se pudo anotar el inicio de la tarea: {e}")
+
+
+def anotar_chat(evento: dict, chat: str) -> None:
+    """Una sesión que venía de antes de que se anotara su chat: se agrega sin esperar a otro mensaje."""
+    archivo = archivo_sesion(evento)
+    try:
+        datos = json.loads(archivo.read_text(encoding="utf-8")) if archivo and chat else None
+        if isinstance(datos, dict) and datos.get("chat") != chat:
+            archivo.write_text(json.dumps({**datos, "chat": chat}), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
 
 
 def inicio_desde_transcript(ruta: str) -> float | None:
@@ -668,14 +653,6 @@ def duracion_tarea(evento: dict) -> float | None:
     return max(0.0, time.time() - inicio) if inicio else None
 
 
-def sesiones_activas(minutos: int = 30) -> int:
-    """Cuántas sesiones de Claude Code recibieron un mensaje en los últimos minutos."""
-    try:
-        return sum(1 for a in SESIONES.glob("*.json") if time.time() - a.stat().st_mtime < minutos * 60)
-    except OSError:
-        return 0
-
-
 def formato_duracion(segundos: float) -> str:
     s = round(segundos)
     if s < 60:
@@ -701,7 +678,7 @@ def motivo_para_no_avisar(config: dict, evento: dict, estado: str, duracion: flo
     nombre = evento.get("hook_event_name") or ""
     if nombre in config["eventos"] and not config["eventos"][nombre]:
         return f"el evento {nombre} está desactivado"
-    if nombre == "PermissionRequest" and not config["permisos_desde_mascota"]:
+    if nombre == "PermissionRequest" and not (config["mascota"] and config["permisos_desde_mascota"]):
         return "aprobar permisos desde la mascota está desactivado"
     if silenciada(config):
         return f"avisos silenciados hasta {datetime.fromtimestamp(config['silenciado_hasta']):%d/%m %H:%M}"
@@ -717,51 +694,18 @@ def motivo_para_no_avisar(config: dict, evento: dict, estado: str, duracion: flo
     return ""
 
 
+SIN_DESTINO = "no se muestra: la mascota está apagada y la Dynamic Island no está a la vista"
+
+
 def destinos_aviso(config: dict, isla_lista: bool) -> tuple[bool, bool]:
-    """(va a la mascota, va a la Dynamic Island), según "Avisos en la Dynamic Island" y "Quién avisa". Si la isla no está (el ícono
-    cerrado, la isla apagada o tapada por algo en pantalla completa), va a la mascota: el aviso nunca se pierde."""
+    """(va a la mascota, va a la Dynamic Island), según "Quién avisa". Si la isla no está (el ícono cerrado, la
+    isla apagada o tapada por algo en pantalla completa) va a la mascota, así el aviso no se pierde; con la
+    mascota apagada, nunca: no aparece aunque la isla no esté."""
+    if not config["mascota"]:
+        return False, isla_lista
     donde = config["avisos_en"]
     a_isla = donde != "mascota" and isla_lista
     return donde != "isla" or not a_isla, a_isla
-
-
-def motivo_para_no_mandar_al_celular(config: dict, evento: dict, estado: str,
-                                     inactivo: float | None = None) -> str:
-    """Por qué este aviso no va a Telegram, o "" si va. inactivo: segundos sin tocar mouse ni teclado."""
-    cel = config["celular"]
-    if not (cel["activo"] and cel["llave"] and cel["conectado"]):
-        return "Telegram no está activado"
-    nombre = evento.get("hook_event_name") or ""
-    if nombre in config["eventos"] and not config["eventos"][nombre]:
-        return f"el evento {nombre} está desactivado"
-    if not cel["estados"].get(estado):
-        return f"Telegram no avisa «{estado}»"
-    if silenciada(config):
-        return "avisos silenciados"
-    nm = config["no_molestar"]
-    if nm["activo"] and en_franja(nm["desde"], nm["hasta"]):
-        return f"no molestar ({nm['desde']}-{nm['hasta']})"
-    if cel["solo_ausente"] and inactivo is not None and inactivo < cel["minutos"] * 60:
-        return f"estás en la compu (última actividad hace {inactivo:.0f} s)"
-    return ""
-
-
-def mandar_al_celular(aviso: dict) -> None:
-    """Lanza celular.py desacoplado: la conexión con Telegram nunca demora a Claude Code."""
-    lanzar_desacoplado([str(DIR / "celular.py"), "--aviso=" + json.dumps(aviso, ensure_ascii=False)])
-
-
-def aplicar_plantilla(plantilla: str, valores: dict) -> str:
-    """Reemplaza {mensaje}, {proyecto} y {chat}; cualquier otra llave queda tal cual."""
-    return re.sub(r"\{(mensaje|proyecto|chat)\}", lambda m: valores.get(m.group(1), ""), plantilla).strip()
-
-
-def mensaje_configurado(estado: str, evento: dict, config: dict, chat: str, proy: str) -> str:
-    automatico = mensaje_para(estado, evento)
-    plantilla = config["mensajes"].get(evento.get("hook_event_name") or EVENTO_POR_ESTADO.get(estado), "")
-    if not plantilla.strip():
-        return automatico
-    return aplicar_plantilla(plantilla, {"mensaje": automatico, "proyecto": proy, "chat": chat}) or automatico
 
 
 def proyecto(evento: dict) -> str:
@@ -789,6 +733,9 @@ def titulo_del_chat(evento: dict) -> str:
     Se reescribe a lo largo de la sesión, así que casi siempre está cerca del final:
     se busca primero en el último MB y solo si no aparece se lee el archivo entero.
     """
+    de_otro = agentes.titulo(evento)
+    if de_otro is not None:
+        return de_otro
     ruta = evento.get("transcript_path")
     if not ruta:
         return ""
@@ -845,8 +792,8 @@ def lanzar_desacoplado(cmd: list[str], suelto: bool = False) -> None:
                     stderr=subprocess.DEVNULL, cwd=str(Path(sys.executable).parent if CONGELADO else DIR),
                     close_fds=True)
     app = bundle_app()
-    if app and programa == "ajustes":
-        # Abierta por LaunchServices, la ventana de ajustes aparece adelante y con foco (como en Windows).
+    if app and programa in ("ajustes", "wrapped"):
+        # Abierta por LaunchServices, la ventana aparece adelante y con foco (como en Windows).
         try:
             subprocess.Popen(["/usr/bin/open", "-n", "-a", str(app), "--args", *cmd[1:]], start_new_session=True,
                              **opciones)
@@ -940,11 +887,11 @@ def escuchar(servidor, canal: str) -> bool:
 # --- piezas de dibujo y sonido (también las usa la vista previa de ajustes.py) ----
 
 def fuente(puntos: int, peso=None):
-    """Segoe UI en Windows. En macOS, la letra del sistema con los mismos píxeles: macOS cuenta
-    72 puntos por pulgada y Windows 96, así el cartel y los ajustes quedan del mismo tamaño."""
+    """Segoe UI en Windows. En macOS y Linux, la letra del sistema con los mismos píxeles: macOS cuenta 72 puntos
+    por pulgada, Windows 96 y Linux lo que diga el escritorio; así todo queda del mismo tamaño."""
     from PyQt6.QtGui import QFont, QFontDatabase
 
-    if not MAC:
+    if os.name == "nt":
         return QFont("Segoe UI", puntos) if peso is None else QFont("Segoe UI", puntos, peso)
     letra = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
     letra.setPixelSize(round(puntos * 96 / 72))
@@ -971,18 +918,17 @@ def sprite_de_reserva(tamano: int, dpr: float):
     return pm
 
 
-def cargar_cuadros(aspecto: dict, imagen: str, estado: str, tamano: int, dpr: float, mirada=None) -> list:
+def cargar_cuadros(aspecto: dict, estado: str, tamano: int, dpr: float, mirada=None) -> list:
     """Cuadros (QPixmap, ms) del sprite. El pixel art se agranda sin suavizar."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QImageReader, QPixmap
 
     try:
-        ruta, pixel = ruta_sprite(aspecto, imagen, estado, mirada)
+        ruta = sprites.gif(aspecto, estado, mirada)  # queda en caché: la próxima vez es instantáneo
     except Exception:
         log("no se pudo dibujar la mascota:\n" + traceback.format_exc())
         return [(sprite_de_reserva(tamano, dpr), 1000)]
     lector = QImageReader(str(ruta))
-    caja = round(LADO_ARTE * tamano * dpr)  # lado máximo en px físicos
     rapido = Qt.TransformationMode.FastTransformation
     cuadros = []
     while len(cuadros) < 300:
@@ -990,17 +936,9 @@ def cargar_cuadros(aspecto: dict, imagen: str, estado: str, tamano: int, dpr: fl
         if img.isNull():
             break
         ms = lector.nextImageDelay() or 100
-        lado = max(img.width(), img.height())
-        if pixel and img.width() % pixel == 0 and img.height() % pixel == 0:
-            img = img.scaled(img.width() // pixel, img.height() // pixel, transformMode=rapido)
-            k = max(1, round(tamano * dpr))
-            img = img.scaled(img.width() * k, img.height() * k, transformMode=rapido)
-        elif lado * 2 <= caja:  # imagen propia chica: seguramente pixel art
-            k = caja // lado
-            img = img.scaled(img.width() * k, img.height() * k, transformMode=rapido)
-        else:
-            img = img.scaled(caja, caja, Qt.AspectRatioMode.KeepAspectRatio,
-                             Qt.TransformationMode.SmoothTransformation)
+        img = img.scaled(img.width() // PIXEL_ASSET, img.height() // PIXEL_ASSET, transformMode=rapido)
+        k = max(1, round(tamano * dpr))
+        img = img.scaled(img.width() * k, img.height() * k, transformMode=rapido)
         pm = QPixmap.fromImage(img)
         pm.setDevicePixelRatio(dpr)
         cuadros.append((pm, max(20, ms)))
@@ -1158,10 +1096,10 @@ class Cartel:
         return base
 
     @staticmethod
-    def hueco(sprite_h: float, imagen=None) -> float:
+    def hueco(sprite_h: float) -> float:
         """Distancia de la mascota al cartel: negativa para que quede parada sobre el vidrio (los sprites
-        tienen dos filas libres bajo los pies; una imagen propia puede no tenerlas)."""
-        return 2.0 if imagen else 1 - sprite_h * 2 / 56
+        tienen dos filas libres bajo los pies)."""
+        return 1 - sprite_h * 2 / 56
 
     def pintar(self, p, cx: float, y: float, acento, fraccion: float) -> None:
         """Dibuja el cartel centrado en cx; fraccion es lo que queda de la línea de tiempo."""
@@ -1350,7 +1288,7 @@ def pantalla_para(ventana: int = 0, punto=None):
     for pantalla in QGuiApplication.screens():
         if nombre and pantalla.name() == nombre:
             return pantalla
-    centro = ventanas.centro_de_ventana(ventana) if ventana else None  # macOS: por la posición
+    centro = ventanas.centro_de_ventana(ventana) if ventana else None  # macOS y Linux: por la posición
     if centro and QGuiApplication.screenAt(QPoint(*centro)):
         return QGuiApplication.screenAt(QPoint(*centro))
     if punto is not None and QGuiApplication.screenAt(punto):
@@ -1366,11 +1304,13 @@ CLAVE_PERMISO = b"wavemascot"  # autentica la respuesta Permitir/Denegar por el 
 def ejecutar_ui(args: argparse.Namespace) -> int:
     import random
 
-    from PyQt6.QtCore import (QElapsedTimer, QEasingCurve, QFileSystemWatcher, QPoint, QPointF, Qt, QTimer,
+    from PyQt6.QtCore import (QElapsedTimer, QEasingCurve, QFileSystemWatcher, QPoint, QPointF, QRectF, Qt, QTimer,
                               QVariantAnimation)
-    from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPixmap
+    from PyQt6.QtGui import QColor, QCursor, QGuiApplication, QBitmap, QPainter, QPixmap
     from PyQt6.QtNetwork import QLocalServer, QLocalSocket
     from PyQt6.QtWidgets import QApplication, QMenu, QWidget
+
+    from ventana_ajustada import VentanaAjustada
 
     sys.excepthook = lambda tipo, valor, tb: log("error en la ventana:\n" + "".join(
         traceback.format_exception(tipo, valor, tb)))
@@ -1404,7 +1344,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.setWindowTitle("WaveMascot")
             self.caja = None
 
-    class Mascota(QWidget):
+    class Mascota(VentanaAjustada, QWidget):
         MS_BORDE = 1000      # lo que tarda el borde en pasar a verde o rojo al responder
         MS_RESPUESTA = 1900  # lo que queda el cartel después de responder: la transición y un rato para verla
         ESPERA_CLIC = 0.45   # segundos en que los botones recién aparecidos no aceptan clics (igual que la isla)
@@ -1423,6 +1363,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                              | Qt.WindowType.NoDropShadowWindowHint)
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            ventanas.sin_gestor(self)
             if MAC:  # las ventanas Tool de macOS se esconden si la app no está activa (y esta nunca lo está)
                 self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
             self.setWindowTitle("WaveMascot")
@@ -1446,7 +1387,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.base: dict = {}  # apariencia y modo del último aviso
             self.estado, self.compania, self.deslizar, self.mostrar_cartel = "idle", False, True, False
             self.mirada, self.extra = (0, 0), None
-            self.respuesta, self.ventana_terminal = None, 0
+            self.respuesta, self.ventana_terminal, self.chat_abierto = None, 0, ""
             self.novedad = ""
             self.agarre = self.inicio_agarre = None
             self.arrastrada = False   # ya la moviste alguna vez (se queda donde la dejaste)
@@ -1492,6 +1433,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             # lo está, para no sacarle el foco a la terminal): se mira dónde está el cursor.
             self.encima = False
             self.timer_encima = QTimer(self, interval=80, timeout=self.revisar_encima)
+            self.recortada = False
+            self.timer_forma = QTimer(self, interval=80, timeout=self.tomar_forma)
             self.timer_extra = QTimer(self, singleShot=True, timeout=self.extra_al_azar)
             self.timer_pensando = QTimer(self, singleShot=True, interval=600_000,
                                          timeout=lambda: self.estado == "pensando" and self.cambiar_estado("idle"))
@@ -1533,8 +1476,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if estado == "limite":
                 self.despertar = d.get("despertar")
             self.base = {clave: d.get(clave, config.get(clave)) for clave in
-                         ("aspecto", "imagen", "tamano", "tema", "esquina", "modo", "vida", "posicion",
-                          "no_molestar")}
+                         ("aspecto", "tamano", "tema", "esquina", "modo", "posicion", "no_molestar")}
             self.base["aspecto"] = sprites.normalizar(self.base["aspecto"])
             self.compania = self.base["modo"] == "compania"
             self.cartel.tema = self.base["tema"] if self.base["tema"] in TEMAS else "oscuro"
@@ -1544,11 +1486,12 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.ventana_terminal = int(d.get("ventana") or 0)
             except (TypeError, ValueError):
                 self.ventana_terminal = 0
+            self.chat_abierto = d.get("chat_abierto") or ""
             self.dpr = self.pantalla().devicePixelRatio()  # cada monitor puede tener otra escala
             self.conectar_permiso()
             self.mensaje = str(d.get("mensaje") or "")[:120]
             botones = ["permitir", "denegar"] if self.respuesta else []
-            if self.ventana_terminal and d.get("boton_enfocar", True) and self.mensaje:
+            if self.mensaje and ventanas.se_puede_ir({"ventana": self.ventana_terminal, "chat_abierto": self.chat_abierto}):
                 botones.append("enfocar")
             self.novedad = d.get("novedad") or ""  # aviso de versión nueva: Actualizar / Ahora no
             if self.novedad:
@@ -1604,8 +1547,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
 
         def con_entrada_propia(self) -> bool:
             """Aviso que entra desde el costado con un estilo que tiene entrada y salida propias."""
-            return (not self.compania and self.deslizar and not self.base.get("imagen")
-                    and sprites.tiene_entrada(self.base["aspecto"]))
+            return not self.compania and self.deslizar and sprites.tiene_entrada(self.base["aspecto"])
 
         def ms_desliz(self, cuadros: list) -> int:
             """Duración de la línea de tiempo para que la mascota se deslice justo mientras pasan esos cuadros."""
@@ -1629,8 +1571,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
         def cambiar_estado(self, estado: str) -> None:
             self.estado, self.extra = estado, None
             self.acento = QColor(ESTADOS[estado]["acento"])
-            con_mirada = (estado in sprites.CON_MIRADA and self.base.get("vida", {}).get("mirada")
-                          and not self.base.get("imagen"))
+            con_mirada = estado in sprites.CON_MIRADA
             self.mirada = (0, 0)
             self.cuadros = self.cargar(estado, self.mirada if con_mirada else None)
             self.chicos = self.cargar(estado, self.mirada if con_mirada else None, chico=True) if self.chiquita() else []
@@ -1650,11 +1591,9 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             tamano = int(b["tamano"] or 3) - (1 if chico else 0)
             if mirada and self.espejo:  # dibujada en espejo: los ojos tienen que mirar al revés
                 mirada = (-mirada[0], mirada[1])
-            clave = (json.dumps(b["aspecto"], sort_keys=True), b["imagen"], estado, max(1, tamano), mirada,
-                     self.dpr)
+            clave = (json.dumps(b["aspecto"], sort_keys=True), estado, max(1, tamano), mirada, self.dpr)
             if clave not in self.cache:
-                self.cache[clave] = cargar_cuadros(b["aspecto"], str(b["imagen"] or ""), estado,
-                                                   max(1, tamano), self.dpr, mirada)
+                self.cache[clave] = cargar_cuadros(b["aspecto"], estado, max(1, tamano), self.dpr, mirada)
             return self.cache[clave]
 
         def pantalla(self):
@@ -1666,7 +1605,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             return pantalla_para(self.ventana_terminal)
 
         def chiquita(self) -> bool:
-            return self.compania and (self.base.get("vida") or {}).get("chiquita", True)
+            return self.compania
 
         def mover_salida(self, hasta: float) -> None:
             """Compañera: crece para avisar (1) o vuelve a quedar chiquita sobre la barra (0)."""
@@ -1699,13 +1638,13 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             pm = self.cuadros[0][0]
             self.sprite_w, self.sprite_h = pm.width() / self.dpr, pm.height() / self.dpr
             esquina = self.base["esquina"] if self.base["esquina"] in ESQUINAS else ESQUINAS[0]
-            area = self.pantalla().availableGeometry()
+            area = ventanas.area_libre(self.pantalla())
             if self.compania:
                 self.maquetar_compania(area, esquina, reubicar)
                 self.ajustar_vidrio()
                 return
             arriba_extra = 4  # el "pop" crece sobre la parte transparente del sprite
-            hueco = Cartel.hueco(self.sprite_h, self.base.get("imagen")) if self.mostrar_cartel else 2
+            hueco = Cartel.hueco(self.sprite_h) if self.mostrar_cartel else 2
             contenido = max(self.sprite_w, self.cartel.ancho)
             ancho = math.ceil(contenido + self.BORDE + self.HOLGURA)
             alto = math.ceil(arriba_extra + self.sprite_h + hueco + self.cartel.alto + 16)  # con lugar para la sombra
@@ -1817,7 +1756,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if ocupada:
                 self.programar_extra()
                 return
-            area = self.pantalla().availableGeometry()
+            area = ventanas.area_libre(self.pantalla())
             minimo = max(area.x(), self.casa_x - self.RADIO_PASEO)
             maximo = min(area.x() + area.width() - self.width(), self.casa_x + self.RADIO_PASEO)
             direccion = random.choice((-1, 1))
@@ -1864,8 +1803,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.despertar = None
             log("compañera: se renovó el límite, se despierta")
             self.cambiar_estado("idle")
-            if not self.base.get("imagen"):
-                self.hacer_extra("idle_bostezo")
+            self.hacer_extra("idle_bostezo")
 
         def contar_que_duerme(self) -> None:
             hasta = (t("Me despierto a las {hora}", hora=datetime.fromtimestamp(self.despertar).strftime(
@@ -1891,12 +1829,11 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
         # vida: reposo, animaciones al azar y mirada
 
         def programar_extra(self) -> None:
-            vida = self.base.get("vida") or {}
-            if self.compania and self.estado == "idle" and vida.get("idle") and not self.base.get("imagen"):
+            if self.compania and self.estado == "idle":
                 self.timer_extra.start(random.randint(6000, 14000))
             else:
                 self.timer_extra.stop()
-            if self.chiquita() and self.estado == "idle" and vida.get("pasear", True):
+            if self.chiquita() and self.estado == "idle":
                 if not self.timer_paseo.isActive():
                     self.timer_paseo.start(random.randint(9000, 22000))
             else:
@@ -1922,6 +1859,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                       else self.sprite_y + self.sprite_h * 0.68)
             cara = self.mapToGlobal(QPoint(int(cx), int(cara_y)))
             dx, dy = QCursor.pos().x() - cara.x(), QCursor.pos().y() - cara.y()
+            if not (self.mouse_encima() or ventanas.ve_el_mouse_afuera()):
+                dx = dy = 0  # Wayland: no se sabe dónde está, mira al frente
             mirada = (0 if abs(dx) < 40 else (1 if dx > 0 else -1), 0 if abs(dy) < 40 else (1 if dy > 0 else -1))
             if mirada != self.mirada:
                 self.mirada = mirada
@@ -1931,11 +1870,11 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.update()
 
         def recargar_config(self) -> None:
-            """Compañera: aplica en vivo lo que cambies en ajustes (o se va si elegiste modo aviso)."""
+            """Compañera: aplica en vivo lo que cambies en ajustes (o se va si elegiste modo aviso o la apagaste)."""
             if self.terminada:
                 return
             config = cargar_config()
-            if config["modo"] != "compania":
+            if config["modo"] != "compania" or not config["mascota"]:
                 self.salir()
                 return
             self.con_vidrio = self.quiere_vidrio(config) and not self.vidrio_rechazado
@@ -2061,7 +2000,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                     self.salir(rapido=True)
                 return
             if clave == "enfocar":
-                ok = ventanas.enfocar(self.ventana_terminal)
+                ok = ventanas.ir_al_chat(self.ventana_terminal, self.chat_abierto)
                 log(f"botón 'Ir a la terminal': {'enfocada' if ok else 'no se pudo enfocar'} ({self.ventana_terminal})")
                 self.restante = 0
                 if not self.compania:
@@ -2103,26 +2042,21 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.responder(None)  # que la terminal muestre su diálogo de siempre
 
         def revisar_permiso(self) -> None:
-            """El pedido se resolvió en otro lado (Telegram) o el hook dejó de esperar: el cartel pierde los
-            botones, dice qué pasó y se va."""
+            """El hook dejó de esperar (se contestó en la terminal o se cerró): el cartel se va."""
             conexion = self.conexion_permiso
             if not conexion:
                 return
             try:
                 if not conexion.poll(0):
                     return
-                mensaje = conexion.recv()
+                conexion.recv()
             except (EOFError, OSError):
-                mensaje = {}
+                pass
             self.conexion_permiso, self.respuesta = None, None
-            decision = mensaje.get("resuelto") if isinstance(mensaje, dict) else None
-            texto = {"allow": t("Permitido desde Telegram ✓"), "deny": t("Denegado desde Telegram")}.get(decision)
-            log(f"permiso: resuelto fuera de la mascota ({decision or 'sin respuesta'})")
-            self.cartel.medir(texto or self.mensaje, self.cartel.resumen)
+            log("permiso: el hook ya no espera")
+            self.cartel.medir(self.mensaje, self.cartel.resumen)
             self.maquetar()
-            self.total = self.restante = 1500 if texto else 0
-            if texto:
-                self.marcar_respuesta(decision)
+            self.total = self.restante = 0
             self.update()
 
         def menu_compania(self, donde) -> None:
@@ -2167,7 +2101,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             except ValueError:
                 return
             if d.get("accion") == "consultar":  # para el ícono de la bandeja (y las pruebas)
-                botones = {clave: [self.x() + round(z.center().x()), self.y() + round(z.center().y())]
+                d = self.desfase()
+                botones = {clave: [self.x() + round(z.center().x() + d.x()), self.y() + round(z.center().y() + d.y())]
                            for clave, z in self.cartel.zonas.items()}  # centro de cada botón, en la pantalla
                 estado = {"estado": self.estado, "mirada": self.mirada, "extra": self.extra, "modo": self.base.get("modo"),
                           "cartel": self.mostrar_cartel, "posicion": [self.x(), self.y()], "tema": self.cartel.tema,
@@ -2193,6 +2128,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             self.inicio_agarre = evento.globalPosition().toPoint()
             self.agarre = self.inicio_agarre - self.pos()
             self.arrastrando = False
+            self.ajustar_ventana()  # entera antes de que se mueva (ver Barra.ajustar_ventana)
 
         def mouseMoveEvent(self, evento) -> None:
             if self.agarre is None or not evento.buttons() & Qt.MouseButton.LeftButton:
@@ -2213,12 +2149,13 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.arrastrando = False
                 if self.compania:  # la compañera recuerda a qué altura la dejaste (y se pega al borde)
                     self.arrastrada = False
-                    area = (QGuiApplication.screenAt(self.geometry().center()) or self.pantalla()).availableGeometry()
+                    area = ventanas.area_libre(QGuiApplication.screenAt(self.geometry().center()) or self.pantalla())
                     x = min(max(self.x(), area.x()), area.x() + area.width() - self.width())
                     self.guardar_en_config(posicion=[x, area.y() + area.height() - self.height()])
                     self.maquetar(reubicar=True)  # vuelve a pararse sobre la barra, en ese lugar
                     self.timer_esconder.start()
                 return
+            # (las zonas de los botones quedan en las coordenadas de lo dibujado, igual que el evento)
             clave = self.cartel.boton_en(evento.position()) if self.mostrar_cartel else None
             if clave and self.presion_en < self.botones_desde + self.ESPERA_CLIC:
                 return  # el clic empezó antes de que se pudiera leer este cartel: no toca sus botones
@@ -2233,7 +2170,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                     self.contar_que_duerme()
                 elif self.salida < 0.99 and self.chiquita():  # tocarla chiquita: crece y saluda
                     self.mover_salida(1.0)
-                    if self.estado == "idle" and not self.base.get("imagen"):
+                    if self.estado == "idle":
                         self.hacer_extra("idle_saludo")
             else:
                 self.salir(rapido=True)
@@ -2243,27 +2180,55 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if MAC:
                 ventanas.ventana_flotante(int(self.winId()))
                 self.timer_encima.start()
+            self.recortada = ventanas.sin_transparencia()
+            if self.recortada:
+                self.timer_forma.start()
+            ventanas.seguir_mouse(self, self.al_cambiar_mouse)
+
+        def al_cambiar_mouse(self, adentro: bool) -> None:
+            self.encima = adentro
+            (self.enterEvent if adentro else self.leaveEvent)(None)
 
         def hideEvent(self, evento) -> None:
+            self.encima = self.encima and MAC
             self.apagar_vidrio()
             super().hideEvent(evento)
 
         def mouse_encima(self) -> bool:
-            return self.encima if MAC else self.underMouse()
+            return self.encima if MAC or not ventanas.ve_el_mouse_afuera() else self.underMouse()
+
+        def tomar_forma(self) -> None:
+            """Linux sin compositor: sin transparencias, la ventana toma la forma del dibujo."""
+            if self.isVisible():
+                forma = self.grab().toImage().createAlphaMask(Qt.ImageConversionFlag.ThresholdAlphaDither)
+                self.setMask(QBitmap.fromImage(forma))
 
         def zona_visible(self, punto) -> bool:
             """¿El punto (de la ventana) cae sobre la mascota o el cartel? Lo transparente no cuenta,
             igual que en Windows, donde el mouse atraviesa las partes sin dibujar."""
-            from PyQt6.QtCore import QRectF
+            return any(caja.contains(punto) for caja in self.zonas_visibles())
 
+        def ajustar_ventana(self) -> None:
+            """La compañera reserva lugar para el cartel arriba suyo: donde el compositor no deja pasar el mouse por lo
+            transparente, sin cartel la ventana se achica a la mascota."""
+            if (not self.compania or self.mostrar_cartel or self.agarre is not None or self.arrastrando
+                    or self.anim_salida.state() == QVariantAnimation.State.Running):
+                self.recortar(None)
+                return
+            w = self.sprite_w * self.pose()[1]
+            h = self.sprite_h * self.pose()[1]
+            self.recortar(QRectF(self.cx - w / 2 - 6, self.pies_y - h - 6, w + 12, self.height() - self.pies_y + h + 6))
+
+        def zonas_visibles(self) -> list:
+            """Dónde están dibujados la mascota y, si se ve, el cartel."""
             cx, escala, _ = self.pose()
             w, h = self.sprite_w * escala, self.sprite_h * escala
             base, apoyo = (self.pies_y, self.PIES) if self.compania else (self.sprite_y + self.sprite_h, 1.0)
-            cuerpo = QRectF(cx - w / 2, base - h * apoyo, w, h).adjusted(w * 0.2, h * 0.3, -w * 0.2, 0)
-            if cuerpo.contains(punto):
-                return True
-            cartel = QRectF(self.cartel_cx - self.cartel.ancho / 2, self.etiqueta_y, self.cartel.ancho, self.cartel.alto)
-            return self.mostrar_cartel and cartel.contains(punto)
+            zonas = [QRectF(cx - w / 2, base - h * apoyo, w, h).adjusted(w * 0.2, h * 0.3, -w * 0.2, 0)]
+            if self.mostrar_cartel:
+                zonas.append(QRectF(self.cartel_cx - self.cartel.ancho / 2, self.etiqueta_y, self.cartel.ancho,
+                                    self.cartel.alto))
+            return zonas
 
         def revisar_encima(self) -> None:
             if not self.isVisible() or self.t < 1.0:
@@ -2274,6 +2239,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 (self.enterEvent if adentro else self.leaveEvent)(None)
 
         def enterEvent(self, evento) -> None:
+            if evento is not None and not ventanas.ve_el_mouse_afuera():
+                return  # Wayland: puede ser inventado (ver ventanas.seguir_mouse)
             self.pausada = True
             self.terminar_paseo()
             self.timer_esconder.stop()
@@ -2281,6 +2248,8 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
                 self.timer_asomar.start()
 
         def leaveEvent(self, evento) -> None:
+            if evento is not None and not ventanas.ve_el_mouse_afuera():
+                return
             self.pausada = False
             self.timer_asomar.stop()
             if self.chiquita():
@@ -2292,12 +2261,15 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
             if self.t <= 0 or not self.cuadros:
                 return
             self.seguir_vidrio()
+            self.ajustar_ventana()
+            ventanas.recibir_mouse_en(self, self.zonas_visibles())
             ahora = time.monotonic()
             if self.vidrio_activo:  # con el desenfoque ya detrás, el tinte se aclara de a poco
                 paso = min(1.0, (ahora - self.ultimo_cuadro) / 0.14)
                 self.cartel.alfa += (Cartel.ALFA_VIDRIO - self.cartel.alfa) * paso
             self.ultimo_cuadro = ahora
             p = QPainter(self)
+            p.translate(-self.desfase())
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             if self.deslizar:
                 recorrido = self.width() * self.direccion  # desde afuera de la ventana
@@ -2337,7 +2309,7 @@ def ejecutar_ui(args: argparse.Namespace) -> int:
 
     if MAC:  # sin ícono en el Dock: la mascota vive en la pantalla y en la barra de menús
         os.environ["QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"] = "1"
-    app = QApplication(sys.argv[:1])
+    app = QApplication(sys.argv[:1] + ventanas.argumentos_qt())
     app.setQuitOnLastWindowClosed(False)
     ventanas.app_de_fondo()
     ventanas.al_reabrir(reabrir_app)
@@ -2378,7 +2350,8 @@ def main() -> int:
             log("error en la ventana:\n" + traceback.format_exc())
             return 1
     try:
-        evento = leer_evento()
+        evento = agentes.normalizar(leer_evento(), args.agente)
+        agente = evento.get("agente") or "claude"
         config = cargar_config(args.config)  # en cada aviso, así los cambios de ajustes.py valen ya
         idiomas.usar(config["idioma"])
         nombre = evento.get("hook_event_name") or "manual"
@@ -2386,6 +2359,7 @@ def main() -> int:
         if nombre == "StopFailure":
             estado = "limite" if evento.get("error") == "rate_limit" else "error"
         anfitriona = ventanas.ventana_anfitriona() if evento else 0
+        chat_abierto = ventanas.chat_anfitrion(str(evento.get("session_id") or "")) if evento else ""
         reinicio = None
         if estado == "limite":  # se anota antes de decidir si se avisa: la renovación se avisa igual
             texto = " ".join(str(evento.get(c) or "") for c in ("last_assistant_message", "error_details"))
@@ -2398,8 +2372,17 @@ def main() -> int:
                 anotar_renovacion(reinicio)
                 log(f"límite de uso: se renueva {datetime.fromtimestamp(reinicio):%d/%m %H:%M}")
         if nombre == "UserPromptSubmit":
-            registrar_inicio(evento, anfitriona)
+            registrar_inicio(evento, anfitriona, chat_abierto)
+        else:
+            anotar_chat(evento, chat_abierto)
+        agentes.marcar_visto(agente)
+        agentes.anotar_cursor(evento)
+        if agente == "cursor" and evento.get("status") == "aborted":
+            log(f"evento={nombre}: lo cortaste vos en Cursor, no se avisa")
+            return 0
         if args.compania:
+            if not config["mascota"]:
+                return 0
             lanzar_ventana({"estado": "idle", "mensaje": "", **apariencia(config), "modo": "compania",
                             "esquina": config["esquina"]})
             log("compañera abierta")
@@ -2407,9 +2390,11 @@ def main() -> int:
 
         duracion = duracion_tarea(evento) if nombre == "Stop" else None
         motivo = "" if args.forzar else motivo_para_no_avisar(config, evento, estado, duracion, anfitriona)
+        if ventanas.sin_pantalla():  # por ssh: que el permiso no espere un cartel que no va a salir
+            motivo = motivo or "no hay escritorio donde mostrarlo"
         if nombre == "PermissionRequest" and evento.get("tool_name") in NO_SE_APRUEBAN:
             motivo = motivo or f"{evento.get('tool_name')} se responde en la terminal"
-        compania = config["modo"] == "compania"
+        compania = config["mascota"] and config["modo"] == "compania"
         # La compañera igual cambia de cara (sin sonido ni cartel), salvo eventos apagados o permisos.
         silencioso = bool(motivo) and compania and "desactivado" not in motivo and nombre != "PermissionRequest"
         # La Dynamic Island también muestra el pedido (aunque el cartel de la mascota tenga los permisos
@@ -2418,8 +2403,8 @@ def main() -> int:
         import pedidos
         if (nombre == "PermissionRequest" and config["barra"]["activa"] and config["barra"]["permisos"]
                 and evento.get("tool_name") not in NO_SE_APRUEBAN and pedidos.isla_viva(PEDIDOS)
-                and not motivo_para_no_avisar({**config, "permisos_desde_mascota": True}, evento, estado, None,
-                                              anfitriona)):
+                and not motivo_para_no_avisar({**config, "mascota": True, "permisos_desde_mascota": True}, evento,
+                                              estado, None, anfitriona)):
             chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
                                                          or "", proyecto(evento)))
             isla = {"sesion": evento.get("session_id") or "",
@@ -2428,74 +2413,51 @@ def main() -> int:
                                                                    evento.get("tool_input"))),
                     # el detalle va tal cual (sin limpiarlo como markdown): es lo que se aprueba
                     "detalle": detalle_permiso(evento)[:1500], "proyecto": proy, "chat": chat,
-                    "ventana": anfitriona,
+                    "ventana": anfitriona, "chat_abierto": chat_abierto,
                     "sonido": config["sonidos"].get("permiso", "ninguno") if config["sonido"] else ""}
 
-        chat, proy = "", ""
-        # Telegram decide aparte: aunque la mascota no se muestre (la terminal tiene el foco, una pregunta
-        # que se contesta en la terminal), el celular avisa si no estás en la compu. Las pruebas no van.
-        motivo_celular = ("es una prueba" if args.forzar or not evento else
-                          motivo_para_no_mandar_al_celular(config, evento, estado, ventanas.segundos_inactivo()))
-        # Un pedido de permiso de verdad va con los botones Permitir / Denegar (en vez del aviso común).
-        telegram = None
-        if (not motivo_celular and nombre == "PermissionRequest" and config["celular"]["permisos"]
-                and evento.get("tool_name") not in NO_SE_APRUEBAN):
-            chat, proy = (marcar_invisibles(x) for x in (titulo_del_chat(evento) or evento.get("session_title")
-                                                         or "", proyecto(evento)))
-            import celular
-            telegram = {"llave": config["celular"]["llave"], "idioma": config["idioma"],
-                        "espera": config["celular"]["espera_permisos"],
-                        "texto": celular.texto_permiso(mensaje_para(estado, evento), detalle_permiso(evento),
-                                                       " · ".join(d for d in (proy, chat if chat != proy else "") if d))}
-            celular.repetido(f"{evento.get('session_id') or ''}|permiso")  # el aviso común de este permiso no va
-            log(f"evento={nombre}: pedido de permiso a Telegram (espera {telegram['espera']} s)")
-        elif not motivo_celular:
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
-            datos_cel = [formato_duracion(duracion) if duracion is not None else "", proy if proy != chat else "", chat]
-            mandar_al_celular({"estado": estado, "sesion": evento.get("session_id") or "",
-                               "mensaje": args.mensaje or mensaje_configurado(estado, evento, config, chat, proy),
-                               "resumen": resumen_para(evento), "meta": " · ".join(d for d in datos_cel if d),
-                               "aspecto": config["aspecto"], "imagen": config["imagen"],
-                               "gif": config["celular"]["gif"]})
-            log(f"evento={nombre} estado={estado}: mandado a Telegram")
-        elif config["celular"]["activo"]:
-            log(f"evento={nombre} estado={estado}: no va a Telegram porque {motivo_celular}")
-
+        if nombre == "PermissionRequest" and agente == "codex" and motivo and not isla:
+            # Codex no tiene el aviso "necesito algo" de Claude Code: si nadie puede contestarle desde acá, que
+            # por lo menos avise (y se contesta en Codex).
+            evento = {**evento, "hook_event_name": "Notification", "message": "",
+                      "etiqueta": marcar_invisibles(pedidos.etiqueta(evento.get("tool_name") or "",
+                                                                     evento.get("tool_input")))}
+            nombre = "Notification"
+            motivo = motivo_para_no_avisar(config, evento, estado, None, anfitriona)
+            silencioso = bool(motivo) and compania and "desactivado" not in motivo
         if motivo and not silencioso:
             log(f"evento={nombre} estado={estado}: no se avisa porque {motivo}")
-            if telegram or isla:  # el cartel no se muestra, pero Telegram o la isla sí esperan
-                responder_permiso(None, config["espera_permiso"], telegram, isla)
+            if isla:  # el cartel no se muestra, pero la isla sí espera
+                responder_permiso(None, config["espera_permiso"], isla)
             return 0
 
-        if not chat and not proy:
-            chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
-        contenido = config["contenido"]
+        chat, proy = titulo_del_chat(evento) or evento.get("session_title") or "", proyecto(evento)
         # Del dato más corto al más largo: si no entra, se corta el título del chat y no la duración.
-        varias = sesiones_activas() > 1  # con varias sesiones a la vez, el proyecto se muestra siempre
-        datos = [formato_duracion(duracion) if contenido["duracion"] and duracion is not None else "",
-                 proy if (contenido["proyecto"] or varias) and proy != chat else "",
-                 chat if contenido["chat"] else ""]
+        if agente != "claude":  # de Claude Code es lo de siempre: no hace falta decirlo
+            proy = " · ".join(x for x in (agentes.NOMBRES[agente], proy) if x)
+        datos = [formato_duracion(duracion) if duracion is not None else "", proy if proy != chat else "", chat]
         sonido = config["sonidos"].get(estado, "ninguno") if config["sonido"] and not silencioso else ""
         aviso = {
             "estado": estado,
-            "mensaje": "" if silencioso else args.mensaje or mensaje_configurado(estado, evento, config, chat, proy),
-            "resumen": resumen_para(evento) if contenido["resumen"] else "",
+            "mensaje": "" if silencioso else args.mensaje or mensaje_para(estado, evento),
+            "resumen": resumen_para(evento) if config["contenido"]["resumen"] else "",
             "meta": args.detalle if args.detalle is not None else " · ".join(d for d in datos if d),
             "duracion": args.duracion or config["duracion"],
             "esquina": args.esquina or config["esquina"],
             "sonido": sonido,
             "ventana": anfitriona,
+            "chat_abierto": chat_abierto,
             "sesion": evento.get("session_id") or "",
             **apariencia(config),
         }
         if estado == "limite":  # la compañera duerme hasta que se renueve el límite
             aviso["despertar"] = reinicio
         log(f"evento={nombre} estado={estado} mensaje={aviso['mensaje']!r} resumen={aviso['resumen'][:60]!r} "
-            f"meta={aviso['meta']!r} aspecto={aviso['imagen'] or '-'.join(v for v in aviso['aspecto'].values() if isinstance(v, str))} "
+            f"meta={aviso['meta']!r} aspecto={'-'.join(v for v in aviso['aspecto'].values() if isinstance(v, str))} "
             f"modo={aviso['modo']} tema={aviso['tema']} sonido={sonido or 'no'}"
             + (f" (silencioso: {motivo})" if silencioso else ""))
-        if nombre == "PermissionRequest":
-            responder_permiso(aviso, config["espera_permiso"], telegram, isla)
+        if nombre == "PermissionRequest":  # (con --forzar la mascota apagada tampoco sale)
+            responder_permiso(aviso if config["mascota"] else None, config["espera_permiso"], isla)
         elif silencioso:
             lanzar_ventana(aviso)
         else:
@@ -2507,17 +2469,17 @@ def main() -> int:
                 try:
                     pedidos.anotar_aviso(AVISOS, {
                         "estado": estado, "mensaje": aviso["mensaje"], "sesion": aviso["sesion"],
-                        # lo mismo que eligió mostrar en el cartel (Mostrar en el cartel, en los ajustes)
-                        "titulo": (chat if contenido["chat"] else "") or proy or "Claude Code",
+                        "titulo": chat or proy or "Claude Code",
                         "detalle": args.detalle if args.detalle is not None else " · ".join(
-                            d for d in (datos[0], proy if chat and contenido["chat"] and proy != chat
-                                        and (contenido["proyecto"] or varias) else "") if d),
-                        "ventana": anfitriona, "segundos": aviso["duracion"],
+                            d for d in (datos[0], datos[1] if chat else "") if d),
+                        "ventana": anfitriona, "chat_abierto": chat_abierto, "segundos": aviso["duracion"],
                         "sonido": "" if a_mascota else sonido})  # con las dos suena una vez, en la mascota
                     log(f"evento={nombre}: aviso a la Dynamic Island")
                 except OSError as e:
-                    log(f"no se pudo dejar el aviso para la isla ({e}): va a la mascota")
-                    a_mascota = True
+                    log(f"no se pudo dejar el aviso para la isla ({e})")
+                    a_isla, a_mascota = False, config["mascota"]
+            if not a_mascota and not a_isla:
+                log(f"evento={nombre}: {SIN_DESTINO}")
             if a_mascota:
                 lanzar_ventana(aviso)
             elif aviso["modo"] == "compania":  # la compañera igual cambia de cara, sin cartel ni sonido
@@ -2529,11 +2491,17 @@ def main() -> int:
 
 def apariencia(config: dict) -> dict:
     """Lo que la ventana de la mascota necesita de los ajustes para verse como corresponde."""
-    return {clave: config[clave] for clave in ("aspecto", "imagen", "tamano", "volumen", "tema", "modo", "vida",
-                                               "posicion", "boton_enfocar", "no_molestar", "idioma")}
+    datos = {clave: config[clave] for clave in ("aspecto", "tamano", "volumen", "tema", "modo", "posicion",
+                                                "no_molestar", "idioma")}
+    if not config["mascota"]:  # apagada no hay compañera
+        datos["modo"] = "aviso"
+    return datos
 
 
 def lanzar_ventana(aviso: dict) -> None:
+    if ventanas.sin_pantalla():
+        log("no hay escritorio donde mostrar la mascota")
+        return
     lanzar_desacoplado([str(Path(__file__).resolve()), "--ui", f"--estado={aviso['estado']}",
                         "--aviso=" + json.dumps(aviso, ensure_ascii=False)])
 
@@ -2546,25 +2514,21 @@ def direccion_permiso() -> str:
     return str(Path(tempfile.gettempdir()) / f"wavemascot-permiso-{os.getpid()}")
 
 
-def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = None,
-                      isla: dict | None = None) -> None:
+def responder_permiso(aviso: dict | None, espera: int, isla: dict | None = None) -> None:
     """PermissionRequest: espera tu respuesta en la Dynamic Island o en el cartel de la mascota (Permitir /
-    Denegar) y, si no estás en la compu, también en Telegram; lo primero que llegue se le devuelve a Claude
-    Code y el otro lado se entera (la isla y el cartel se cierran, el mensaje de Telegram pierde los botones).
+    Denegar) y se la devuelve a Claude Code.
     Si nadie responde a tiempo no se devuelve nada y decide el diálogo de siempre de la terminal.
 
     Si la isla toma el pedido (contesta que lo está mostrando), el cartel no sale: un solo par de botones.
-    aviso: el cartel de la mascota (None si no se muestra). telegram: {"llave", "texto", "idioma", "espera"}.
-    isla: lo que muestra la isla (ver main), None si no va."""
+    aviso: el cartel de la mascota (None si no se muestra). isla: lo que muestra la isla (ver main), None si no va."""
     from multiprocessing.connection import Listener
 
-    total = max(espera, telegram["espera"]) if telegram else espera
     resultado: dict = {}
     listo, candado = threading.Event(), threading.Lock()
     vista = threading.Event()   # la isla ya muestra el pedido
     fase = ["esperando"]        # de la isla: esperando -> tomada (lo muestra) o rendida (va el cartel)
     clave = ""                  # la del pedido: la isla la devuelve en cada respuesta
-    pendientes = [int(bool(aviso)) + int(bool(telegram)) + int(bool(isla))]
+    pendientes = [int(bool(aviso)) + int(bool(isla))]
 
     def decidir(decision: str, origen: str) -> None:
         with candado:
@@ -2582,7 +2546,7 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
         try:
             with oyente.accept() as conexion:
                 resultado["mostrado"] = True
-                fin = time.time() + total + 5
+                fin = time.time() + espera + 5
                 while time.time() < fin and not listo.is_set():
                     if conexion.poll(0.3):
                         mensaje = conexion.recv()
@@ -2590,33 +2554,8 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
                             decidir(mensaje["decision"], "mascota")
                         elif "decision" in mensaje:  # se fue sin elegir (se venció su cartel)
                             break
-                if resultado.get("origen") == "telegram":  # que el cartel diga que se resolvió en el celu
-                    conexion.send({"resuelto": resultado["decision"]})
         except (OSError, EOFError):
             pass
-        termino()
-
-    def por_telegram() -> None:
-        import celular
-        try:
-            resultado["telegram"] = celular.pedir_permiso(telegram["llave"], telegram["texto"], telegram["idioma"],
-                                                          telegram["espera"])
-        except celular.ErrorCelular as e:
-            log(f"permiso: no se pudo mandar a Telegram ({e})")
-            termino()
-            return
-        fin = time.time() + telegram["espera"]
-        while not listo.is_set() and time.time() < fin:
-            try:
-                decision = celular.esperar_permiso(telegram["llave"], resultado["telegram"],
-                                                   int(min(20, max(1, fin - time.time()))))
-            except celular.ErrorCelular as e:  # sin conexión un momento: se reintenta
-                log(f"permiso: Telegram no respondió ({e})")
-                time.sleep(3)
-                continue
-            if decision:
-                decidir(decision, "telegram")
-                return
         termino()
 
     def por_la_isla() -> None:
@@ -2647,10 +2586,8 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
         pedidos.borrar(PEDIDOS, os.getpid())
         termino()
 
-    hilo_mascota = direccion = None
+    direccion = None
     inicio = time.time()
-    if telegram:  # Telegram no espera a ver si la isla toma el pedido
-        threading.Thread(target=por_telegram, daemon=True).start()
     if isla:
         import pedidos
         try:
@@ -2671,47 +2608,36 @@ def responder_permiso(aviso: dict | None, espera: int, telegram: dict | None = N
             if aviso:
                 aviso = None
                 termino()  # el cartel no va a esperar nada
-    if aviso and listo.is_set():  # Telegram ya contestó mientras se esperaba a la isla: no hace falta cartel
-        aviso = None
     if aviso:
         direccion = direccion_permiso()
         oyente = Listener(direccion, authkey=CLAVE_PERMISO)
-        aviso.update(respuesta=direccion, duracion=total)
+        aviso.update(respuesta=direccion, duracion=espera)
         lanzar_ventana(aviso)
-        hilo_mascota = threading.Thread(target=por_la_mascota, daemon=True)
-        hilo_mascota.start()
-    # Si en 8 s no apareció el cartel ni salió el mensaje de Telegram, no se espera: decide la terminal.
+        threading.Thread(target=por_la_mascota, daemon=True).start()
+    # Si en 8 s no apareció el cartel ni lo tomó la isla, no se espera: decide la terminal.
     listo.wait(8)
-    if resultado.get("mostrado") or resultado.get("telegram"):
-        listo.wait(total + 5)
+    if resultado.get("mostrado"):
+        listo.wait(espera + 5)
     decision, origen = resultado.get("decision"), resultado.get("origen")
     if isla:
         import pedidos
         pedidos.borrar(PEDIDOS, os.getpid())  # la isla se cierra sola al no verlo más
-    if resultado.get("telegram") and origen != "telegram":
-        import celular
-        try:
-            celular.cerrar_permiso(telegram["llave"], resultado["telegram"], "compu" if decision else "vencido", decision)
-        except celular.ErrorCelular as e:
-            log(f"permiso: no se pudo cerrar el mensaje de Telegram ({e})")
-    if hilo_mascota:
-        hilo_mascota.join(1.5)  # le avisa al cartel si se resolvió por Telegram
     if direccion and os.name != "nt":
         try:
             os.unlink(direccion)  # el socket del permiso (os._exit no deja que lo borre multiprocessing)
         except OSError:
             pass
     if decision not in ("allow", "deny"):
-        log("permiso: sin respuesta en la mascota ni en Telegram, decide la terminal")
+        log("permiso: sin respuesta, decide la terminal")
         return
     salida = {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": decision}}}
     if decision == "deny":
-        donde = {"telegram": "Telegram", "isla": "the WaveMascot Dynamic Island"}.get(origen, "WaveMascot")
+        donde = "the WaveMascot Dynamic Island" if origen == "isla" else "WaveMascot"
         salida["hookSpecificOutput"]["decision"]["message"] = f"The user denied it from {donde}."
     if sys.stdout:
         sys.stdout.write(json.dumps(salida))
         sys.stdout.flush()
-    log(f"permiso: {decision} devuelto a Claude Code (desde {origen})")
+    log(f"permiso: {decision} devuelto a quien lo pidió (desde {origen})")
 
 
 if __name__ == "__main__":

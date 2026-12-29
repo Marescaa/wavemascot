@@ -1,4 +1,5 @@
-"""Lo que muestra la barra de sesiones: qué sesiones de Claude Code están vivas y qué hacen.
+"""Lo que muestra la barra de sesiones: qué sesiones de Claude Code están vivas y qué hacen. (Las de Codex y
+Cursor salen de otras_sesiones.py; Monitor las junta todas.)
 
 Todo sale de los transcripts que Claude Code escribe en ~/.claude/projects (o en CLAUDE_CONFIG_DIR): no
 hace falta que los hooks hayan corrido. Se leen de a pedazos (solo lo nuevo desde la última vez), así un
@@ -579,8 +580,15 @@ class Estimador:
 class Monitor:
     """Junta todo: qué sesiones hay y cómo van. actualizar() se llama desde un hilo aparte."""
 
-    def __init__(self, historial: Path | None = None, carpeta: Path | None = None):
+    def __init__(self, historial: Path | None = None, carpeta: Path | None = None, codex: Path | None = None,
+                 cursor: Path | None = None):
+        """Sin carpetas, las de siempre de cada agente. Con la de Claude Code sola (las pruebas), nada más esa."""
+        import otras_sesiones
+
         self.carpeta = carpeta or carpeta_claude() / "projects"
+        self.codex = otras_sesiones.SesionesCodex(codex) if codex or not carpeta else None
+        self.leer_cursor = ((lambda ahora: otras_sesiones.sesiones_cursor(ahora, cursor)) if cursor or not carpeta
+                            else lambda ahora: [])
         self.transcripts: dict[Path, Transcript] = {}
         self.agentes: dict[Path, Agentes] = {}
         self.estimador = Estimador(historial)
@@ -609,8 +617,16 @@ class Monitor:
         """La primera vez, el historial de duraciones se arma con los transcripts de las últimas semanas."""
         if not self.estimador.vacio:
             return
+        import otras_sesiones
+
         leidos = 0
-        for _, archivo in self.archivos_recientes(time.time(), dias * 86400)[:maximo_archivos]:
+        ahora, ventana = time.time(), dias * 86400
+        archivos = [(mtime, archivo, Transcript) for mtime, archivo in self.archivos_recientes(ahora, ventana)]
+        if self.codex:
+            archivos += [(mtime, archivo, otras_sesiones.TranscriptCodex)
+                         for mtime, archivo in self.codex.archivos(ahora, ventana, todos=True)]
+        archivos.sort(key=lambda a: a[0], reverse=True)
+        for _, archivo, clase in archivos[:maximo_archivos]:
             if self.cancelado():
                 return
             try:
@@ -620,12 +636,43 @@ class Monitor:
             if leidos + tam > maximo_bytes:
                 continue
             leidos += tam
-            t = Transcript(archivo)
+            t = clase(archivo)
             t.leer()
-            proy = Path(t.cwd).name if t.cwd else archivo.parent.name
-            for (fin, duracion), detalle in zip(t.turnos, t.detalles):
-                self.estimador.agregar(t.sesion, proy, fin, duracion, detalle)
+            self.aprender(t, Path(t.cwd).name if t.cwd else archivo.parent.name)
         self.estimador.guardar()
+
+    def aprender(self, t: Transcript, proy: str) -> None:
+        """Los turnos que terminaron pasan al historial (no se ofrecen de nuevo en cada vuelta)."""
+        for (fin, duracion), detalle in zip(t.turnos, t.detalles):
+            self.estimador.agregar(t.sesion, proy, fin, duracion, detalle)
+        t.turnos.clear()
+        t.detalles.clear()
+
+    def fila(self, t: Transcript, proy: str, ahora: float, agente: str, activos: int, tokens_agentes: int) -> dict:
+        trabajando = t.trabajando(ahora)
+        transcurrido = max(0.0, ahora - t.prompt) if trabajando and t.prompt else 0.0
+        return {
+            "id": t.sesion, "agente": agente, "proyecto": proy, "titulo": t.titulo,
+            "inicio": t.inicio or ahora, "ultima": t.ultima or ahora,
+            "trabajando": trabajando, "transcurrido": transcurrido,
+            "falta": (self.estimador.estimar(transcurrido, proy, t.sesion, t.pasos, t.largo, t.avances)
+                      if trabajando else None),
+            "plan": t.avance() if trabajando and t.avances else None,
+            "historial": self.estimador.suficiente,
+            "tokens": t.tokens + tokens_agentes, "turno": t.tokens_desde_prompt if trabajando else 0,
+            "salida": t.salida, "cache": t.cache, "contexto": t.contexto,
+            "agentes": activos, "herramienta": t.herramienta if trabajando else "",
+        }
+
+    def fila_cursor(self, s: dict, ahora: float) -> dict:
+        """Cursor no dice ni tokens ni herramientas: el chat, desde cuándo trabaja y nada más."""
+        proy = Path(s["cwd"]).name if s["cwd"] else "Cursor"
+        transcurrido = max(0.0, ahora - s["prompt"]) if s["trabajando"] else 0.0
+        return {"id": s["id"], "agente": "cursor", "proyecto": proy, "titulo": s["titulo"], "inicio": s["inicio"],
+                "ultima": s["ultima"], "trabajando": s["trabajando"], "transcurrido": transcurrido,
+                "falta": self.estimador.estimar(transcurrido, proy, s["id"]) if s["trabajando"] else None,
+                "plan": None, "historial": self.estimador.suficiente, "tokens": 0, "turno": 0, "salida": 0, "cache": 0,
+                "contexto": 0, "agentes": 0, "herramienta": ""}
 
     def actualizar(self, ahora: float | None = None) -> list[dict]:
         ahora = ahora or time.time()
@@ -638,10 +685,7 @@ class Monitor:
                 t = self.transcripts[archivo] = Transcript(archivo)
             t.leer()
             proy = Path(t.cwd).name if t.cwd else archivo.parent.name
-            for (fin, duracion), detalle in zip(t.turnos, t.detalles):
-                self.estimador.agregar(t.sesion, proy, fin, duracion, detalle)
-            t.turnos.clear()  # ya pasaron al historial: no se ofrecen de nuevo en cada vuelta
-            t.detalles.clear()
+            self.aprender(t, proy)
             # Claude Code toca transcripts viejos al abrir la app (costo, último mensaje) con líneas sin hora:
             # lo que cuenta es la última línea con hora, no la fecha del archivo.
             if t.ultima is None or ahora - t.ultima > ACTIVA:
@@ -649,24 +693,16 @@ class Monitor:
             agentes = self.agentes.get(archivo)
             if agentes is None:
                 agentes = self.agentes[archivo] = Agentes(archivo.with_suffix("") / "subagents")
-            activos, tokens_agentes = agentes.actualizar(ahora)
-            trabajando = t.trabajando(ahora)
-            transcurrido = max(0.0, ahora - t.prompt) if trabajando and t.prompt else 0.0
-            sesiones.append({
-                "id": t.sesion, "proyecto": proy, "titulo": t.titulo,
-                "inicio": t.inicio or ahora, "ultima": t.ultima or ahora,
-                "trabajando": trabajando, "transcurrido": transcurrido,
-                "falta": (self.estimador.estimar(transcurrido, proy, t.sesion, t.pasos, t.largo, t.avances)
-                          if trabajando else None),
-                "plan": t.avance() if trabajando and t.avances else None,
-                "historial": self.estimador.suficiente,
-                "tokens": t.tokens + tokens_agentes, "turno": t.tokens_desde_prompt if trabajando else 0,
-                "salida": t.salida, "cache": t.cache, "contexto": t.contexto,
-                "agentes": activos, "herramienta": t.herramienta if trabajando else "",
-            })
+            sesiones.append(self.fila(t, proy, ahora, "claude", *agentes.actualizar(ahora)))
         for viejo in set(self.transcripts) - vivos:  # las que ya no están activas se olvidan
             self.transcripts.pop(viejo, None)
             self.agentes.pop(viejo, None)
+        for t, activos, tokens in self.codex.leer(ahora) if self.codex else ():
+            proy = Path(t.cwd).name if t.cwd else "Codex"
+            self.aprender(t, proy)
+            if t.ultima is not None and ahora - t.ultima <= ACTIVA:
+                sesiones.append(self.fila(t, proy, ahora, "codex", activos, tokens))
+        sesiones += [self.fila_cursor(s, ahora) for s in self.leer_cursor(ahora)]
         self.estimador.guardar()
         sesiones.sort(key=lambda s: (not s["trabajando"], -s["ultima"]))
         with self.lock:

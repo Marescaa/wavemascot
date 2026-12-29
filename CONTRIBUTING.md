@@ -16,15 +16,16 @@ English, Spanish and Portuguese are all welcome. Pull requests too: before sendi
 ## Development
 
 ```powershell
-python -m unittest discover tests          # installer, translations, styles, phone and update tests
+python -m unittest discover tests          # installer, translations, styles, agents and update tests
 powershell -ExecutionPolicy Bypass -File .\build.ps1   # builds dist\WaveMascot-Setup.exe (on Windows)
 ./build-mac.sh                             # builds dist/WaveMascot-Mac-<chip>.dmg (on a Mac)
+./build-linux.sh                           # builds dist/WaveMascot-Linux-<arch>.tar.gz (on Linux)
 python tools/capturas.py                   # redraws the screenshots and GIFs in docs/ from the real app
 ```
 
-Pushing a `v*` tag (for example `v1.2.0`) makes GitHub Actions build the Windows installer and both Mac `.dmg` files
-and attach them to the release, with that version's CHANGELOG section as the notes. Every push to `main` runs the
-tests on Windows and macOS.
+Pushing a `v*` tag (for example `v1.2.0`) makes GitHub Actions build the Windows installer, both Mac `.dmg` files
+and both Linux `.tar.gz` files and attach them to the release, with that version's CHANGELOG section as the notes.
+Every push to `main` runs the tests on Windows, macOS and Linux.
 
 | File | What it is |
 |---|---|
@@ -32,13 +33,17 @@ tests on Windows and macOS.
 | `ajustes.py` | The settings window |
 | `bandeja.py` | The tray / menu bar icon |
 | `sprites.py` | The pixel art, the styles, the icons and the sounds (all generated in code) |
-| `celular.py` | Notices and permissions on Telegram (client of the Worker) |
+| `barra.py`, `aviso_isla.py`, `pedidos.py` | The Dynamic Island, its alerts and its permission requests |
+| `seguimiento.py` | The sessions and how long is left, from Claude Code's transcripts |
+| `agentes.py`, `otras_sesiones.py` | Codex and Cursor: what their hooks send and their sessions |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
 | `idiomas.py` | The texts in English, Spanish and Portuguese |
-| `ventanas.py` | Windows and macOS windows: host terminal, focus, full screen, monitors |
+| `ventanas.py` | Windows, macOS and Linux windows: host terminal, focus, full screen, monitors |
+| `ventanas_linux.py`, `gnome/` | The same on each Linux desktop: X11, Sway, Hyprland, KDE Plasma and the GNOME extension |
+| `ventana_ajustada.py` | A window that shrinks to what's drawn, for desktops that don't let clicks through |
+| `tests/escritorios/` | Runs WaveMascot on seven real Linux desktops, in containers |
 | `instalador.py` | Install / uninstall (hook merge with backup); also the `.exe` installer and the Mac app's first run |
-| `principal.py` | Entry point of `WaveMascot.exe` and `WaveMascot.app` |
-| `servidor/` | The Cloudflare Worker behind @WaveNotificationBot |
+| `principal.py` | Entry point of `WaveMascot.exe`, `WaveMascot.app` and the Linux binary |
 | `tools/capturas.py` | Makes the images in `docs/` (offscreen, without touching your settings) |
 
 **Adding a language**: add it to `IDIOMAS` in `idiomas.py` and one translation per text; `tests/test_idiomas.py` tells

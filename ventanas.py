@@ -1,25 +1,31 @@
-"""Utilidades de Windows y macOS para la mascota: de qué ventana viene un hook, si tiene el foco,
+"""Utilidades de Windows, macOS y Linux para la mascota: de qué ventana viene un hook, si tiene el foco,
 si hay algo en pantalla completa y cómo traer una ventana al frente.
 
 La ventana "anfitriona" es la de la terminal, el editor o la app donde corre Claude Code:
 se encuentra subiendo por los procesos padre del hook (bash -> Claude Code -> terminal).
-En Windows es su HWND; en macOS, el pid de la app dueña de la ventana.
+En Windows es su HWND; en macOS, el pid de la app dueña de la ventana; en Linux depende del escritorio
+(ver ventanas_linux.py).
 """
 
 from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
 import sys
+import threading
 from ctypes import wintypes
 
 ES_WINDOWS = os.name == "nt"
 ES_MAC = sys.platform == "darwin"
+ES_LINUX = sys.platform.startswith("linux")
+if ES_LINUX:
+    import ventanas_linux as linux
 if ES_WINDOWS:
     u32 = ctypes.WinDLL("user32", use_last_error=True)
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    u32.GetForegroundWindow.restype = wintypes.HWND
+    u32.GetForegroundWindow.restype = u32.GetClipboardOwner.restype = wintypes.HWND
     u32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
     u32.GetWindowThreadProcessId.restype = wintypes.DWORD
     u32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
@@ -67,6 +73,8 @@ def procesos() -> dict[int, tuple[int, str]]:
     tabla: dict[int, tuple[int, str]] = {}
     if ES_MAC:
         return _procesos_mac()
+    if ES_LINUX:
+        return linux.procesos()
     if not ES_WINDOWS:
         return tabla
     foto = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
@@ -119,6 +127,8 @@ def ventana_anfitriona() -> int:
     """La ventana de la terminal, editor o app desde la que corre este proceso (0 si no se sabe)."""
     if ES_MAC:
         return _seguro(_anfitriona_mac, 0)
+    if ES_LINUX:
+        return _seguro(linux.anfitriona, 0)
     if not ES_WINDOWS:
         return 0
     cadena = ancestros()
@@ -145,6 +155,8 @@ def tiene_el_foco(hwnd: int) -> bool:
     """¿La ventana (o algo de su mismo proceso) es la que está en primer plano?"""
     if ES_MAC:
         return bool(hwnd) and _seguro(_pid_al_frente, 0) == hwnd
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: linux.tiene_el_foco(hwnd), False)
     if not ES_WINDOWS or not hwnd:
         return False
     activa = ventana_activa()
@@ -162,6 +174,8 @@ def pantalla_completa(maximizada_no_cuenta: bool = False) -> bool:
     pasa unos píxeles del monitor (su marco invisible) y la de pantalla completa calza justo."""
     if ES_MAC:
         return _seguro(_pantalla_completa_mac, False)
+    if ES_LINUX:
+        return _seguro(linux.pantalla_completa, False)
     if not ES_WINDOWS:
         return False
     estado = ctypes.c_int(0)
@@ -242,6 +256,8 @@ def segundos_inactivo() -> float | None:
             cg.CGEventSourceSecondsSinceLastEventType.argtypes = (ctypes.c_int32, ctypes.c_uint32)
             return float(cg.CGEventSourceSecondsSinceLastEventType(0, 0xFFFFFFFF))  # sesión, cualquier evento
         return _seguro(mac, None)
+    if ES_LINUX:
+        return _seguro(linux.segundos_inactivo, None)
     if not ES_WINDOWS:
         return None
     info = LASTINPUTINFO()
@@ -252,8 +268,127 @@ def segundos_inactivo() -> float | None:
     return ((k32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000  # el contador da la vuelta cada 49 días
 
 
+# Pegar la imagen de tu semana en la publicación que se acaba de abrir (solo Windows)
+
+def _guid(texto: str):
+    import uuid
+    return (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(texto).bytes_le)
+
+
+def _com(objeto, lugar: int, *args) -> int:
+    """Llama al método número `lugar` de un objeto COM. Los argumentos ya vienen como tipos de ctypes."""
+    tabla = ctypes.cast(objeto, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *[type(a) for a in args])(tabla[lugar])(objeto, *args)
+
+
+class _VARIANT(ctypes.Structure):
+    _fields_ = [("tipo", ctypes.c_ushort), ("_r", ctypes.c_ushort * 3), ("valor", ctypes.c_void_p),
+                ("_r2", ctypes.c_void_p)]
+
+
+def _valor(campo) -> str:
+    """Lo escrito en un elemento de la pantalla, según la accesibilidad de Windows. Lo suelta al terminar."""
+    texto, valor = "", _VARIANT()
+    if _com(campo, 10, ctypes.c_int(30045), ctypes.pointer(valor)) == 0:  # GetCurrentPropertyValue(Value.Value)
+        if valor.tipo == 8 and valor.valor:
+            texto = ctypes.wstring_at(valor.valor)
+        ctypes.windll.oleaut32.VariantClear(ctypes.byref(valor))
+    patron, tramo, leido = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    if not texto and _com(campo, 16, ctypes.c_int(10014), ctypes.pointer(patron)) == 0 and patron:  # TextPattern
+        if _com(patron, 7, ctypes.pointer(tramo)) == 0 and tramo:  # DocumentRange
+            if _com(tramo, 12, ctypes.c_int(2000), ctypes.pointer(leido)) == 0 and leido:  # GetText
+                texto = ctypes.wstring_at(leido.value)
+                ctypes.windll.oleaut32.SysFreeString(leido)
+            _com(tramo, 2)
+        _com(patron, 2)
+    _com(campo, 2)  # Release
+    return texto
+
+
+def _texto_con_el_foco(uia) -> str:
+    """Lo escrito en el campo que tiene el foco ("" si no es un campo de texto)."""
+    campo = ctypes.c_void_p()
+    if _com(uia, 8, ctypes.pointer(campo)) == 0 and campo:  # GetFocusedElement
+        texto = _valor(campo)
+        if texto:
+            return texto
+    # Hay ventanas que contestan ellas en lugar del campo: se busca adentro de la que está al frente.
+    ventana, condicion, campo = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    al_frente = ventana_activa()
+    if not al_frente or _com(uia, 6, ctypes.c_void_p(al_frente), ctypes.pointer(ventana)) or not ventana:
+        return ""
+    con_foco = _VARIANT(tipo=11, valor=0xFFFF)  # HasKeyboardFocus = sí
+    if _com(uia, 23, ctypes.c_int(30008), ctypes.pointer(con_foco), ctypes.pointer(condicion)) == 0 and condicion:
+        _com(ventana, 5, ctypes.c_int(4), condicion, ctypes.pointer(campo))  # FindFirst
+        _com(condicion, 2)
+    _com(ventana, 2)
+    return _valor(campo) if campo else ""
+
+
+def es_la_publicacion(escrito: str, frase: str) -> bool:
+    """Si lo escrito en un campo es la publicación que abrimos, y no la barra de direcciones u otra cosa."""
+    junto = " ".join(escrito.split())
+    return " ".join(frase.split()) in junto and "text=" not in junto
+
+
+def _lo_copie_yo() -> bool:
+    return pid_de_ventana(u32.GetClipboardOwner()) == os.getpid()
+
+
+def _ctrl_v() -> None:
+    for tecla, suelta in ((0x11, 0), (0x56, 0), (0x56, 2), (0x11, 2)):
+        u32.keybd_event(tecla, 0, suelta, 0)
+
+
+def pegar_cuando_se_abra(frase: str, cancelar: threading.Event, espera: float = 90) -> bool:
+    """Espera a que el cursor esté en un campo que ya tiene escrita `frase` (la publicación que abrimos) y pega ahí lo
+    copiado, una sola vez. No publica ni guarda nada de lo que lee. Bloquea: va en un hilo."""
+    if not ES_WINDOWS:
+        return False
+    import time
+    ole = ctypes.windll.ole32
+    if ole.CoInitializeEx(None, 0) < 0:
+        return False
+    uia = ctypes.c_void_p()
+    try:
+        if ole.CoCreateInstance(_guid("ff48dba4-60ef-4201-aa87-54103eef594e"), None, 1,
+                                _guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"), ctypes.byref(uia)) or not uia:
+            return False
+        hasta, seguidas = time.monotonic() + espera, 0
+        while time.monotonic() < hasta and not cancelar.wait(0.4):
+            seguidas = seguidas + 1 if es_la_publicacion(_texto_con_el_foco(uia), frase) else 0
+            if seguidas < 2:  # que el editor termine de cargar
+                continue
+            if not _lo_copie_yo():  # copiaste otra cosa mientras tanto
+                return False
+            if any(u32.GetAsyncKeyState(tecla) & 0x8000 for tecla in (0x10, 0x11, 0x12, 0x5B, 0x5C)):
+                continue
+            _ctrl_v()
+            return True
+        return False
+    finally:
+        if uia:
+            _com(uia, 2)
+        ole.CoUninitialize()
+
+
+def abre_enlaces(protocolo: str) -> bool:
+    """Si hay un programa instalado para ese tipo de enlace (whatsapp:...)."""
+    if not ES_WINDOWS:
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, protocolo) as clave:
+            winreg.QueryValueEx(clave, "URL Protocol")
+        return True
+    except OSError:
+        return False
+
+
 def monitor_de_ventana(hwnd: int) -> str:
     """Nombre del monitor (p. ej. \\\\.\\DISPLAY2) donde está la ventana, o "" si no se sabe."""
+    if ES_LINUX:
+        return _seguro(lambda: linux.monitor_de(hwnd), "") if hwnd else ""
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
         return ""
     info = MONITORINFOEXW()
@@ -267,6 +402,8 @@ def enfocar(hwnd: int) -> bool:
     """Trae la ventana al frente (la restaura si estaba minimizada)."""
     if ES_MAC:
         return bool(hwnd) and _seguro(lambda: _enfocar_mac(hwnd), False)
+    if ES_LINUX:
+        return bool(hwnd) and _seguro(lambda: linux.enfocar(hwnd), False)
     if not ES_WINDOWS or not hwnd or not u32.IsWindow(hwnd):
         return False
     if u32.IsIconic(hwnd):
@@ -282,20 +419,185 @@ def enfocar(hwnd: int) -> bool:
     return u32.GetForegroundWindow() == hwnd
 
 
+# El enlace que abre cada chat, por programa. El de la app de Claude es el que ella misma da para abrir un chat
+# desde afuera; el de VS Code está en su documentación (si el chat ya está abierto, muestra esa pestaña).
+ENLACES = {"claude": (re.compile(r"local_[A-Za-z0-9-]{1,64}"), "claude://claude.ai/epitaxy/"),
+           "vscode": (re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"),
+                      "vscode://anthropic.claude-code/open?session=")}
+
+
+def chat_anfitrion(sesion: str) -> str:
+    """El chat desde el que corre este proceso ("programa:id"), o "" si no hay enlace para ir a él (una terminal)."""
+    chat = os.environ.get("CLAUDE_CODE_HOST_SESSION_ID") or ""  # lo pone la app de Claude
+    if enlace_de_chat(f"claude:{chat}"):
+        return f"claude:{chat}"
+    if ES_WINDOWS and os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "claude-vscode" and enlace_de_chat(f"vscode:{sesion}"):
+        tabla = procesos()  # Cursor y otros editores usan la misma extensión, pero no ese enlace
+        if any(tabla.get(pid, (0, ""))[1] == "code.exe" for pid in ancestros()):
+            return f"vscode:{sesion}"
+    return ""
+
+
+def enlace_de_chat(chat) -> str:
+    """El enlace de un "programa:id", o "" si no tiene la forma esperada (viene de un archivo: no se abre otra cosa)."""
+    programa, _, ident = chat.partition(":") if isinstance(chat, str) else ("", "", "")
+    forma, enlace = ENLACES.get(programa, (None, ""))
+    return enlace + ident if forma and forma.fullmatch(ident) else ""
+
+
+def se_puede_ir(d: dict) -> bool:
+    """¿Se puede ir a esta sesión, aviso o permiso? (la app de Claude abre su chat aunque su ventana esté cerrada)"""
+    return bool(d.get("ventana") or d.get("abrir") or enlace_de_chat(d.get("chat_abierto")).startswith("claude:"))
+
+
+def ir_al_chat(ventana: int, chat: str = "") -> bool:
+    """Trae la ventana al frente y, si se puede, abre en ella ese chat."""
+    trajo = enfocar(ventana)
+    enlace = enlace_de_chat(chat)
+    if enlace.startswith("vscode:"):
+        # El enlace va a la ventana de VS Code que está adelante: con varias abiertas podría caer en otra carpeta
+        # (y empezar ahí un chat nuevo).
+        pid = pid_de_ventana(ventana) if trajo else 0
+        if not pid or sum(p == pid for _, p in ventanas_principales()) != 1:
+            return trajo
+    if not enlace:
+        return trajo
+    threading.Thread(target=_seguro, args=(lambda: _abrir_enlace(enlace), None), daemon=True).start()
+    return True
+
+
+def _abrir_enlace(enlace: str) -> None:
+    if ES_WINDOWS:
+        u32.AllowSetForegroundWindow(-1)  # quien lo abra puede ponerse adelante
+        os.startfile(enlace)
+        return
+    entorno = {c: v for c, v in os.environ.items() if c != "LD_LIBRARY_PATH"}  # (la de esta app no le sirve a otra)
+    subprocess.run(["open" if ES_MAC else "xdg-open", enlace], env=entorno, timeout=20,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def centro_de_ventana(ventana: int) -> tuple[int, int] | None:
-    """macOS: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
+    """macOS y Linux: centro (en coordenadas de pantalla) de la ventana de adelante de esa app, o None.
     En Windows el monitor se busca por nombre (monitor_de_ventana)."""
+    if ES_LINUX and ventana:
+        return _seguro(lambda: linux.centro_de(ventana), None)
     if not ES_MAC or not ventana:
         return None
     return _seguro(lambda: _centro_mac(ventana), None)
 
 
 def _seguro(funcion, si_falla):
-    """Lo de macOS va por ctypes: si algo no está (otra versión del sistema), se sigue sin eso."""
+    """Lo de macOS y Linux depende del sistema: si algo no está (otra versión, otro escritorio), se sigue sin eso."""
     try:
         return funcion()
-    except (OSError, AttributeError, ValueError, TypeError, subprocess.SubprocessError):
+    except (OSError, AttributeError, ValueError, TypeError, LookupError, subprocess.SubprocessError):
         return si_falla
+
+
+# --- las ventanas de la isla y la mascota -------------------------------------------------
+
+def argumentos_qt() -> list[str]:
+    """Lo que se le agrega a QApplication en los procesos de la isla y la mascota (Linux: que vayan por X11)."""
+    return linux.argumentos_qt() if ES_LINUX else []
+
+
+def sin_pantalla() -> bool:
+    return ES_LINUX and linux.sin_pantalla()
+
+
+def _en_x11() -> bool:
+    from PyQt6.QtGui import QGuiApplication
+
+    return ES_LINUX and QGuiApplication.platformName() == "xcb"
+
+
+def sin_gestor(ventana) -> None:
+    """Linux: la ventana (VentanaAjustada) no la maneja el escritorio, así queda donde se la pone, arriba de todo y
+    en todos los espacios de trabajo. Va antes de mostrarla, con su tamaño ya puesto."""
+    if _en_x11():
+        from PyQt6.QtCore import Qt
+
+        ventana.setWindowFlag(Qt.WindowType.BypassWindowManagerHint, True)
+        if linux.ignora_las_herramientas():
+            otras = ventana.windowFlags() & ~Qt.WindowType.WindowType_Mask
+            ventana.setWindowFlags(otras | Qt.WindowType.Window)
+        if not linux.respeta_la_zona_del_mouse():
+            ventana.activar_recorte()
+
+
+def recibir_mouse_en(ventana, cajas: list) -> None:
+    """Linux: solo esas cajas (QRectF, en coordenadas de la ventana) reciben el mouse; lo transparente lo deja
+    pasar. En Windows y macOS ya es así."""
+    if not _en_x11() or ventana.recorte() is not None:
+        # La que se achica no necesita zona, y no se pueden mezclar: XWayland (desde la 24.1) sí se la pasa a Sway,
+        # y mientras la ventana cambia de tamaño queda corrida y el mouse "se va" con el puntero encima.
+        return
+    k, desfase = ventana.devicePixelRatioF(), ventana.desfase()
+    fisicas = []
+    for caja in (c.translated(-desfase) for c in cajas):
+        x, y = max(0, round(caja.left() * k)), max(0, round(caja.top() * k))
+        ancho, alto = round(caja.right() * k) - x, round(caja.bottom() * k) - y
+        if ancho > 0 and alto > 0:
+            fisicas.append((x, y, ancho, alto))
+    clave = (int(ventana.winId()), tuple(fisicas))
+    if getattr(ventana, "_zona_del_mouse", None) != clave:
+        ventana._zona_del_mouse = clave
+        _seguro(lambda: linux.recibir_mouse_en(clave[0], fisicas), None)
+
+
+def preparar_icono(atender) -> None:
+    """Linux: lo que hace el ícono al arrancar: en KDE, vigilar las ventanas; y esperar su lugar en la barra."""
+    _seguro(linux.vigilar_kwin, False)
+    _seguro(lambda: linux.esperar_bandeja(atender), None)
+
+
+def cerrar_icono() -> None:
+    if ES_LINUX:
+        _seguro(linux.soltar_kwin, None)
+
+
+def ve_el_mouse_afuera() -> bool:
+    """¿Se sabe dónde está el mouse cuando no está sobre una ventana nuestra? En Wayland no: queda la última
+    posición conocida."""
+    return not (ES_LINUX and linux.en_wayland())
+
+
+def seguir_mouse(ventana, al_cambiar) -> None:
+    """Wayland: llama a al_cambiar(adentro) cuando el mouse entra o sale de la ventana (ya creada).
+
+    Con enterEvent no alcanza: al mostrar la ventana, Qt y XWayland avisan que entró si la última posición conocida
+    del mouse cae adentro, y acá esa posición puede ser vieja. Que está adentro lo dice que se mueva."""
+    from PyQt6.QtCore import QEvent, QObject
+
+    if ve_el_mouse_afuera() or getattr(ventana, "_filtro_mouse", None) or not ventana.windowHandle():
+        return
+
+    class Filtro(QObject):
+        def eventFilter(self, _objeto, evento) -> bool:
+            if evento.type() in (QEvent.Type.MouseMove, QEvent.Type.Leave):
+                al_cambiar(evento.type() == QEvent.Type.MouseMove)
+            return False
+
+    ventana._filtro_mouse = Filtro(ventana)
+    ventana.windowHandle().installEventFilter(ventana._filtro_mouse)
+
+
+def area_libre(pantalla):
+    """El lugar de una pantalla sin la barra de tareas (QRect). Sway y Hyprland no le cuentan a X11 lo que ocupan
+    sus barras (waybar): se les pregunta a ellos."""
+    libre = pantalla.availableGeometry()
+    datos = _seguro(lambda: linux.margenes(pantalla.name()), None) if _en_x11() else None
+    if not datos or not datos[0]:
+        return libre
+    ancho, _alto, izquierda, arriba, derecha, abajo = datos
+    todo = pantalla.geometry()
+    k = todo.width() / ancho  # el escritorio puede medir en otra escala que X11
+    return todo.adjusted(round(izquierda * k), round(arriba * k), -round(derecha * k), -round(abajo * k))
+
+
+def sin_transparencia() -> bool:
+    """Linux sin compositor (i3, openbox...): lo transparente se ve negro y hay que recortar la ventana."""
+    return ES_LINUX and _seguro(linux.sin_compositor, False)
 
 
 # --- macOS -------------------------------------------------------------------------
@@ -537,6 +839,8 @@ def app_con_ventana() -> None:
 
 
 def activar_esta_app() -> None:
+    if ES_LINUX:
+        _seguro(linux.traer_esta_app, None)
     if ES_MAC:
         _seguro(lambda: _enviar(_nsapp(), "activateIgnoringOtherApps:", True, tipo=None,
                                 tipos=(ctypes.c_bool,)), None)
