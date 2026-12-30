@@ -133,7 +133,7 @@ class Ventana(unittest.TestCase):
         self.assertLessEqual(ventana.pastilla.geometry().bottom(), area.viewport().y())  # no tapa nada
         antes = ventana.pastilla.pos()
         area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
-        self.assertEqual(ventana.pastilla.pos(), antes)  # se sigue viendo al bajar hasta Avanzado
+        self.assertEqual(ventana.pastilla.pos(), antes)  # se sigue viendo al bajar
         for seccion in ("avisos", "mascota", "general"):
             self.ir_a(ventana, seccion)
             self.assertFalse(ventana.pastilla.isVisible(), seccion)
@@ -141,6 +141,7 @@ class Ventana(unittest.TestCase):
 
     def test_la_ruedita_sobre_la_pastilla_desplaza_la_pagina(self):
         ventana = self.abrir()
+        ventana.resize(ventana.width(), ventana.minimumSizeHint().height())  # de alto normal entra toda, sin bajar
         self.ir_a(ventana, "isla")
         barra = ventana.paginas.lista[ventana.paginas.actual].verticalScrollBar()
         centro = QPointF(ventana.pastilla.rect().center())
@@ -166,8 +167,9 @@ class Ventana(unittest.TestCase):
             self.assertEqual((principal, resto), (texto, "3 sesiones"), muestra)
         ventana.isla["sesiones"].setChecked(False)
         self.assertEqual(textos()[1], "")
-        ventana.isla["tiempo"].setChecked(False)
-        self.assertEqual(textos(), ("", ""))  # sin "Cómo va Claude", nada de texto principal: solo los ojos
+        ventana.isla["muestra"].tocar(ventana.isla["muestra"].claves.index("nada"))
+        self.assertEqual((ventana.config["barra"]["tiempo"], ventana.config["barra"]["muestra"]), (False, "tokens"))
+        self.assertEqual(textos(), ("", ""))  # con "Nada", nada de texto principal: solo los ojos
         foto = ventana.pastilla.grab().toImage()
         ancho = ventana.pastilla.preparar().r_ancho.x
         ventana.isla["ojos"].setChecked(False)
@@ -179,6 +181,74 @@ class Ventana(unittest.TestCase):
             ventana.isla["desenfoque"].setChecked(True)
             ventana.isla["opacidad"].setValue(50)
             self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 128)
+
+    def test_la_isla_lisa_y_su_color(self):
+        ventana = self.abrir(idioma="es", barra={"estilo": "liso", "color_oscuro": "bosque"})
+        self.ir_a(ventana, "isla")
+
+        def fondo():
+            return ventana.pastilla.preparar().colores()["fondo"].getRgb()
+
+        self.assertEqual(ventana.color_liso.actual, "bosque")
+        self.assertTrue(ventana.color_liso.isVisible())
+        self.assertFalse(ventana.isla["desenfoque"].isVisible())  # las del vidrio no hacen nada: no están
+        self.assertEqual(fondo(), (*self.m.COLORES_LISOS["oscuro"]["bosque"][1], 255))
+        ventana.color_liso.tocar(1)
+        self.assertEqual((ventana.config["barra"]["color_oscuro"], fondo()),
+                         ("grafito", (*self.m.COLORES_LISOS["oscuro"]["grafito"][1], 255)))
+        ventana.cambiar_tema("claro")  # cada tema tiene los suyos y recuerda el que se eligió
+        self.addCleanup(self.ajustes.aplicar_tema, "oscuro")
+        ventana.color_liso.sincronizar()
+        self.assertEqual(ventana.color_liso.claves, list(self.m.COLORES_LISOS["claro"]))
+        ventana.color_liso.tocar(3)
+        self.assertEqual((ventana.config["barra"]["color_claro"], ventana.config["barra"]["color_oscuro"]),
+                         ("menta", "grafito"))
+        ventana.isla["estilo"].tocar(0)
+        self.assertFalse(ventana.pastilla.preparar().colores()["liso"])
+
+    def test_los_colores_lisos_dejan_leer_el_texto(self):
+        """Contraste de 4,5 a 1 (WCAG AA) del texto apagado, el más difícil, en los diez colores."""
+        import aviso_isla
+
+        def luz(rgb):
+            return sum(peso * (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4)
+                       for peso, v in zip((0.2126, 0.7152, 0.0722), (x / 255 for x in rgb)))
+
+        for tema, colores in self.m.COLORES_LISOS.items():
+            self.assertEqual(len(colores), 5)
+            for clave in colores:
+                config = self.m.cargar_config(Path("no-existe.json"))
+                config["tema"] = tema
+                config["barra"].update({"estilo": "liso", f"color_{tema}": clave})
+                col = aviso_isla.colores_isla(config)
+                fondo, tenue = col["fondo"].getRgb()[:3], col["tenue"]
+                visto = [f + (c - f) * tenue.alphaF() for f, c in zip(fondo, tenue.getRgb())]
+                a, b = sorted((luz(fondo), luz(visto)))
+                self.assertGreaterEqual((b + 0.05) / (a + 0.05), 4.5, clave)
+
+    def test_los_minutos_y_nunca_van_en_una_sola_barra(self):
+        ventana = self.abrir(idioma="es", barra={"minutos_sin_chats": 120})  # antes llegaba a 120
+        barra, isla = ventana.isla["minutos_sin_chats"], ventana.config["barra"]
+        self.assertEqual((barra.value(), isla["minutos_sin_chats"]), (60, 60))
+        for minutos in (1, 7, 60):
+            barra.setValue(minutos)
+            self.assertEqual((isla["esconder_sin_chats"], isla["minutos_sin_chats"], ventana.valor_sin_chats.text()),
+                             (True, minutos, f"{minutos} min"))
+        barra.setValue(barra.maximum())
+        self.assertEqual((isla["esconder_sin_chats"], isla["minutos_sin_chats"], ventana.valor_sin_chats.text()),
+                         (False, 60, "Nunca"))
+        ventana = self.abrir(idioma="es", barra={"esconder_sin_chats": False, "minutos_sin_chats": 12})
+        self.assertEqual((ventana.isla["minutos_sin_chats"].value(), ventana.valor_sin_chats.text()), (61, "Nunca"))
+        self.assertEqual(ventana.config["barra"]["minutos_sin_chats"], 12)  # abrir los ajustes no lo cambia
+
+    def test_las_pestanas_de_la_isla(self):
+        ventana = self.abrir()
+        ventana.resize(1080, 760)
+        self.ir_a(ventana, "isla")
+        for parte, clave in (("muestra", "filas"), ("comportamiento", "abrir"), ("aspecto", "ojos")):
+            ventana.pestanas_isla.tocar(ventana.pestanas_isla.claves.index(parte))
+            for otra in ("filas", "abrir", "ojos"):
+                self.assertEqual(ventana.isla[otra].isVisible(), otra == clave, (parte, otra))
 
     def test_la_pastilla_de_muestra_se_anima(self):
         ventana = self.abrir()
@@ -242,6 +312,7 @@ class Ventana(unittest.TestCase):
         self.assertNotIn("permisos", self.ajustes.PAGINAS)
         ventana = self.abrir(mascota=False)
         self.ir_a(ventana, "isla")
+        ventana.pestanas_isla.tocar(ventana.pestanas_isla.claves.index("comportamiento"))
         self.assertTrue(ventana.isla["permisos"].isVisible())
         self.ir_a(ventana, "mascota")
         self.assertTrue(ventana.fila_permisos.isVisible())  # apagada la mascota no desaparece: queda gris

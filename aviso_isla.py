@@ -129,25 +129,39 @@ def pintar_luna(p: QPainter, centro: QPointF, color: QColor, tam: float = 6.0) -
     p.fillPath(luna.subtracted(hueco), color)
 
 
+def color_liso(config: dict) -> tuple[int, int, int]:
+    """El color elegido para la isla lisa: cada tema guarda el suyo."""
+    tema = "claro" if config["tema"] == "claro" else "oscuro"
+    return m.COLORES_LISOS[tema][config["barra"][f"color_{tema}"]][1]
+
+
 def colores_isla(config: dict, alfa_fondo: int | None = None) -> dict:
     """Los colores de la isla según el tema y la mascota. alfa_fondo: cuánto tapa el vidrio (None: casi todo,
-    como sin desenfoque)."""
+    como sin desenfoque). Con el estilo liso el fondo es opaco."""
     claro = config["tema"] == "claro"
+    liso = config.get("barra", {}).get("estilo") == "liso"  # (Tu semana no pasa la config entera)
     cuerpo = QColor(*sprites.COLORES.get(config["aspecto"]["color"], sprites.COLORES["terracota"])[1])
     return {
         "claro": claro,
+        "liso": liso,
         "acento": cuerpo,
-        "fondo": (QColor(246, 246, 250, 242 if alfa_fondo is None else alfa_fondo) if claro
+        "fondo": (QColor(*color_liso(config)) if liso else
+                  QColor(246, 246, 250, 242 if alfa_fondo is None else alfa_fondo) if claro
                   else QColor(20, 21, 28, 240 if alfa_fondo is None else alfa_fondo)),
         "texto": QColor(22, 22, 30) if claro else QColor(246, 246, 250),
-        "tenue": QColor(22, 22, 30, 150) if claro else QColor(236, 236, 245, 150),
+        "tenue": QColor(22, 22, 30, 170 if liso else 150) if claro else QColor(236, 236, 245, 150),
         "linea": QColor(0, 0, 0, 22) if claro else QColor(255, 255, 255, 20),
     }
 
 
 def pintar_vidrio(p: QPainter, forma: QPainterPath, r: QRectF, col: dict, canto: float = 0.0) -> None:
     """El vidrio en sí (lo que no cambia de un cuadro a otro): sombra, tinte, canto, brillo y borde. canto: con
-    desenfoque atrás, cuánto se cierra el vidrio hacia el borde (ver Barra.canto)."""
+    desenfoque atrás, cuánto se cierra el vidrio hacia el borde (ver Barra.canto). Con el estilo liso, solo el
+    color y un borde finito."""
+    if col["liso"]:
+        p.fillPath(forma, col["fondo"])
+        p.strokePath(forma, QPen(QColor(0, 0, 0, 36) if col["claro"] else QColor(255, 255, 255, 34), 1.0))
+        return
     # Sombra suave, sin cajas: el mismo contorno, cada vez más ancho y más transparente.
     sombra = forma.translated(0, 3)
     for i in range(6, 0, -1):

@@ -39,7 +39,8 @@ TEXTOS: dict[str, dict[str, str]] = {
     "En toda la app": {"en": "Across the app", "pt": "Em todo o app"},
     "Silencio en pantalla completa": {"en": "Quiet in full screen", "pt": "Silêncio em tela cheia"},
     "Juegos, videos y presentaciones: no salen avisos y la Dynamic Island se esconde. Una ventana maximizada no cuenta.": {"en": "Games, videos and presentations: no alerts show up and the Dynamic Island hides. A maximized window does not count.", "pt": "Jogos, vídeos e apresentações: não aparecem avisos e a Dynamic Island se esconde. Uma janela maximizada não conta."},
-    "Esconderla sin chats activos por": {"en": "Hide it with no active chats for", "pt": "Escondê-la sem chats ativos por"},
+    "Cuántos minutos espera desde que se movió el último chat. Vuelve sola apenas uno se mueve. Con la barra hasta el final, no se esconde nunca.": {"en": "How many minutes it waits after the last chat activity. It comes back as soon as a chat moves. With the slider all the way, it never hides.", "pt": "Quantos minutos espera desde a última atividade de um chat. Volta sozinha assim que um se mexe. Com a barra até o fim, nunca se esconde."},
+    "Nunca": {"en": "Never", "pt": "Nunca"},
     # --- ajustes: barra lateral, tabla de eventos, probador y sonidos nuevos -----------
     "Apariencia": {"en": "Appearance", "pt": "Aparência"},
     "Avisos": {"en": "Alerts", "pt": "Avisos"},
@@ -398,7 +399,6 @@ TEXTOS: dict[str, dict[str, str]] = {
         "en": "You have version {version}. Couldn't check for a new one ({error}).",
         "pt": "Você tem a versão {version}. Não consegui procurar uma nova ({error})."},
     # --- permisos -----------------------------------------------------------------------------
-    "Permisos": {"en": "Permissions", "pt": "Permissões"},
     # Uso (paneles.py)
     "Analizando…": {
         "en": "Analyzing…",
@@ -444,9 +444,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Últimos 30 días": {"en": "Last 30 days", "pt": "Últimos 30 dias"},
     "Últimos 6 meses": {"en": "Last 6 months", "pt": "Últimos 6 meses"},
     # Dynamic Island (ajustes)
-    'Al estirarla': {
-        "en": 'When expanded',
-        "pt": 'Ao esticar'},
     'Al hacer clic': {
         "en": 'On click',
         "pt": 'Ao clicar'},
@@ -471,9 +468,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'En Windows. Apagado, el vidrio es casi opaco para que el texto de atrás no se mezcle.': {
         "en": 'On Windows. Off, the glass is almost opaque so the text behind does not blend in.',
         "pt": 'No Windows. Desligado, o vidro fica quase opaco para o texto de trás não se misturar.'},
-    'En la pastilla': {
-        "en": 'In the pill',
-        "pt": 'Na pílula'},
     'Esconderla si no hay ningún chat activo': {
         "en": 'Hide it when no chat is active',
         "pt": 'Escondê-la se nenhum chat estiver ativo'},
@@ -492,15 +486,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Se estira': {
         "en": 'Expands',
         "pt": 'Se estica'},
-    'Sesiones a la vista': {
-        "en": 'Sessions shown',
-        "pt": 'Sessões à vista'},
-    'Cómo va Claude': {
-        "en": 'How Claude is doing',
-        "pt": 'Como o Claude está indo'},
-    'Lo que elijas más abajo, en «Mientras trabaja».': {
-        "en": 'What you choose below, in “While working”.',
-        "pt": 'O que você escolher abaixo, em “Enquanto trabalha”.'},
     'Mientras trabaja': {
         "en": 'While working',
         "pt": 'Enquanto trabalha'},
@@ -773,8 +758,19 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Click en el ícono de la mascota (en la barra de menús) para volver a estos ajustes o silenciar los avisos.": {"en": "Click the mascot icon (in the menu bar) to get back to these settings or to mute notifications.", "pt": "Clique no ícone da mascote (na barra de menus) para voltar a estes ajustes ou silenciar os avisos."},
     "Click en el ícono de la mascota (junto al reloj) para volver a estos ajustes; click derecho para silenciar los avisos.": {"en": "Click the mascot icon (next to the clock) to get back to these settings; right-click to mute notifications.", "pt": "Clique no ícone da mascote (ao lado do relógio) para voltar a estes ajustes; clique com o botão direito para silenciar os avisos."},
     "Dynamic Island: la isla se estira con el aviso y la mascota queda apagada. Mascota o Las dos: la mascota se prende.": {"en": "Dynamic Island: the island stretches to show the notification and the mascot is turned off. Mascot or Both: the mascot turns on.", "pt": "Dynamic Island: a ilha se estica com o aviso e o mascote fica desligado. Mascote ou Os dois: o mascote é ligado."},
+    "Océano": {"en": "Ocean", "pt": "Oceano"},
+    "Ciruela": {"en": "Plum", "pt": "Ameixa"},
+    "Blanco": {"en": "White", "pt": "Branco"},
+    "Arena": {"en": "Sand", "pt": "Areia"},
+    "Cielo": {"en": "Sky", "pt": "Céu"},
+    "Vidrio": {"en": "Glass", "pt": "Vidro"},
+    "Liso": {"en": "Flat", "pt": "Liso"},
+    "Aspecto": {"en": "Look", "pt": "Aparência"},
+    "Qué muestra": {"en": "What it shows", "pt": "O que mostra"},
+    "Comportamiento": {"en": "Behavior", "pt": "Comportamento"},
+    "Sesiones a la vista al estirarla": {"en": "Sessions shown when expanded", "pt": "Sessões à vista ao esticar"},
+    "Solo los ojos y las sesiones.": {"en": "Just the eyes and the sessions.", "pt": "Só os olhos e as sessões."},
     "Estilo y color": {"en": "Style and color", "pt": "Estilo e cor"},
-    "La pastilla se alarga con Permitir y Denegar.": {"en": "The pill grows to show Allow and Deny.", "pt": "A pílula se alonga com Permitir e Negar."},
     "Mostrar el último mensaje de Claude": {"en": "Show Claude's last message", "pt": "Mostrar a última mensagem do Claude"},
     "Mostrar la mascota": {"en": "Show the mascot", "pt": "Mostrar a mascote"},
     "Prendé la Dynamic Island o la mascota para ver el aviso": {"en": "Turn on the Dynamic Island or the mascot to see it", "pt": "Ligue a Dynamic Island ou a mascote para ver o aviso"},
@@ -794,12 +790,10 @@ TEXTOS: dict[str, dict[str, str]] = {
     "El de Claude Code, al pie: con un clic se abre la sección Uso.": {"en": "Claude Code's, at the bottom: click it to open the Usage section.", "pt": "O do Claude Code, no rodapé: com um clique abre a seção Uso."},
     "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí).": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there).", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá)."},
     "Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot": {"en": "One step left: open Codex, type /hooks and approve WaveMascot's", "pt": "Falta um passo: abra o Codex, digite /hooks e aprove os do WaveMascot"},
-    "La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante.": {"en": "The glass pill with your Claude Code, Codex and Cursor sessions: it stretches to show the details and you can drag it to any edge of the screen. Changes show instantly.", "pt": "A pílula de vidro com suas sessões do Claude Code, Codex e Cursor: ela se estica para mostrar os detalhes e pode ser arrastada para qualquer borda da tela. As mudanças aparecem na hora."},
     "No está instalado en esta computadora": {"en": "Not installed on this computer", "pt": "Não está instalado neste computador"},
     "No hay sesiones en la última media hora": {"en": "No sessions in the last half hour", "pt": "Nenhuma sessão na última meia hora"},
     "Sin conectar": {"en": "Not connected", "pt": "Não conectado"},
     "Sin conectar: volvé a instalar WaveMascot": {"en": "Not connected: reinstall WaveMascot", "pt": "Não conectado: reinstale o WaveMascot"},
-    "También si está todo cerrado. Vuelve sola apenas un chat se mueve.": {"en": "Even if everything is closed. It comes back as soon as a chat moves.", "pt": "Também se tudo estiver fechado. Volta sozinha assim que um chat se move."},
     "no se pudieron quitar los hooks de Codex: {error}": {"en": "couldn't remove Codex's hooks: {error}", "pt": "não foi possível remover os hooks do Codex: {error}"},
     "no se pudo conectar con Codex: {error}": {"en": "couldn't connect to Codex: {error}", "pt": "não foi possível conectar com o Codex: {error}"},
     "Borrar {archivo}": {"en": "Delete {archivo}", "pt": "Apagar {archivo}"},

@@ -27,6 +27,7 @@ TABLAS = [
     ("ajustes.py", "VESTUARIO", None), ("ajustes.py", "NOMBRES_ESQUINA", None),
     ("ajustes.py", "NOMBRES_TAMANO", None), ("ajustes.py", "AUTOMATICO", None), ("ajustes.py", "EJEMPLO", None),
     ("ajustes.py", "RESUMEN_EJEMPLO", None), ("mascota.py", "ESTADOS", "mensaje"), ("mascota.py", "BOTONES", None),
+    ("mascota.py", "LISOS_OSCUROS", 0), ("mascota.py", "LISOS_CLAROS", 0),
     ("sprites.py", "COLORES", 0), ("sprites.py", "CABEZAS", None), ("sprites.py", "ROPAS", None),
     ("sprites.py", "ACCESORIOS", None), ("sprites.py", "SONIDOS", 0), ("sprites.py", "ESTILOS", None),
     ("sprites.py", "PIELES", 0), ("paneles.py", "BOTON_LAPSO", None), ("paneles.py", "TITULO_LAPSO", None),
