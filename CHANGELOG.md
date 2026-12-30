@@ -20,6 +20,7 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **The usage graph at the bottom of the open island** is now a smooth curve, like the one in Usage, instead of bars.
 - With **How Claude is doing** off, the small island shows no main text (it used to say "Working" or "Waiting"):
   the eyes or the dot already tell, and the pill shrinks to fit.
 

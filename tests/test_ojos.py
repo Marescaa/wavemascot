@@ -13,8 +13,11 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+import barra  # noqa: E402
 import ojos  # noqa: E402
 import sprites  # noqa: E402
+from PyQt6.QtCore import QRectF  # noqa: E402
+from PyQt6.QtGui import QColor, QImage, QPainter  # noqa: E402
 
 
 class Mirada(unittest.TestCase):
@@ -92,6 +95,25 @@ class VentanaDeSesion(unittest.TestCase):
                 self.assertEqual(barra.ventana_de(sesion), 0, sesion)
         finally:
             m.SESIONES = original
+
+
+class CurvaDelPie(unittest.TestCase):
+    def test_va_de_cero_a_uno_y_sin_uso_no_hay(self):
+        self.assertEqual(barra.curva_chica([0] * 60), [])
+        for serie in ([0] * 59 + [900], [5] * 60, [0, 40, 3] * 20):
+            curva = barra.curva_chica(serie)
+            self.assertEqual(max(curva), 1.0)
+            self.assertGreaterEqual(min(curva), 0.0)
+
+    def test_se_dibuja_y_no_se_sale_del_pie(self):
+        foto = QImage(170, 40, QImage.Format.Format_ARGB32_Premultiplied)
+        foto.fill(0)
+        p = QPainter(foto)
+        barra.Barra.pintar_curva(p, QRectF(10, 9, 145, 22), barra.curva_chica([0] * 59 + [900]), QColor("#d97757"))
+        p.end()
+        con_tinta = [(x, y) for x in range(170) for y in range(40) if foto.pixelColor(x, y).alpha()]
+        self.assertTrue(con_tinta)
+        self.assertTrue(all(8 <= x <= 160 and 3 <= y <= 32 for x, y in con_tinta))
 
 
 class OpcionesDeLaIsla(unittest.TestCase):

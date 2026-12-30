@@ -209,7 +209,7 @@ class Lector(threading.Thread):
                     if informe:
                         lapsos = informe["lapsos"]
                         self.uso = {"5h": lapsos["5h"]["tokens"], "7d": lapsos["7d"]["tokens"],
-                                    "serie": lapsos["5h"]["serie"]}
+                                    "curva": curva_chica(lapsos["5h"]["serie"])}
                 except Exception as e:
                     m.log(f"[barra] error leyendo el uso: {e}")
                 try:
@@ -218,6 +218,13 @@ class Lector(threading.Thread):
                     m.log(f"[barra] error leyendo los límites: {e!r}")
             vuelta += 1
             self.parar.wait(1.5)
+
+
+def curva_chica(serie: list) -> list[float]:
+    """La curva del pie, de 0 a 1: la misma de Uso, con un punto cada cuarto de hora. Sin uso, vacía."""
+    puntos = estadisticas.suavizar(estadisticas.curva(estadisticas.agrupar(serie, 3), 76))
+    tope = max(puntos)
+    return [x / tope for x in puntos] if tope else []
 
 
 FLOTANTE = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
@@ -2018,17 +2025,33 @@ class Barra(VentanaAjustada, QWidget):
                 p.drawText(QRectF(x + 6, cy - 10, ancho + 2, 20), Qt.AlignmentFlag.AlignVCenter, resto)
                 x += ancho + 6
             x += 20
-        serie = uso["serie"] if uso else []
-        tope = max(serie) if serie and not de_codex else 0  # (la curva es de Claude)
-        if tope:  # la curvita de las 5 horas, a la derecha
-            zona = QRectF(r.right() - 150, cy - 9, 150, 18)
-            paso = zona.width() / len(serie)
-            p.setPen(Qt.PenStyle.NoPen)
-            for i, valor in enumerate(serie):
-                alto = max(1.5, zona.height() * valor / tope)
-                p.setBrush(con_alfa(col["acento"], 0.95 if i == len(serie) - 1 else 0.55) if valor
-                           else con_alfa(col["texto"], 0.12))
-                p.drawRoundedRect(QRectF(zona.left() + i * paso, zona.bottom() - alto, max(1.0, paso - 1), alto), 0.8, 0.8)
+        if uso and uso["curva"] and not de_codex:  # las últimas 5 horas de Claude, a la derecha
+            self.pintar_curva(p, QRectF(r.right() - 150, cy - 11, 145, 22), uso["curva"], QColor(col["acento"]))
+
+    @staticmethod
+    def pintar_curva(p: QPainter, zona: QRectF, curva: list[float], color: QColor) -> None:
+        """Como la de Uso, en chiquito: la línea, el área que se funde hacia abajo y un punto en el ahora."""
+        puntos = [QPointF(zona.left() + zona.width() * i / (len(curva) - 1), zona.bottom() - zona.height() * alto)
+                  for i, alto in enumerate(curva)]
+        linea = QPainterPath(puntos[0])
+        for punto in puntos[1:]:
+            linea.lineTo(punto)
+        area = QPainterPath(linea)
+        area.lineTo(zona.bottomRight())
+        area.lineTo(zona.bottomLeft())
+        area.closeSubpath()
+        tinte = QLinearGradient(0, zona.top(), 0, zona.bottom())
+        tinte.setColorAt(0, con_alfa(color, 0.36))
+        tinte.setColorAt(1, con_alfa(color, 0.0))
+        p.fillPath(area, tinte)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(color, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawPath(linea)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(con_alfa(color, 0.22))
+        p.drawEllipse(puntos[-1], 5.0, 5.0)
+        p.setBrush(color)
+        p.drawEllipse(puntos[-1], 2.4, 2.4)
 
     def pintar_fila(self, p: QPainter, f: QRectF, s: dict, col: dict, primera: bool, cruz: float = 0.0) -> None:
         p.setPen(QPen(col["linea"], 1))
