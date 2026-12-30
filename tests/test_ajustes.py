@@ -121,17 +121,21 @@ class Ventana(unittest.TestCase):
         ventana.isla["activa"].setChecked(False)
         self.assertEqual((ventana.seg_avisos_en.actual, ventana.vista.donde), ("mascota", "mascota"))
 
-    def test_en_la_isla_la_vista_previa_es_la_pastilla(self):
+    def test_la_isla_muestra_la_pastilla_en_una_franja_fija(self):
         ventana = self.abrir()
         self.assertIsNone(ventana.pastilla.isla)  # no se arma hasta que se la mira
         self.ir_a(ventana, "isla")
+        area = ventana.paginas.lista[ventana.paginas.actual]
         self.assertTrue(ventana.pastilla.isVisible())
-        self.assertFalse(ventana.vista.isVisible() or ventana.probar.isVisible())
-        self.assertGreater(ventana.columna_vista.width(), 0)
+        self.assertEqual(ventana.columna_vista.width(), 0)  # las opciones usan todo el ancho
+        self.assertLessEqual(ventana.pastilla.geometry().bottom(), area.viewport().y())  # no tapa nada
+        antes = ventana.pastilla.pos()
+        area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
+        self.assertEqual(ventana.pastilla.pos(), antes)  # se sigue viendo al bajar hasta Avanzado
         for seccion in ("avisos", "mascota", "general"):
             self.ir_a(ventana, seccion)
-            self.assertTrue(ventana.vista.isVisible() and ventana.probar.isVisible(), seccion)
             self.assertFalse(ventana.pastilla.isVisible(), seccion)
+            self.assertGreater(ventana.columna_vista.width(), 0, seccion)
 
     def test_la_pastilla_de_muestra_sigue_lo_elegido(self):
         ventana = self.abrir(idioma="es")

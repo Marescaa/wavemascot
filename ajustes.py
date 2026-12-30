@@ -72,7 +72,7 @@ ENLACES = (("Reportar un bug", "bicho", "Abre un issue nuevo en GitHub",
            ("Tengo una idea", "lamparita", "Abre la discusión de ideas en GitHub",
             f"https://github.com/{actualizacion.REPO}/discussions/40"))
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
-SIN_VISTA = ("proyectos", *DE_DATOS)  # donde no va la columna de vista previa (en la isla muestra la pastilla)
+SIN_VISTA = ("isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
 VESTUARIO = {"cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio"}
 ANCHO_VISTA = 310  # la columna de la vista previa, con su margen
 # Desde este ancho entran todas las páginas al lado de la vista previa (medido en en/es/pt: con 1030 ya se
@@ -1836,9 +1836,21 @@ class ScrollSuave(QScrollArea):
         self.marcar_barra(True)
         self.rueda = Resorte(self, 0.0, 0.26, 1.0, al_paso=lambda v: barra.setValue(round(v)))
         self.ultimo_gesto = 0.0  # la última vez que la persona desplazó (ruedita, touchpad, barra o teclas)
+        self.arriba: QWidget | None = None  # lo que queda fijo arriba (ver fijar_arriba)
         barra.sliderPressed.connect(self.al_agarrar_barra)
         # Clic en la pista, RePág/AvPág, flechas: todo pasa por una "acción" de la barra (setValue no).
         barra.actionTriggered.connect(lambda _accion: self.al_agarrar_barra())
+
+    def fijar_arriba(self, widget: QWidget) -> None:
+        """Un widget de alto fijo que queda arriba de la página, sin desplazarse con ella."""
+        self.arriba = widget
+        widget.setParent(self)
+        self.setViewportMargins(0, widget.height() + 8, 0, 0)
+
+    def resizeEvent(self, evento) -> None:  # (el evento es el del área visible)
+        super().resizeEvent(evento)
+        if self.arriba is not None:
+            self.arriba.setGeometry(0, 0, self.viewport().width() - 14, self.arriba.height())  # 14: como en hoja()
 
     def marcar_barra(self, vacia: bool) -> None:
         barra = self.verticalScrollBar()
@@ -2104,7 +2116,7 @@ class VistaPastilla(QWidget):
     trabajando. La mide y la pinta la isla de verdad (barra.Barra), armada sin mostrarla: no lee sesiones, no suena
     ni deja relojes andando. Se redibuja solo cuando se toca una opción."""
 
-    ALTO = 104
+    ALTO = 64
     SESION = {"trabajando": True, "agentes": 0, "transcurrido": 160.0, "plan": (2, 5), "herramienta": "Edit",
               "turno": 48_200}
     FALTA = 80.0  # lo que le queda a la que trabaja
@@ -2145,8 +2157,8 @@ class VistaPastilla(QWidget):
         caja = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setClipPath(fondo_vista(p, caja))
         # Unas luces atrás, como ventanas de colores: sin algo detrás no se ve cuánto deja pasar el vidrio.
-        for x, color in ((0.3, QColor(120, 170, 255, 150)), (0.72, QColor(255, 170, 120, 130))):
-            luz = QRadialGradient(QPointF(caja.width() * x, caja.center().y()), caja.width() * 0.3)
+        for lado, color in ((-70, QColor(120, 170, 255, 150)), (70, QColor(255, 170, 120, 130))):
+            luz = QRadialGradient(caja.center() + QPointF(lado, 0), 150)
             luz.setColorAt(0.0, color)
             luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
             p.fillRect(caja, luz)
@@ -2224,6 +2236,8 @@ class Ajustes(QWidget):
         self.isla: dict[str, QWidget] = {}  # los controles de la isla
         for clave in PAGINAS:
             self.paginas.agregar(ScrollSuave(getattr(self, f"pagina_{clave}")()))
+        self.pastilla = VistaPastilla(lambda: self.config)  # su vista previa: una franja arriba de las opciones
+        self.paginas.lista[list(PAGINAS).index("isla")].fijar_arriba(self.pastilla)
         cuerpo.addWidget(self.paginas, 1)
         cuerpo.addWidget(self.panel_vista())
         self.cuerpo = cuerpo
@@ -2397,11 +2411,6 @@ class Ajustes(QWidget):
         """La vista previa se va en las secciones que no la usan y también si la ventana es angosta (por
         ejemplo, en media pantalla): así las opciones nunca quedan cortadas."""
         clave = list(PAGINAS)[self.pagina]
-        if clave not in SIN_VISTA:  # (al plegarse se va con lo que tenía puesto)
-            isla = clave == "isla"  # ahí va la pastilla en lugar del aviso y su botón
-            self.vista.setVisible(not isla)
-            self.probar.setVisible(not isla)
-            self.pastilla.setVisible(isla)
         self.columna_vista.plegar(clave in SIN_VISTA or self.width() < ANCHO_CON_VISTA, animar)
 
     def resizeEvent(self, evento) -> None:
@@ -3053,10 +3062,6 @@ class Ajustes(QWidget):
         self.probar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.probar.setToolTip(t("Muestra el aviso real en tu pantalla, con lo guardado."))
         columna.addWidget(self.probar)
-        self.pastilla = VistaPastilla(lambda: self.config)
-        self.pastilla.hide()
-        columna.addWidget(self.pastilla)
-        columna.addStretch()
         return self.columna_vista
 
     # datos <-> controles
