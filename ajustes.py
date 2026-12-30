@@ -41,7 +41,7 @@ from PyQt6.QtCore import (QEasingCurve, QElapsedTimer, QEvent, QLibraryInfo, QOb
                           Qt, QTimer, QTranslator, QUrl, pyqtSignal)
 from PyQt6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QFontMetrics, QIcon,  # noqa: E402
                          QKeySequence, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap,
-                         QShortcut)
+                         QRadialGradient, QShortcut)
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
 from PyQt6.QtCore import QFileSystemWatcher, QTime  # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QComboBox,  # noqa: E402
@@ -72,7 +72,7 @@ ENLACES = (("Reportar un bug", "bicho", "Abre un issue nuevo en GitHub",
            ("Tengo una idea", "lamparita", "Abre la discusión de ideas en GitHub",
             f"https://github.com/{actualizacion.REPO}/discussions/40"))
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
-SIN_VISTA = ("isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
+SIN_VISTA = ("proyectos", *DE_DATOS)  # donde no va la columna de vista previa (en la isla muestra la pastilla)
 VESTUARIO = {"cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio"}
 ANCHO_VISTA = 310  # la columna de la vista previa, con su margen
 # Desde este ancho entran todas las páginas al lado de la vista previa (medido en en/es/pt: con 1030 ya se
@@ -1926,6 +1926,19 @@ def cuadro_en(cuadros: list, ms: float, repetir: bool = True):
     return cuadros[-1][0]
 
 
+def fondo_vista(p: QPainter, r: QRectF) -> QPainterPath:
+    """El fondo oscuro de las vistas previas, que hace de escritorio. Devuelve su forma, para recortar."""
+    fondo = QLinearGradient(r.topLeft(), r.bottomRight())
+    fondo.setColorAt(0, QColor("#3A4250"))
+    fondo.setColorAt(1, QColor("#20242C"))
+    forma = QPainterPath()
+    forma.addRoundedRect(r, 14, 14)
+    p.fillPath(forma, fondo)
+    p.setPen(QPen(QColor(C["borde"]), 1))
+    p.drawPath(forma)
+    return forma
+
+
 class VistaPrevia(QWidget):
     """Dibuja el aviso completo tal como se ve en la pantalla: la mascota entra desde el costado (con la
     animación de su estilo, si tiene), avisa con el cartel durante la duración elegida, se va y vuelve. Si los
@@ -2026,14 +2039,7 @@ class VistaPrevia(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        fondo = QLinearGradient(r.topLeft(), r.bottomRight())
-        fondo.setColorAt(0, QColor("#3A4250"))
-        fondo.setColorAt(1, QColor("#20242C"))
-        forma = QPainterPath()
-        forma.addRoundedRect(r, 14, 14)
-        p.fillPath(forma, fondo)
-        p.setPen(QPen(QColor(C["borde"]), 1))
-        p.drawPath(forma)
+        forma = fondo_vista(p, r)
         if not self.cuadros:
             return
         pm, t, k, barra = self.momento()
@@ -2091,6 +2097,68 @@ class VistaPrevia(QWidget):
                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, "Claude")
         p.restore()
         return r.top() + 8 + isla_dibujo.ALTO_AVISO + 2
+
+
+class VistaPastilla(QWidget):
+    """La pastilla de la Dynamic Island, sin estirar, como queda con lo elegido: con tres sesiones inventadas y una
+    trabajando. La mide y la pinta la isla de verdad (barra.Barra), armada sin mostrarla: no lee sesiones, no suena
+    ni deja relojes andando. Se redibuja solo cuando se toca una opción."""
+
+    ALTO = 104
+    SESION = {"trabajando": True, "agentes": 0, "transcurrido": 160.0, "plan": (2, 5), "herramienta": "Edit",
+              "turno": 48_200}
+    FALTA = 80.0  # lo que le queda a la que trabaja
+
+    def __init__(self, config):
+        """config: una función que da la configuración de los ajustes."""
+        super().__init__()
+        self.config = config
+        self.isla = None
+        self.setFixedHeight(self.ALTO)
+
+    def preparar(self):
+        """La isla de muestra, con la configuración de ahora y ya medida (sin animar)."""
+        if self.isla is None:
+            import barra  # recién acá: los ajustes no cargan la isla entera si no se la mira
+
+            monitor = seguimiento.Monitor(None, m.CONFIG_DIR / "sin-sesiones")  # no hay nada que leer
+            self.isla = barra.Barra(monitor, leer=False, desenfocar=False)
+        isla = self.isla
+        isla.config = self.config()
+        isla.sesiones = [dict(self.SESION, id=ident, trabajando=ident == "1") for ident in ("1", "2", "3")]
+        isla.eta = {"1": self.FALTA}
+        isla.foto_hora = time.time()  # los tiempos no corren: se ve siempre lo mismo
+        isla.trabajando = True
+        isla.mirada.animo = "despierta"
+        # Como si tuviera el desenfoque de Windows atrás: así se nota "Cuánto tapa el vidrio".
+        isla.vidrio = ventanas.ES_WINDOWS and isla.config["barra"]["desenfoque"]
+        isla.medir()
+        for resorte in (isla.r_ancho, isla.r_alto):
+            resorte.fijar(resorte.objetivo)
+        return isla
+
+    def paintEvent(self, evento) -> None:
+        isla = self.preparar()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        caja = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setClipPath(fondo_vista(p, caja))
+        # Unas luces atrás, como ventanas de colores: sin algo detrás no se ve cuánto deja pasar el vidrio.
+        for x, color in ((0.3, QColor(120, 170, 255, 150)), (0.72, QColor(255, 170, 120, 130))):
+            luz = QRadialGradient(QPointF(caja.width() * x, caja.center().y()), caja.width() * 0.3)
+            luz.setColorAt(0.0, color)
+            luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
+            p.fillRect(caja, luz)
+        cuerpo, forma, col = isla.rect_cuerpo(), isla.forma(), isla.colores()
+        escala = min(1.0, (self.width() - 20) / cuerpo.width())  # con textos muy largos se achica, no se corta
+        p.translate(self.width() / 2, self.height() / 2)
+        p.scale(escala, escala)
+        p.translate(-cuerpo.center())
+        isla.pintar_vidrio(p, forma, cuerpo, col, bool(isla.vidrio))
+        isla.pintar_luces(p, forma, cuerpo, col, isla.trabajando)
+        p.setClipPath(forma)
+        isla.pintar_chica(p, cuerpo, col)
 
 
 # --- ventana principal -------------------------------------------------------------
@@ -2322,12 +2390,18 @@ class Ajustes(QWidget):
             m.log(f"[ajustes] no se pudo guardar: {e}")
             return
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
+        self.pastilla.update()  # la luna
         m.log(f"[ajustes] no molestar {'activado' if activo else 'apagado'}")
 
     def acomodar_vista(self, animar: bool = True) -> None:
         """La vista previa se va en las secciones que no la usan y también si la ventana es angosta (por
         ejemplo, en media pantalla): así las opciones nunca quedan cortadas."""
         clave = list(PAGINAS)[self.pagina]
+        if clave not in SIN_VISTA:  # (al plegarse se va con lo que tenía puesto)
+            isla = clave == "isla"  # ahí va la pastilla en lugar del aviso y su botón
+            self.vista.setVisible(not isla)
+            self.probar.setVisible(not isla)
+            self.pastilla.setVisible(isla)
         self.columna_vista.plegar(clave in SIN_VISTA or self.width() < ANCHO_CON_VISTA, animar)
 
     def resizeEvent(self, evento) -> None:
@@ -2469,6 +2543,8 @@ class Ajustes(QWidget):
         self.fila_sin_chats.setEnabled(isla["esconder_sin_chats"])
         self.fila_opacidad.setEnabled(isla["desenfoque"])
         self.fila_muestra.detalle.setText(self.explica_muestra[isla["muestra"]])
+        if hasattr(self, "pastilla"):  # (al armar las páginas todavía no está)
+            self.pastilla.update()
 
     def cambiar_isla(self, clave: str, nuevo) -> None:
         if clave == "filas":
@@ -2977,6 +3053,10 @@ class Ajustes(QWidget):
         self.probar.setCursor(Qt.CursorShape.PointingHandCursor)
         self.probar.setToolTip(t("Muestra el aviso real en tu pantalla, con lo guardado."))
         columna.addWidget(self.probar)
+        self.pastilla = VistaPastilla(lambda: self.config)
+        self.pastilla.hide()
+        columna.addWidget(self.pastilla)
+        columna.addStretch()
         return self.columna_vista
 
     # datos <-> controles

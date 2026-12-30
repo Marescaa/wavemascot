@@ -121,6 +121,58 @@ class Ventana(unittest.TestCase):
         ventana.isla["activa"].setChecked(False)
         self.assertEqual((ventana.seg_avisos_en.actual, ventana.vista.donde), ("mascota", "mascota"))
 
+    def test_en_la_isla_la_vista_previa_es_la_pastilla(self):
+        ventana = self.abrir()
+        self.assertIsNone(ventana.pastilla.isla)  # no se arma hasta que se la mira
+        self.ir_a(ventana, "isla")
+        self.assertTrue(ventana.pastilla.isVisible())
+        self.assertFalse(ventana.vista.isVisible() or ventana.probar.isVisible())
+        self.assertGreater(ventana.columna_vista.width(), 0)
+        for seccion in ("avisos", "mascota", "general"):
+            self.ir_a(ventana, seccion)
+            self.assertTrue(ventana.vista.isVisible() and ventana.probar.isVisible(), seccion)
+            self.assertFalse(ventana.pastilla.isVisible(), seccion)
+
+    def test_la_pastilla_de_muestra_sigue_lo_elegido(self):
+        ventana = self.abrir(idioma="es")
+        self.ir_a(ventana, "isla")
+
+        def textos():
+            return ventana.pastilla.preparar().texto_chica()
+
+        for muestra, texto in (("falta", "~1:20"), ("lleva", "Pensando 2:40"), ("tareas", "2/5 tareas"),
+                               ("herramienta", "Edit"), ("tokens", "48.2 k tokens")):
+            ventana.isla["muestra"].elegido.emit(muestra)
+            principal, resto = textos()
+            if muestra == "tokens":  # con una letra más ancha (sin las de Windows) la isla lo recorta
+                principal, texto = principal[:6], texto[:6]
+            self.assertEqual((principal, resto), (texto, "3 sesiones"), muestra)
+        ventana.isla["sesiones"].setChecked(False)
+        self.assertEqual(textos()[1], "")
+        ventana.isla["tiempo"].setChecked(False)
+        self.assertEqual(textos()[0], "Trabajando")
+        foto = ventana.pastilla.grab().toImage()
+        ancho = ventana.pastilla.preparar().r_ancho.x
+        ventana.isla["ojos"].setChecked(False)
+        self.assertLess(ventana.pastilla.preparar().r_ancho.x, ancho)
+        self.assertNotEqual(ventana.pastilla.grab().toImage(), foto)
+        ventana.isla["desenfoque"].setChecked(False)
+        self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 240)
+        with mock.patch.object(self.ajustes.ventanas, "ES_WINDOWS", True):
+            ventana.isla["desenfoque"].setChecked(True)
+            ventana.isla["opacidad"].setValue(50)
+            self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 128)
+
+    def test_la_pastilla_de_muestra_no_es_otra_isla_andando(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        ventana.pastilla.grab()
+        isla = ventana.pastilla.isla
+        self.assertFalse(isla.isVisible() or isla.lector.is_alive())
+        for nombre in ("timer_cuadro", "timer_tic", "timer_pantalla", "timer_pedidos", "timer_avisos"):
+            self.assertFalse(getattr(isla, nombre).isActive(), nombre)
+        self.assertFalse(isla.r_ancho.moviendose or isla.r_alto.moviendose or isla.r_tapar.moviendose)
+
     def test_un_guardado_pendiente_no_pisa_lo_del_icono(self):
         ventana = self.abrir(mascota=True, avisos_en="ambas")
         ventana.duracion.setValue(9)  # queda por guardarse
