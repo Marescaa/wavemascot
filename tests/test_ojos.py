@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -138,6 +139,27 @@ class OpcionesDeLaIsla(unittest.TestCase):
         con_ojos = b.ancho_ojos()
         isla["ojos"] = False
         self.assertLess(b.ancho_ojos(), con_ojos)
+
+    def test_se_elige_que_mostrar_mientras_trabaja(self):
+        b, isla = self.barra, self.barra.config["barra"]
+        for campo in ("eta", "foto_hora", "sesiones"):
+            self.addCleanup(setattr, b, campo, getattr(b, campo))
+        self.addCleanup(isla.__setitem__, "muestra", isla["muestra"])
+        self.addCleanup(isla.__setitem__, "tiempo", isla["tiempo"])
+        isla["tiempo"] = True
+        b.foto_hora = time.time() + 3600  # (transcurrido suma desde la foto: acá no importa)
+        completa = {"id": "x", "trabajando": True, "transcurrido": 3690.0, "plan": (1, 4), "turno": 42_000,
+                    "herramienta": "mcp__slack__enviar", "historial": True, "agentes": 0}
+        vacia = {**completa, "plan": None, "turno": 0, "herramienta": ""}
+        b.eta = {"x": 30.0}
+        for muestra, chica in (("falta", "~30 s"), ("lleva", "1:30"), ("tareas", "1/4 tareas"),
+                               ("herramienta", "enviar"), ("tokens", "42 k tokens")):
+            isla["muestra"] = muestra
+            b.sesiones = [completa]
+            self.assertIn(chica, b.texto_chica()[0])
+            if muestra != "falta":  # sin ese dato: lo que lleva
+                b.sesiones = [vacia]
+                self.assertIn("1:30", b.texto_chica()[0], muestra)
 
     def test_abierta(self):
         import barra

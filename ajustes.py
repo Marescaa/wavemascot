@@ -789,6 +789,8 @@ class Segmentos(QWidget):
         self.suave = suave  # suave: la elegida con el color del texto (pestañas); si no, con el de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
         self.letra = fuente(13, QFont.Weight.Medium)  # (la hoja de estilo le ganaría a setFont)
+        # Sin ajustar las letras al píxel: si no, el contorno que las engorda cae corrido ("Tareas" se veía doble).
+        self.letra.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         self.foco_teclado = False  # el contorno de foco, solo si se llegó con Tab (no al hacer clic)
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -2286,8 +2288,21 @@ class Ajustes(QWidget):
         interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
                     t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
                       "Apagado, queda un punto de color."))
-        interruptor(grupo, "tiempo", t("Tiempo que falta"),
-                    t("Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja."))
+        interruptor(grupo, "tiempo", t("Cómo va Claude"), t("Lo que elijas más abajo, en «Mientras trabaja»."))
+        # Debajo del nombre, qué muestra la elegida (una sola frase por vez: la cambia reflejar_isla).
+        self.explica_muestra = {
+            "falta": t("Cuánto le falta para terminar, más o menos."),
+            "lleva": t("Hace cuánto que está con tu pedido."),
+            "tareas": t("Cuántas terminó de su lista. Si no armó una, el tiempo que lleva."),
+            "herramienta": t("Qué está usando en ese momento, como Edit o Bash."),
+            "tokens": t("Cuántos gastó en tu pedido.")}
+        self.isla["muestra"] = Segmentos({"falta": t("Falta"), "lleva": t("Lleva"), "tareas": t("Tareas"),
+                                          "herramienta": t("Herramienta"), "tokens": t("Tokens")}, suave=True)
+        self.isla["muestra"].elegido.connect(lambda v: self.cambiar_isla("muestra", v))
+        self.fila_muestra = Fila("Mientras trabaja", self.isla["muestra"], detalle=self.explica_muestra["falta"],
+                                 debajo=True)
+        self.fila_muestra.controles.addStretch(1)
+        grupo.agregar(self.fila_muestra)
         interruptor(grupo, "sesiones", t("Cantidad de sesiones"))
 
         caja.addSpacing(16)
@@ -2350,6 +2365,7 @@ class Ajustes(QWidget):
                                      .replace(" 00 min", ""))
         self.fila_sin_chats.setEnabled(isla["esconder_sin_chats"])
         self.fila_opacidad.setEnabled(isla["desenfoque"])
+        self.fila_muestra.detalle.setText(self.explica_muestra[isla["muestra"]])
 
     def cambiar_isla(self, clave: str, nuevo) -> None:
         if clave == "filas":

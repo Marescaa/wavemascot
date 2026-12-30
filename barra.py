@@ -1008,6 +1008,18 @@ class Barra(VentanaAjustada, QWidget):
 
     # --- tamaño y mouse -----------------------------------------------------------
 
+    def elegido(self, s: dict) -> str:
+        """Lo que se eligió ver de una sesión que trabaja, o "" si no lo tiene (sin lista de tareas, sin haber usado
+        ninguna herramienta...): ahí se muestra lo que lleva."""
+        muestra, plan = self.isla["muestra"], s.get("plan")
+        if muestra == "tareas" and plan and plan[1]:
+            return f"{plan[0]}/{plan[1]} " + t("tareas")
+        if muestra == "herramienta":
+            return s["herramienta"].rsplit("__", 1)[-1]  # (las de un MCP: solo su nombre)
+        if muestra == "tokens" and s["turno"]:
+            return t("{tokens} tokens", tokens=seguimiento.formato_tokens(s["turno"]))
+        return ""
+
     def texto_chica(self) -> tuple[str, str]:
         """(lo principal, lo de al lado) para la pastilla chica."""
         trabajando = [s for s in self.sesiones if s["trabajando"]]
@@ -1022,6 +1034,11 @@ class Barra(VentanaAjustada, QWidget):
             return (t("Sin sesiones activas") if not n else t("En espera")), " · ".join(resto)
         if not self.isla["tiempo"]:
             return t("Trabajando"), " · ".join(resto)
+        if self.isla["muestra"] != "falta":
+            fm = QFontMetricsF(m.fuente(9, QFont.Weight.DemiBold))
+            elegido = fm.elidedText(self.elegido(trabajando[0]), Qt.TextElideMode.ElideRight, 120)
+            lleva = corto(self.transcurrido(trabajando[0]))
+            return elegido or t("Pensando {tiempo}", tiempo=lleva), " · ".join(resto)
         con_eta = [s for s in trabajando if s["id"] in self.eta]
         if con_eta:
             proxima = min(con_eta, key=lambda s: self.eta[s["id"]])

@@ -153,7 +153,10 @@ CONFIG_DEFECTO = {
               "pantalla": "",              # el monitor donde la dejaste la última vez ("" = el principal)
               "pestana": False,            # sin nada que mirar se achica a una rayita contra el borde
               "ojos": True,                # los ojos de la mascota (si no, un punto de color)
-              "tiempo": True,              # el tiempo que falta, en la pastilla
+              "tiempo": True,              # cómo va el turno (lo que diga "muestra"), en la pastilla
+              # En la pastilla, mientras trabaja: lo que "falta" (una estimación), lo que "lleva", sus "tareas", la
+              # "herramienta" que está usando o los "tokens" del turno
+              "muestra": "falta",
               "sesiones": True,            # cuántas sesiones hay, en la pastilla
               "uso": True,                 # el uso de 5 horas y 7 días, al pie de la isla abierta
               "filas": 5,                  # cuántas sesiones se listan como mucho (3, 5 u 8)
@@ -226,6 +229,8 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
                            ("filas", (3, 5, 8))):
         if isla[clave] not in validos:
             isla[clave] = isla_defecto[clave]
+    if isla["muestra"] not in ("falta", "lleva", "tareas", "herramienta", "tokens"):
+        isla["muestra"] = isla_defecto["muestra"]
     isla["opacidad"] = max(40, min(95, isla["opacidad"]))
     isla["minutos_sin_chats"] = max(1, min(120, isla["minutos_sin_chats"]))
     isla["lugares"] = lugares_validos(isla["lugares"])

@@ -476,15 +476,51 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Sesiones a la vista': {
         "en": 'Sessions shown',
         "pt": 'Sessões à vista'},
-    'Tiempo que falta': {
+    'Cómo va Claude': {
+        "en": 'How Claude is doing',
+        "pt": 'Como o Claude está indo'},
+    'Lo que elijas más abajo, en «Mientras trabaja».': {
+        "en": 'What you choose below, in “While working”.',
+        "pt": 'O que você escolher abaixo, em “Enquanto trabalha”.'},
+    'Mientras trabaja': {
+        "en": 'While working',
+        "pt": 'Enquanto trabalha'},
+    'Cuánto le falta para terminar, más o menos.': {
+        "en": 'Roughly how long until it finishes.',
+        "pt": 'Quanto falta para terminar, mais ou menos.'},
+    'Hace cuánto que está con tu pedido.': {
+        "en": 'How long it has been on your request.',
+        "pt": 'Há quanto tempo está no seu pedido.'},
+    'Cuántas terminó de su lista. Si no armó una, el tiempo que lleva.': {
+        "en": 'How many it finished from its list. If it has no list, the time so far.',
+        "pt": 'Quantas terminou da lista. Se não fez uma, o tempo até agora.'},
+    'Qué está usando en ese momento, como Edit o Bash.': {
+        "en": 'What it is using right now, like Edit or Bash.',
+        "pt": 'O que está usando no momento, como Edit ou Bash.'},
+    'Cuántos gastó en tu pedido.': {
+        "en": 'How many it spent on your request.',
+        "pt": 'Quantos gastou no seu pedido.'},
+    'Falta': {
         "en": 'Time left',
-        "pt": 'Tempo que falta'},
+        "pt": 'Falta'},
+    'Lleva': {
+        "en": 'Time so far',
+        "pt": 'Tempo'},
+    'Tareas': {
+        "en": 'Tasks',
+        "pt": 'Tarefas'},
+    'Herramienta': {
+        "en": 'Tool',
+        "pt": 'Ferramenta'},
+    'Tokens': {
+        "en": 'Tokens',
+        "pt": 'Tokens'},
+    'tareas': {
+        "en": 'tasks',
+        "pt": 'tarefas'},
     'Trabajando': {
         "en": 'Working',
         "pt": 'Trabalhando'},
-    'Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja.': {
-        "en": 'An estimate from your previous turns; it corrects itself while Claude works.',
-        "pt": 'Uma estimativa com seus turnos anteriores; ela se corrige sozinha enquanto o Claude trabalha.'},
     'Uso de 5 horas y 7 días': {
         "en": 'Usage for 5 hours and 7 days',
         "pt": 'Uso de 5 horas e 7 dias'},
