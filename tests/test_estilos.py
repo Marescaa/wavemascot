@@ -102,5 +102,19 @@ class Dibujo(unittest.TestCase):
             self.assertEqual(tuple(paleta[sprites.PIEL * 3:sprites.PIEL * 3 + 3]), rgb)
 
 
+@unittest.skipUnless(HAY_PIL, "falta Pillow")
+class IconoDelMenu(unittest.TestCase):
+    def test_un_solo_color_con_la_cara_calada(self):
+        for escala in (1, 2, 3):
+            imagen = sprites.icono_menu(escala)
+            self.assertEqual(imagen.size, (16 * escala,) * 2)
+            self.assertEqual(imagen.convert("RGB").getcolors(), [((16 * escala) ** 2, (0, 0, 0))])
+        alfa = sprites.icono_menu(8).getchannel("A")
+        self.assertEqual(alfa.getpixel((64, 60)), 255)  # la frente
+        self.assertEqual(alfa.getpixel((44, 77)), 0)    # un ojo
+        self.assertEqual(alfa.getpixel((2, 2)), 0)      # el fondo
+        self.assertLess(sprites.icono_menu(8, 0.45).getchannel("A").getextrema()[1], 128)  # silenciada
+
+
 if __name__ == "__main__":
     unittest.main()

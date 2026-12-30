@@ -1499,6 +1499,28 @@ def _logo(color):
     return img
 
 
+def icono_menu(escala=1, alfa=1.0):
+    """Wave asomada en un solo color, para la barra de menús de macOS: la cabeza y la chispa llenas, los ojos y la
+    boca calados. Solo cuenta la transparencia: el color lo pone el sistema."""
+    from PIL import Image, ImageDraw
+
+    lado = 1024
+    forma = Image.new("L", (lado, lado))
+    d = ImageDraw.Draw(forma)
+    d.ellipse((32, 300, 992, 1260), fill=255)
+    d.rectangle((0, 944, lado, lado), fill=0)
+    for x in (352, 672):
+        d.ellipse((x - 70, 520, x + 70, 716), fill=0)
+    d.arc((402, 650, 622, 850), 25, 155, fill=0, width=60)
+    punta = lambda v: abs(v) ** 3 * (1 if v >= 0 else -1)
+    angulos = [i / 200 * 2 * math.pi for i in range(200)]
+    d.polygon([(852 + 164 * punta(math.cos(a)), 180 + 164 * punta(math.sin(a))) for a in angulos], fill=255)
+    forma = forma.resize((16 * escala,) * 2, Image.LANCZOS).point(lambda v: round(v * alfa))
+    imagen = Image.new("RGBA", forma.size, (0, 0, 0, 0))
+    imagen.putalpha(forma)
+    return imagen
+
+
 def icono_app(lado: int, color="terracota"):
     """El ícono de WaveMascot.app (macOS): el mismo logo, con el margen de los íconos de Mac."""
     from PIL import Image

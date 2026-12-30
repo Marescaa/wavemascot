@@ -13,6 +13,7 @@ Uso:  pythonw bandeja.py
 from __future__ import annotations
 
 import ctypes
+import functools
 import os
 import subprocess
 import sys
@@ -87,6 +88,19 @@ def lanzar() -> None:
 
 def abrir_compania() -> None:
     m.lanzar_desacoplado([str(DIR / "mascota.py"), "--compania"])  # si ya está abierta, no se duplica
+
+
+@functools.lru_cache
+def icono_menu(silenciada: bool = False) -> QIcon:
+    """El de la barra de menús de macOS: de un solo color, que el sistema pone blanco o negro como a los demás.
+    Silenciada, más tenue."""
+    icono = QIcon()
+    for escala in (1, 2, 3):
+        pixmap = QPixmap()
+        pixmap.loadFromData(png(sprites.icono_menu(escala, 0.45 if silenciada else 1.0)))
+        icono.addPixmap(pixmap)
+    icono.setIsMask(True)
+    return icono
 
 
 def icono_mascota(color: str, grande: bool = False) -> QIcon:
@@ -308,7 +322,10 @@ class Bandeja(QSystemTrayIcon):
             self.color = config["aspecto"]["color"]
             self.icono_normal = icono_mascota(self.color)
             self.icono_gris = QIcon(self.icono_normal.pixmap(QSize(32, 32), QIcon.Mode.Disabled))
-        self.setIcon(self.icono_gris if silenciada else self.icono_normal)
+        if m.MAC:
+            self.setIcon(icono_menu(silenciada))
+        else:
+            self.setIcon(self.icono_gris if silenciada else self.icono_normal)
         no_molestar = m.no_molestar_ahora(config)
         if not silenciada:
             estado = t("avisos activos")
