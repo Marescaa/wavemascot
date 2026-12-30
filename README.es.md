@@ -195,7 +195,7 @@ engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guard
 |---|---|
 | **No molestar** | Silencia todos los avisos hasta que lo apagues |
 | Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla y sonido. En Avanzado, cuánto espera un permiso |
-| Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso, permisos y el vidrio |
+| Dynamic Island | Mostrarla y, en tres pestañas, cómo se ve (vidrio o lisa, con cinco colores por tema), qué muestra y cómo se comporta |
 | Uso | Los límites de sesión y de semana de tus planes de Claude y Codex. Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
 | Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir. Se puede apagar |
 | Mascota | Mostrarla o no, su estilo, color y esquina |

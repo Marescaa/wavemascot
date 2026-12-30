@@ -375,7 +375,7 @@ class Barra(VentanaAjustada, QWidget):
         self.clave_quieto, self.foto_quieto = None, (QPoint(), QPixmap())
         self.desenfoque_posible = desenfocar and ventanas.ES_WINDOWS
         self.recortada = False                 # Linux sin compositor: la ventana toma la forma de la isla
-        self.vidrio = Desenfoque() if self.desenfoque_posible and self.config["barra"]["desenfoque"] else None
+        self.vidrio = Desenfoque() if self.desenfoque_posible and self.quiere_desenfoque else None
         self.mirada = ojos.Mirada()            # los ojos de la mascota, en vez de un punto de estado
         self.boton_ajustes = QRectF()          # dónde quedaron pintados, para los clics
         self.zona_uso = QRectF()
@@ -505,7 +505,7 @@ class Barra(VentanaAjustada, QWidget):
             ventanas.ventana_flotante(int(self.winId()))
             ventanas.sobre_la_barra_de_menus(self, self.muesca is not None)
             self.colocar()  # (recién ahora macOS la deja llegar hasta arriba)
-        if not self.vidrio and self.desenfoque_posible and self.isla["desenfoque"]:
+        if not self.vidrio and self.desenfoque_posible and self.quiere_desenfoque:
             self.vidrio = Desenfoque()  # se pidió mientras estaba escondida
         if self.vidrio and not self.vidrio.prender(self, self.rect_desenfoque()):
             m.log("[barra] Windows no dio el desenfoque: vidrio pintado")
@@ -880,6 +880,12 @@ class Barra(VentanaAjustada, QWidget):
         self.r_vuelo.fijar(1.0, avisar=False)
         self.soltar(hasta, volando=a_muesca)
 
+    @property
+    def quiere_desenfoque(self) -> bool:
+        """Si con lo elegido va el desenfoque de atrás (lisa es opaca: no hace falta)."""
+        isla = self.config["barra"]
+        return isla["desenfoque"] and isla["estilo"] == "vidrio"
+
     def aplicar_opciones(self) -> None:
         """Lo que cambia al tocar las opciones en los ajustes: dónde va, el desenfoque y el rebote."""
         pantalla = self.pantalla_actual()
@@ -891,11 +897,11 @@ class Barra(VentanaAjustada, QWidget):
             self.volar(a_muesca)
         else:
             self.ubicar()
-        if self.vidrio and not self.isla["desenfoque"]:
+        if self.vidrio and not self.quiere_desenfoque:
             self.vidrio.hide()
             self.vidrio.deleteLater()
             self.vidrio = None
-        elif (not self.vidrio and self.isla["desenfoque"] and self.desenfoque_posible and self.isVisible()):
+        elif (not self.vidrio and self.quiere_desenfoque and self.desenfoque_posible and self.isVisible()):
             self.vidrio = Desenfoque()
             if not self.vidrio.prender(self, self.rect_desenfoque()):
                 self.vidrio.deleteLater()
@@ -1339,7 +1345,7 @@ class Barra(VentanaAjustada, QWidget):
         agentes = sum(s["agentes"] for s in self.sesiones)
         if agentes:
             resto.append(t("1 agente") if agentes == 1 else t("{n} agentes", n=agentes))
-        if not self.isla["tiempo"]:  # sin "Cómo va Claude" no hay texto principal: lo dicen los ojos
+        if not self.isla["tiempo"]:  # con "Mientras trabaja" en Nada no hay texto principal: lo dicen los ojos
             return "", " · ".join(resto)
         if not trabajando:
             return (t("Sin sesiones activas") if not n else t("En espera")), " · ".join(resto)
@@ -2035,7 +2041,10 @@ class Barra(VentanaAjustada, QWidget):
         pintar_vidrio(p, forma, r, col, self.canto() if desenfocado else 0.0)
 
     def pintar_luces(self, p: QPainter, forma: QPainterPath, r: QRectF, col: dict, trabajando: bool) -> None:
-        """Lo que se mueve sobre el vidrio: el latido, el reflejo del mouse y la línea de luz de arriba."""
+        """Lo que se mueve sobre el vidrio: el latido, el reflejo del mouse y la línea de luz de arriba.
+        Lisa no lleva ninguno: si trabaja, se nota en los ojos (o el punto) y en el texto."""
+        if col["liso"]:
+            return
         p.save()
         p.setClipPath(forma)
         # Si hay algo trabajando, el color de la mascota late desde abajo.

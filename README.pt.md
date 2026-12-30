@@ -196,7 +196,7 @@ da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 |---|---|
 | **Não perturbe** | Silencia todos os avisos até você desligar |
 | Avisos | Quem avisa (mascote, ilha ou os dois), volume e, por evento: tela e som. Em Avançado, quanto espera uma permissão |
-| Dynamic Island | Mostrar, risquinho, abrir com o mouse ou clique, olhos, tempo, sessões, uso, permissões e o vidro |
+| Dynamic Island | Mostrar e, em três abas, a aparência (vidro ou lisa, com cinco cores por tema), o que mostra e como se comporta |
 | Uso | Os limites de sessão e de semana dos seus planos do Claude e do Codex. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
 | Projetos | Seus repositórios: branches, worktrees e o que falta enviar. Dá para desligar |
 | Mascote | Mostrar ou não, o estilo, a cor e o canto |

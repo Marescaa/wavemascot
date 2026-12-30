@@ -808,6 +808,13 @@ class Segmentos(QWidget):
         self.presion = Resorte(self, 0.0, 0.22, 0.7, al_paso=lambda _: self.update())
         self.desactivadas: dict[str, str] = {}  # clave -> por qué no se puede elegir
         self.repetible = False  # tocar la que ya está elegida también avisa
+        self.a_lo_ancho = False  # ver estirar
+
+    def estirar(self) -> "Segmentos":
+        """De lado a lado, con todas las opciones igual de anchas: las pestañas de una página."""
+        self.a_lo_ancho = True
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        return self
 
     def desactivar(self, clave: str, motivo: str) -> None:
         """La opción se ve en gris y no se puede elegir; al pasar el mouse se explica por qué."""
@@ -825,7 +832,10 @@ class Segmentos(QWidget):
 
     def rects(self) -> list[QRectF]:
         x, salida = 3.0, []
-        for ancho in self.anchos():
+        anchos = self.anchos()
+        if self.a_lo_ancho and self.width() > sum(anchos) + 6:
+            anchos = [(self.width() - 6) / len(anchos)] * len(anchos)
+        for ancho in anchos:
             salida.append(QRectF(x, 2.5, ancho, self.height() - 5))
             x += ancho
         return salida
@@ -993,6 +1003,126 @@ class Segmentos(QWidget):
             p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, redondo, redondo)
+
+
+class SelectorEstilo(Segmentos):
+    """Vidrio o Liso, con la pastilla dibujada de cada manera: se elige mirando, no leyendo. El contorno de la
+    elegida se funde de una a otra."""
+
+    ALTO = 92
+    AIRE, ESCENA = 12, 62  # entre una y otra, y el alto del dibujo (abajo va el nombre)
+
+    def __init__(self, opciones: dict[str, str], config):
+        """config: una función que da la configuración de los ajustes."""
+        super().__init__(opciones, suave=True)
+        self.config = config
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def rects(self) -> list[QRectF]:
+        n = len(self.claves)
+        ancho = (self.width() - self.AIRE * (n - 1)) / n
+        return [QRectF(i * (ancho + self.AIRE), 0, ancho, self.height()) for i in range(n)]
+
+    def paintEvent(self, evento) -> None:
+        if not self.pintado:
+            self.pintado = True
+            self.elegir(self.actual, animar=False)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setFont(self.letra)
+        rects = self.rects()
+        for i, (clave, texto, r) in enumerate(zip(self.claves, self.textos, rects)):
+            tapado = max(0.0, min(self.der.x, r.right()) - max(self.izq.x, r.left())) / max(1.0, r.width())
+            k = min(1.0, tapado)
+            k = k * k * (3 - 2 * k)
+            escena = QRectF(r.left() + 1.5, 1.5, r.width() - 3, self.ESCENA - 3)
+            p.save()
+            p.setClipPath(fondo_vista(p, escena))
+            luces_vista(p, escena, 0.42)
+            config = self.config()
+            col = isla_dibujo.colores_isla(dict(config, barra=dict(config["barra"], estilo=clave)), 150)
+            cuerpo = QRectF(escena.center().x() - 46, escena.center().y() - 13, 92, 26)
+            forma = QPainterPath()
+            forma.addRoundedRect(cuerpo, 13, 13)
+            isla_dibujo.pintar_vidrio(p, forma, cuerpo, col)
+            p.restore()
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            encima = 0.35 if i == self.encima else 0.0
+            p.setPen(QPen(mezcla(C["borde"], C["acento"], max(k, encima)), 1 + 0.8 * k))
+            p.drawRoundedRect(escena, 14, 14)
+            p.setPen(mezcla(C["suave"], C["texto"], k))
+            p.drawText(QRectF(r.left(), self.ESCENA, r.width(), self.ALTO - self.ESCENA),
+                       int(Qt.AlignmentFlag.AlignCenter), texto)
+            if self.hasFocus() and self.foco_teclado and clave == self.actual:
+                p.setPen(QPen(con_alfa(C["acento"], 0.45), 1))
+                p.drawRoundedRect(QRectF(r.left() + 0.5, 0.5, r.width() - 1, self.ALTO - 1), 15, 15)
+
+
+class SelectorColor(Segmentos):
+    """El color de la isla lisa: cinco círculos, los del tema en uso. El aro de la elegida se funde de uno a otro."""
+
+    ALTO = 36
+    LADO, RADIO = 36, 11
+
+    def __init__(self, config):
+        """config: una función que da la configuración de los ajustes."""
+        self.config = config
+        super().__init__(self.opciones(), suave=True)
+        self.sincronizar()
+
+    @property
+    def tema(self) -> str:
+        return "claro" if self.config()["tema"] == "claro" else "oscuro"
+
+    @property
+    def guarda_en(self) -> str:
+        """La opción de la isla donde va lo elegido: cada tema guarda su color."""
+        return f"color_{self.tema}"
+
+    def opciones(self) -> dict[str, str]:
+        return {clave: t(nombre) for clave, (nombre, _) in m.COLORES_LISOS[self.tema].items()}
+
+    def sincronizar(self) -> None:
+        """Los colores del tema de ahora y el elegido (al cargar, y si cambió el tema)."""
+        opciones, elegido = self.opciones(), self.config()["barra"][self.guarda_en]
+        if list(opciones) != self.claves:
+            self.claves, self.textos = list(opciones), list(opciones.values())
+            self.elegir(elegido, animar=False)
+        elif elegido != self.actual:
+            self.elegir(elegido)
+
+    def showEvent(self, evento) -> None:
+        self.sincronizar()
+
+    def anchos(self) -> list[float]:
+        return [self.LADO] * len(self.claves)
+
+    def rects(self) -> list[QRectF]:
+        return [QRectF(3 + i * self.LADO, 0, self.LADO, self.height()) for i in range(len(self.claves))]
+
+    def mouseMoveEvent(self, evento) -> None:
+        super().mouseMoveEvent(evento)
+        self.setToolTip(self.textos[self.encima] if self.encima >= 0 else "")
+
+    def paintEvent(self, evento) -> None:
+        if not self.pintado:
+            self.pintado = True
+            self.elegir(self.actual, animar=False)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for i, (clave, r) in enumerate(zip(self.claves, self.rects())):
+            k = max(0.0, min(1.0, (min(self.der.x, r.right()) - max(self.izq.x, r.left())) / r.width()))
+            k = k * k * (3 - 2 * k)
+            p.setPen(QPen(con_alfa(C["texto"], 0.30), 1))
+            p.setBrush(QColor(*m.COLORES_LISOS[self.tema][clave][1]))
+            p.drawEllipse(r.center(), self.RADIO, self.RADIO)
+            aro = con_alfa(C["acento"], k) if k > 0.01 else con_alfa(C["suave"], 0.7 if i == self.encima else 0.0)
+            p.setPen(QPen(aro, 2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(r.center(), self.RADIO + 4, self.RADIO + 4)
+        if self.hasFocus() and self.foco_teclado:
+            p.setPen(QPen(con_alfa(C["acento"], 0.45), 1))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 17, 17)
 
 
 def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
@@ -1952,6 +2082,15 @@ def fondo_vista(p: QPainter, r: QRectF) -> QPainterPath:
     return forma
 
 
+def luces_vista(p: QPainter, r: QRectF, escala: float = 1.0) -> None:
+    """Unas luces atrás, como ventanas de colores: sin algo detrás no se ve cuánto deja pasar el vidrio."""
+    for lado, color in ((-70, QColor(120, 170, 255, 150)), (70, QColor(255, 170, 120, 130))):
+        luz = QRadialGradient(r.center() + QPointF(lado * escala, 0), 150 * escala)
+        luz.setColorAt(0.0, color)
+        luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
+        p.fillRect(r, luz)
+
+
 class VistaPrevia(QWidget):
     """Dibuja el aviso completo tal como se ve en la pantalla: la mascota entra desde el costado (con la
     animación de su estilo, si tiene), avisa con el cartel durante la duración elegida, se va y vuelve. Si los
@@ -2133,6 +2272,9 @@ class VistaPastilla(QWidget):
         repintar = lambda _: self.update()
         self.ancho = Resorte(self, 0.0, 0.42, 0.66, al_paso=repintar)
         self.tapa = Resorte(self, 0.0, 0.30, 1.0, al_paso=repintar)   # cuánto tapa el vidrio
+        self.liso = Resorte(self, 0.0, 0.34, 1.0, al_paso=repintar)   # 0 de vidrio, 1 lisa
+        self.tono = Resorte(self, 1.0, 0.34, 1.0, al_paso=repintar)   # de un color de la lisa al otro
+        self.tonos = (QColor(), QColor())
         self.cambio = Resorte(self, 1.0, 0.40, 1.0, al_paso=repintar)  # 0 lo de antes, 1 lo de ahora
         self.antes: tuple[QPixmap, QPixmap] | None = None  # las capas de adentro (ver contenido)
         self.ahora: tuple[QPixmap, QPixmap] | None = None
@@ -2168,7 +2310,7 @@ class VistaPastilla(QWidget):
         isla.trabajando = True
         isla.mirada.animo = "despierta"
         # Como si tuviera el desenfoque de Windows atrás: así se nota "Cuánto tapa el vidrio".
-        isla.vidrio = ventanas.ES_WINDOWS and isla.config["barra"]["desenfoque"]
+        isla.vidrio = ventanas.ES_WINDOWS and isla.quiere_desenfoque
         isla.medir()
         for resorte in (isla.r_ancho, isla.r_alto):
             resorte.fijar(resorte.objetivo)
@@ -2187,18 +2329,28 @@ class VistaPastilla(QWidget):
         isla = self.preparar()
         nuevo = self.contenido(isla)
         ancho, tapa = isla.r_ancho.x, isla.colores()["fondo"].alpha()
+        liso = 1.0 if isla.colores()["liso"] else 0.0
+        if liso and isla.colores()["fondo"] != self.tonos[1]:
+            seguido = animar and self.liso.x > 0.0  # si no se la veía lisa, no hay de qué color venir
+            self.tonos = (self.tono_liso() if seguido else isla.colores()["fondo"], isla.colores()["fondo"])
+            self.tono.ir_a(1.0, desde=0.0) if seguido else self.tono.fijar(1.0)
         if not animar or self.ahora is None:
             self.ahora, self.antes = nuevo, None
             self.cambio.fijar(1.0)
             self.ancho.fijar(ancho)
             self.tapa.fijar(tapa)
+            self.liso.fijar(liso)
         else:
             if any(a.toImage() != b.toImage() for a, b in zip(nuevo, self.ahora)):
                 self.antes, self.ahora = self.mezclado(), nuevo  # desde lo que se ve, aunque venga a medias
                 self.cambio.ir_a(1.0, desde=0.0)
             self.ancho.ir_a(ancho)
             self.tapa.ir_a(tapa)
+            self.liso.ir_a(liso)
         self.update()
+
+    def tono_liso(self) -> QColor:
+        return mezcla(*self.tonos, max(0.0, min(1.0, self.tono.x)))
 
     def contenido(self, isla) -> tuple[QPixmap, QPixmap]:
         """Lo de adentro de la pastilla, ya a su ancho final y sobre transparente, en dos capas: los ojos (o el
@@ -2280,12 +2432,7 @@ class VistaPastilla(QWidget):
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         caja = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setClipPath(fondo_vista(p, caja))
-        # Unas luces atrás, como ventanas de colores: sin algo detrás no se ve cuánto deja pasar el vidrio.
-        for lado, color in ((-70, QColor(120, 170, 255, 150)), (70, QColor(255, 170, 120, 130))):
-            luz = QRadialGradient(caja.center() + QPointF(lado, 0), 150)
-            luz.setColorAt(0.0, color)
-            luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
-            p.fillRect(caja, luz)
+        luces_vista(p, caja)
         metida = max(0.0, min(1.0, self.metida.x)) if self.muesca is not None else 0.0
         if metida >= 0.999:
             self.pintar_metida(p, 1.0)
@@ -2300,12 +2447,19 @@ class VistaPastilla(QWidget):
                                centro - metida * (centro - 16) - isla_dibujo.ALTO_CHICA / 2, cuerpo.width(),
                                isla_dibujo.ALTO_CHICA))
             centro -= metida * (centro - 16)
-            p.setOpacity(max(0.0, 1.0 - metida * 2.2))
+        a_la_vista = max(0.0, 1.0 - metida * 2.2)
+        p.setOpacity(a_la_vista)
         p.translate(self.width() // 2, centro)
         p.scale(escala, escala)
         p.translate(-cuerpo.center())
-        isla.pintar_vidrio(p, forma, cuerpo, col, bool(isla.vidrio))
-        isla.pintar_luces(p, forma, cuerpo, col, isla.trabajando)
+        liso = max(0.0, min(1.0, self.liso.x))
+        if liso < 1.0:
+            isla.pintar_vidrio(p, forma, cuerpo, dict(col, liso=False), bool(isla.vidrio))
+            isla.pintar_luces(p, forma, cuerpo, dict(col, liso=False), isla.trabajando)
+        if liso > 0.0:  # lisa, encima: aparece de a poco
+            p.setOpacity(liso * a_la_vista)
+            isla.pintar_vidrio(p, forma, cuerpo, dict(col, liso=True, fondo=self.tono_liso()), False)
+            p.setOpacity(a_la_vista)
         p.setClipPath(forma)
         dpr = self.devicePixelRatioF()  # a píxeles enteros: a mitad de camino los ojos no se emborronan
         esquina = QPointF(round(cuerpo.x() * dpr) / dpr, cuerpo.y())
@@ -2612,105 +2766,145 @@ class Ajustes(QWidget):
     # Dynamic Island: las opciones de la isla de sesiones (barra.py), que las aplica al instante
 
     def pagina_isla(self) -> QWidget:
+        """Tres pestañas cortas: cómo se ve, qué muestra y cómo se comporta. Lo que no hace nada con lo elegido
+        no aparece (el desenfoque, si es lisa; el color, si es de vidrio)."""
         pagina, caja = self.hoja()
+        caja.setSpacing(12)
 
         self.sin_muesca: list[Fila] = []  # las que en la muesca no cambian nada: ahí se esconden
 
-        def interruptor(destino: Grupo, clave: str, texto: str, info: str = "", flotando: bool = False) -> None:
+        def interruptor(grupo, clave: str, texto: str, info: str = "", flotando: bool = False) -> None:
             self.isla[clave], fila_isla = opcion(texto, lambda v, clave=clave: self.cambiar_isla(clave, v), info)
-            (destino.agregar_fila if isinstance(destino, Desplegable) else destino.agregar)(fila_isla)
+            grupo.agregar(fila_isla)
             if flotando:
                 self.sin_muesca.append(fila_isla)
 
-        def segmentos(grupo: Grupo, clave: str, texto: str, opciones: dict[str, str], detalle: str = "") -> None:
+        def segmentos(grupo, clave: str, texto: str, opciones: dict[str, str], detalle: str = "") -> None:
             self.isla[clave] = Segmentos(opciones, suave=True)  # (los textos ya vienen traducidos)
             self.isla[clave].elegido.connect(lambda v, clave=clave: self.cambiar_isla(clave, v))
             grupo.agregar(Fila(texto, self.isla[clave], detalle=detalle))
 
-        caja.addWidget(ayuda("La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y "
-                             "se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante."))
-        caja.addSpacing(6)
-        caja.addWidget(seccion("General"))
+        def deslizable(grupo, clave: str, texto: str, minimo: int, maximo: int) -> tuple[Fila, QLabel]:
+            self.isla[clave] = QSlider(Qt.Orientation.Horizontal, minimum=minimo, maximum=maximo, singleStep=1,
+                                       pageStep=5)
+            self.isla[clave].valueChanged.connect(lambda v, clave=clave: self.cambiar_isla(clave, v))
+            numero = valor()
+            return grupo.agregar(Fila(texto, self.isla[clave], numero)), numero
+
         grupo = Grupo()
         caja.addWidget(grupo)
         interruptor(grupo, "activa", t("Mostrar la Dynamic Island"))
-        interruptor(grupo, "esconder_sin_chats", t("Esconderla si no hay ningún chat activo"),
-                    t("También si está todo cerrado. Vuelve sola apenas un chat se mueve."))
+
+        self.partes_isla = Paginas()
+        pestanas = Segmentos({"aspecto": t("Aspecto"), "muestra": t("Qué muestra"),
+                              "comportamiento": t("Comportamiento")}, suave=True).estirar()
+        pestanas.elegido.connect(self.ir_a_parte_isla)
+        self.pestanas_isla = pestanas
+        caja.addWidget(pestanas)
+        caja.addWidget(self.partes_isla)
+        caja.addStretch(1)
+
+        def parte() -> Grupo:
+            hoja = QWidget()
+            interior = QVBoxLayout(hoja)
+            interior.setContentsMargins(0, 0, 0, 0)
+            grupo = Grupo()
+            interior.addWidget(grupo)
+            interior.addStretch(1)
+            self.partes_isla.agregar(hoja)
+            return grupo
+
+        grupo = parte()
+        self.isla["estilo"] = SelectorEstilo({"vidrio": t("Vidrio"), "liso": t("Liso")}, lambda: self.config)
+        self.isla["estilo"].elegido.connect(lambda v: self.cambiar_isla("estilo", v))
+        marco_estilo = QWidget()
+        interior = QVBoxLayout(marco_estilo)
+        interior.setContentsMargins(14, 14, 14, 6)
+        interior.addWidget(self.isla["estilo"])
+        grupo.agregar(marco_estilo)
+        self.si_liso = Plegable(False)
+        grupo.agregar(self.si_liso)
+        self.color_liso = SelectorColor(lambda: self.config)
+        self.color_liso.elegido.connect(lambda v: self.cambiar_isla(self.color_liso.guarda_en, v))
+        self.si_liso.agregar(Fila("Color", self.color_liso))
+        interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
+                    t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
+                      "Apagado, queda un punto de color."))
+        self.si_vidrio, self.si_desenfoca = Plegable(True), Plegable(True)
+        grupo.agregar(self.si_vidrio)
+        grupo.agregar(self.si_desenfoca)
+        interruptor(self.si_vidrio, "desenfoque", t("Desenfocar lo de atrás"),
+                    t("En Windows. Apagado, el vidrio es casi opaco para que el texto de atrás no se mezcle."))
+        self.fila_opacidad, self.valor_opacidad = deslizable(self.si_desenfoca, "opacidad",
+                                                             t("Cuánto tapa el vidrio"), 40, 95)
+
+        grupo = parte()
+        # "Nada" en vez de un interruptor aparte para no mostrarlo.
+        self.isla["muestra"] = Segmentos({"falta": t("Falta"), "lleva": t("Lleva"), "tareas": t("Tareas"),
+                                          "herramienta": t("Herramienta"), "tokens": t("Tokens"),
+                                          "nada": t("Nada")}, suave=True).estirar()
+        self.isla["muestra"].elegido.connect(self.cambiar_muestra)
+        self.fila_muestra = Fila("Mientras trabaja", self.isla["muestra"], detalle=" ", debajo=True)
+        grupo.agregar(self.fila_muestra)
+        self.sin_muesca.append(self.fila_muestra)
+        interruptor(grupo, "sesiones", t("Cantidad de sesiones"), flotando=True)
+        segmentos(grupo, "filas", t("Sesiones a la vista al estirarla"), {"3": "3", "5": "5", "8": "8"})
+        interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"),
+                    t("El de Claude Code, al pie: con un clic se abre la sección Uso."))
+
+        grupo = parte()
         # (flotando, a qué borde no se elige acá: se arrastra con el mouse y se pega al que quieras)
         if self.config["barra"]["donde"] == "muesca" or ventanas.alguna_muesca() is not None:
             segmentos(grupo, "donde", t("Dónde va"), {"muesca": t("En la muesca"), "flotante": t("Flotando")},
                       t("También arrastrándola: soltala en la muesca para meterla y tirá de ahí para sacarla."))
+        segmentos(grupo, "abrir", t("Se estira"), {"mouse": t("Al pasar el mouse"), "clic": t("Al hacer clic")})
+        interruptor(grupo, "permisos", t("Permitir o denegar desde la isla"),
+                    t("Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar "
+                      "sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se "
+                      "contestan en la terminal. Cursor no deja contestar sus permisos desde afuera."))
         interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
                     t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
                       "rayita sola."), flotando=True)
-        segmentos(grupo, "abrir", t("Se estira"), {"mouse": t("Al pasar el mouse"), "clic": t("Al hacer clic")})
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("En la pastilla"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
-                    t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
-                      "Apagado, queda un punto de color."))
-        interruptor(grupo, "tiempo", t("Cómo va Claude"), t("Lo que elijas más abajo, en «Mientras trabaja»."),
-                    flotando=True)
-        # Debajo del nombre, qué muestra la elegida (una sola frase por vez: la cambia reflejar_isla).
-        self.explica_muestra = {
-            "falta": t("Cuánto le falta para terminar, más o menos."),
-            "lleva": t("Hace cuánto que está con tu pedido."),
-            "tareas": t("Cuántas terminó de su lista. Si no armó una, el tiempo que lleva."),
-            "herramienta": t("Qué está usando en ese momento, como Edit o Bash."),
-            "tokens": t("Cuántos gastó en tu pedido.")}
-        self.isla["muestra"] = Segmentos({"falta": t("Falta"), "lleva": t("Lleva"), "tareas": t("Tareas"),
-                                          "herramienta": t("Herramienta"), "tokens": t("Tokens")}, suave=True)
-        self.isla["muestra"].elegido.connect(lambda v: self.cambiar_isla("muestra", v))
-        self.fila_muestra = Fila("Mientras trabaja", self.isla["muestra"], detalle=self.explica_muestra["falta"],
-                                 debajo=True)
-        self.fila_muestra.controles.addStretch(1)
-        grupo.agregar(self.fila_muestra)
-        self.sin_muesca.append(self.fila_muestra)
-        interruptor(grupo, "sesiones", t("Cantidad de sesiones"), flotando=True)
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Al estirarla"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        segmentos(grupo, "filas", t("Sesiones a la vista"), {"3": "3", "5": "5", "8": "8"})
-        interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("El de Claude Code, al pie: con un clic se abre la sección Uso."))
-
-        caja.addSpacing(16)
-        caja.addWidget(seccion("Permisos"))
-        grupo = Grupo()
-        caja.addWidget(grupo)
-        interruptor(grupo, "permisos", t("Permitir o denegar desde la isla"), t("La pastilla se alarga con Permitir y Denegar."))
-        caja.addWidget(ayuda("Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar "
-                             "sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se "
-                             "contestan en la terminal. Cursor no deja contestar sus permisos desde afuera."))
-
-        caja.addSpacing(16)
-        avanzado = Desplegable("Avanzado")
-        self.isla["minutos_sin_chats"] = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=120, singleStep=1,
-                                                 pageStep=10)
+        # Una sola barra: de a un minuto, y al final de todo "Nunca" (en vez de un interruptor aparte).
+        self.isla["minutos_sin_chats"] = QSlider(Qt.Orientation.Horizontal, minimum=1, maximum=self.NUNCA,
+                                                 singleStep=1, pageStep=5)
+        self.isla["minutos_sin_chats"].valueChanged.connect(self.cambiar_sin_chats)
         self.valor_sin_chats = valor()
-        self.isla["minutos_sin_chats"].valueChanged.connect(lambda v: self.cambiar_isla("minutos_sin_chats", v))
-        self.fila_sin_chats = Fila("Esconderla sin chats activos por", self.isla["minutos_sin_chats"],
-                                   self.valor_sin_chats)
-        avanzado.agregar_fila(self.fila_sin_chats)
-        interruptor(avanzado, "desenfoque", t("Desenfocar lo de atrás"),
-                    t("En Windows. Apagado, el vidrio es casi opaco para que el texto de atrás no se mezcle."))
-        self.isla["opacidad"] = QSlider(Qt.Orientation.Horizontal, minimum=40, maximum=95, singleStep=1, pageStep=5)
-        self.valor_opacidad = valor()
-        self.isla["opacidad"].valueChanged.connect(lambda v: self.cambiar_isla("opacidad", v))
-        self.fila_opacidad = Fila("Cuánto tapa el vidrio", self.isla["opacidad"], self.valor_opacidad)
-        avanzado.agregar_fila(self.fila_opacidad)
-        caja.addWidget(avanzado)
-        caja.addStretch(1)
+        grupo.agregar(Fila("Esconderla si no hay ningún chat activo", self.isla["minutos_sin_chats"],
+                           self.valor_sin_chats,
+                           info=t("Cuántos minutos espera desde que se movió el último chat. Vuelve sola apenas uno se "
+                                  "mueve. Con la barra hasta el final, no se esconde nunca.")))
         self.cargar_isla()
         return pagina
 
+    def ir_a_parte_isla(self, clave: str) -> None:
+        i = self.pestanas_isla.claves.index(clave)
+        direccion = 1 if i > self.partes_isla.actual else -1
+        # Escondida, la parte quedó con otro ancho, y sus filas plegables se miden según el ancho: sin esto podían
+        # aparecer con el alto de cuando el texto se cortaba en dos renglones.
+        hoja = self.partes_isla.lista[i]
+        hoja.resize(self.partes_isla.width(), hoja.sizeHint().height())
+        for caja in (hoja.layout(), *(grupo.layout() for grupo in hoja.findChildren(Grupo))):
+            caja.activate()
+        for plegable in hoja.findChildren(Plegable):
+            plegable.ubicar()
+        self.partes_isla.mostrar(i, direccion, True, None if paneles.VIDRIO else C["fondo"])
+
+    NUNCA = 61  # la barra de los minutos llega a 60; un paso más, y no se esconde
+
+    def cambiar_sin_chats(self, minutos: int) -> None:
+        if minutos < self.NUNCA:
+            self.config["barra"]["minutos_sin_chats"] = minutos
+        self.cambiar_isla("esconder_sin_chats", minutos < self.NUNCA)
+
+    def cambiar_muestra(self, clave: str) -> None:
+        """"Nada" apaga el texto y deja guardado lo último que mostraba."""
+        self.config["barra"]["tiempo"] = clave != "nada"
+        self.cambiar_isla("muestra", clave if clave != "nada" else self.config["barra"]["muestra"])
+
     def cargar_isla(self) -> None:
         """Pone en los controles lo que dice la config (al abrir, al restablecer y si el ícono la apaga)."""
-        if not hasattr(self, "fila_opacidad"):
+        if not hasattr(self, "valor_sin_chats"):
             return
         isla = self.config["barra"]
         for clave, control in self.isla.items():
@@ -2718,21 +2912,35 @@ class Ajustes(QWidget):
             if isinstance(control, Segmentos):
                 control.elegir(str(isla[clave]), animar=False)
             elif isinstance(control, QSlider):
-                control.setValue(isla[clave])
+                nunca = clave == "minutos_sin_chats" and not isla["esconder_sin_chats"]
+                control.setValue(self.NUNCA if nunca else isla[clave])
             else:
                 control.setChecked(isla[clave])
             control.blockSignals(False)
+        if not isla["tiempo"]:
+            self.isla["muestra"].elegir("nada", animar=False)
         self.reflejar_isla()
 
     def reflejar_isla(self) -> None:
         isla = self.config["barra"]
-        self.valor_opacidad.setText(f"{isla['opacidad']} %")
-        self.valor_sin_chats.setText(m.formato_duracion(isla["minutos_sin_chats"] * 60).replace(" 00 s", "")
-                                     .replace(" 00 min", ""))
-        self.fila_sin_chats.setEnabled(isla["esconder_sin_chats"])
-        self.fila_opacidad.setEnabled(isla["desenfoque"])
-        self.fila_muestra.detalle.setText(self.explica_muestra[isla["muestra"]])
+        # Debajo del nombre, qué muestra la elegida (una sola frase por vez).
+        explica = {"falta": t("Cuánto le falta para terminar, más o menos."),
+                   "lleva": t("Hace cuánto que está con tu pedido."),
+                   "tareas": t("Cuántas terminó de su lista. Si no armó una, el tiempo que lleva."),
+                   "herramienta": t("Qué está usando en ese momento, como Edit o Bash."),
+                   "tokens": t("Cuántos gastó en tu pedido."),
+                   "nada": t("Solo los ojos y las sesiones.")}
+        de_vidrio = isla["estilo"] == "vidrio"
         metida = isla["donde"] == "muesca" and ventanas.alguna_muesca() is not None
+        self.si_liso.abrir(not de_vidrio and not metida)  # (en la muesca es siempre negra)
+        self.si_vidrio.abrir(de_vidrio and ventanas.ES_WINDOWS)
+        self.si_desenfoca.abrir(de_vidrio and isla["desenfoque"] and ventanas.ES_WINDOWS)
+        self.color_liso.sincronizar()
+        self.isla["estilo"].update()  # (dibuja la lisa con el color elegido)
+        self.valor_opacidad.setText(f"{isla['opacidad']} %")
+        self.valor_sin_chats.setText(f"{isla['minutos_sin_chats']} min" if isla["esconder_sin_chats"] else t("Nunca"))
+        self.fila_opacidad.setEnabled(isla["desenfoque"])
+        self.fila_muestra.detalle.setText(explica[isla["muestra"] if isla["tiempo"] else "nada"])
         if any(fila.isHidden() != metida for fila in self.sin_muesca):
             for fila in self.sin_muesca:
                 fila.setVisible(not metida)

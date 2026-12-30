@@ -194,7 +194,7 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
 |---|---|
 | **Do not disturb** | Mutes every notice until you turn it off |
 | Alerts | Who alerts you (mascot, island or both), volume, and per event: screen and sound. In Advanced, how long a permission waits |
-| Dynamic Island | Show it, thin line, open on hover or click, eyes, time left, sessions, usage, permissions and the glass |
+| Dynamic Island | Show it and, in three tabs: how it looks (glass or flat, with five colors per theme), what it shows, and how it behaves |
 | Usage | Your Claude and Codex plans' session and weekly limits. Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
 | Projects | Your repositories: branches, worktrees and what's still to be pushed. Can be turned off |
 | Mascot | Show it or not, its style, color and corner |

@@ -109,6 +109,14 @@ TAMANOS = (2, 5)  # px lógicos por pixel de arte: de chica a enorme
 EVENTO_POR_ESTADO = {"listo": "Stop", "permiso": "Notification", "pensando": "UserPromptSubmit",
                      "subagente": "SubagentStop", "limite": "StopFailure", "error": "StopFailure",
                      "renovado": "Renovacion"}
+# Los colores de la isla lisa, para el tema oscuro y para el claro: pocos y apagados, así el texto se lee en todos.
+LISOS_OSCUROS = {"noche": ("Noche", (20, 21, 28)), "grafito": ("Grafito", (39, 39, 42)),
+                 "oceano": ("Océano", (21, 35, 56)), "bosque": ("Bosque", (22, 40, 33)),
+                 "ciruela": ("Ciruela", (43, 26, 41))}
+LISOS_CLAROS = {"blanco": ("Blanco", (246, 246, 250)), "arena": ("Arena", (241, 233, 220)),
+                "cielo": ("Cielo", (223, 233, 246)), "menta": ("Menta", (222, 238, 229)),
+                "rosa": ("Rosa", (246, 226, 230))}
+COLORES_LISOS = {"oscuro": LISOS_OSCUROS, "claro": LISOS_CLAROS}
 CONFIG_DEFECTO = {
     "esquina": "arriba-derecha",
     "duracion": 5,
@@ -144,7 +152,7 @@ CONFIG_DEFECTO = {
     "barra": {"activa": True,
               "pantalla_completa": True,   # esconderse si hay algo en pantalla completa
               "esconder_sin_chats": True,  # irse si ningún chat se movió en un rato (vuelve con el próximo)
-              "minutos_sin_chats": 10,     # ese rato, en minutos (1 a 120)
+              "minutos_sin_chats": 10,     # ese rato, en minutos (1 a 60)
               "abrir": "mouse",            # se estira al pasarle el mouse ("mouse") o recién al tocarla ("clic")
               # "flotante" (en cualquier borde) o "muesca": metida en la de la cámara de una MacBook
               "donde": "flotante",
@@ -163,6 +171,9 @@ CONFIG_DEFECTO = {
               "uso": True,                 # el uso de 5 horas y 7 días, al pie de la isla abierta
               "filas": 5,                  # cuántas sesiones se listan como mucho (3, 5 u 8)
               "saltar": True,              # un clic en una sesión lleva a su chat (o a su ventana)
+              "estilo": "vidrio",          # "vidrio" o "liso": un color parejo, sin brillos ni luz del mouse
+              "color_oscuro": "noche",     # lisa, el color con el tema oscuro y con el claro (COLORES_LISOS)
+              "color_claro": "blanco",
               "desenfoque": True,          # el vidrio desenfoca lo de atrás (Windows)
               "opacidad": 68,              # cuánto tapa el vidrio, en % (40 a 95)
               "rebote": True,              # se estira rebotando, como un líquido
@@ -229,13 +240,14 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
     isla, isla_defecto = config["barra"], CONFIG_DEFECTO["barra"]
     for clave, validos in (("abrir", ("mouse", "clic")), ("donde", ("flotante", "muesca")),
                            ("posicion", ("centro", "izquierda", "derecha")),
-                           ("filas", (3, 5, 8))):
+                           ("filas", (3, 5, 8)), ("estilo", ("vidrio", "liso")),
+                           *((f"color_{tema}", tuple(colores)) for tema, colores in COLORES_LISOS.items())):
         if isla[clave] not in validos:
             isla[clave] = isla_defecto[clave]
     if isla["muestra"] not in ("falta", "lleva", "tareas", "herramienta", "tokens"):
         isla["muestra"] = isla_defecto["muestra"]
     isla["opacidad"] = max(40, min(95, isla["opacidad"]))
-    isla["minutos_sin_chats"] = max(1, min(120, isla["minutos_sin_chats"]))
+    isla["minutos_sin_chats"] = max(1, min(60, isla["minutos_sin_chats"]))
     isla["lugares"] = lugares_validos(isla["lugares"])
     # Ya no se eligen en los ajustes: el clic siempre trae la ventana, y el rebote y el latido siguen a
     # "Mostrar animaciones" del sistema (animacion.reducir_movimiento, en barra.py).
