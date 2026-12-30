@@ -1500,21 +1500,33 @@ def _logo(color):
 
 
 def icono_menu(escala=1, alfa=1.0):
-    """Wave asomada en un solo color, para la barra de menús de macOS: la cabeza y la chispa llenas, los ojos y la
-    boca calados. Solo cuenta la transparencia: el color lo pone el sistema."""
+    """El logo en un solo color y sin el fondo, para la barra de menús de macOS: Wave y la chispa llenas, los ojos y
+    la boca calados. Solo cuenta la transparencia: el color lo pone el sistema. Son las medidas de _logo agrandadas
+    hasta ocupar todo el lugar, con la cara y la chispa un poco más grandes para que se lean en 16 px."""
     from PIL import Image, ImageDraw
 
     lado = 1024
     forma = Image.new("L", (lado, lado))
     d = ImageDraw.Draw(forma)
-    d.ellipse((32, 300, 992, 1260), fill=255)
-    d.rectangle((0, 944, lado, lado), fill=0)
-    for x in (352, 672):
-        d.ellipse((x - 70, 520, x + 70, 716), fill=0)
-    d.arc((402, 650, 622, 850), 25, 155, fill=0, width=60)
-    punta = lambda v: abs(v) ** 3 * (1 if v >= 0 else -1)
+    # el cuerpo: un círculo cortado abajo, con las dos puntas redondeadas (uno más chico, y círculos por todo su borde)
+    x, y, radio, punta = 504, 815, 466, 74
+    corte = math.asin((lado - punta - y) / (radio - punta))
+    angulos = [math.pi - corte + (math.pi + 2 * corte) * i / 200 for i in range(201)]
+    borde = [(x + (radio - punta) * math.cos(a), y + (radio - punta) * math.sin(a)) for a in angulos]
+    d.polygon(borde, fill=255)
+    d.rectangle((borde[0][0], borde[0][1], borde[-1][0], lado), fill=255)
+    for x, y in borde:
+        d.ellipse((x - punta, y - punta, x + punta, y + punta), fill=255)
+    for x in (342, 667):
+        d.ellipse((x - 74, 562, x + 74, 771), fill=0)
+    for i in range(201):  # la sonrisa, con las puntas redondas
+        t = i / 200
+        x, y = (sum(c * v for c, v in zip(((1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3), eje))
+                for eje in ((420, 461, 548, 589), (821, 896, 896, 821)))
+        d.ellipse((x - 27, y - 27, x + 27, y + 27), fill=0)
+    curva = lambda v: abs(v) ** 3 * (1 if v >= 0 else -1)
     angulos = [i / 200 * 2 * math.pi for i in range(200)]
-    d.polygon([(852 + 164 * punta(math.cos(a)), 180 + 164 * punta(math.sin(a))) for a in angulos], fill=255)
+    d.polygon([(817 + 168 * curva(math.cos(a)), 168 + 168 * curva(math.sin(a))) for a in angulos], fill=255)
     forma = forma.resize((16 * escala,) * 2, Image.LANCZOS).point(lambda v: round(v * alfa))
     imagen = Image.new("RGBA", forma.size, (0, 0, 0, 0))
     imagen.putalpha(forma)
