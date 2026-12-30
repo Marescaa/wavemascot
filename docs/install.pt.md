@@ -127,7 +127,7 @@ X11 (no Debian e no Ubuntu, `sudo apt install libxcb-cursor0`; o pacote da opç�
 
 A ilha precisa escolher seu lugar na tela e o Wayland não deixa as janelas fazerem isso, então ali ela roda pelo XWayland, que
 quase todos os ambientes trazem. O Wayland também não deixa um app saber qual janela está em foco, nem trazer uma para a frente.
-[Robin Madsen (@superrob)](https://github.com/superrob) encontrou como fazer isso em cada ambiente:
+O WaveMascot resolve isso de um jeito em cada ambiente:
 
 | Ambiente no Wayland | Como | Foco, tela cheia e "ir para esse chat" |
 |---|---|:---:|
@@ -165,6 +165,7 @@ Não pede permissões de administrador e, se você desinstalar, tudo volta a fic
 
 ## Desinstalação
 
+- **Em qualquer sistema**: Configurações → Geral → **Desinstalar**, no final. Lá você também pode apagar suas configurações.
 - **Windows, instalado com o `.exe`**: menu Iniciar → *WaveMascot* → **Desinstalar WaveMascot**.
 - **Windows, instalado com o `install.ps1`** (ou de qualquer forma):
 

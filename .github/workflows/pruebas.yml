@@ -1,6 +1,6 @@
 name: Pruebas
 
-# En cada push a main y en cada pull request: las pruebas en Windows, macOS y Linux.
+# En cada push a main y en cada pull request: las pruebas en Windows, macOS (Apple Silicon e Intel) y Linux.
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ jobs:
   pruebas:
     strategy:
       matrix:
-        runner: [windows-latest, macos-15, ubuntu-22.04]
+        runner: [windows-latest, macos-15, macos-15-intel, ubuntu-22.04]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

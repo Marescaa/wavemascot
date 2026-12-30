@@ -392,6 +392,27 @@ class Ventana(unittest.TestCase):
         QApplication.sendEvent(bug, QEvent(QEvent.Type.Enter))
         self.assertEqual(ventana.nav.encima, -1)
 
+    def test_desinstalar_pregunta_antes(self):
+        ventana = self.abrir()
+        ventana.ir_a(list(self.ajustes.PAGINAS).index("general"), animar=False)
+        for elegido, con_ajustes in (("Cancel", False), ("Uninstall", False), ("Uninstall", True)):
+            def contestar(cuadro):
+                self.assertEqual(cuadro.defaultButton().text(), "Cancel")  # un Enter apurado no desinstala
+                cuadro.checkBox().setChecked(con_ajustes)
+                next(b for b in cuadro.buttons() if b.text() == elegido).click()
+            with self.subTest(elegido, con_ajustes=con_ajustes), \
+                    mock.patch.object(self.ajustes.QMessageBox, "exec", contestar), \
+                    mock.patch.object(self.ajustes.bandeja, "lanzar_desinstalador") as lanzar, \
+                    mock.patch.object(self.ajustes.QApplication, "quit") as salir:
+                ventana.boton_desinstalar.click()
+                if elegido == "Cancel":
+                    lanzar.assert_not_called()
+                    salir.assert_not_called()
+                else:
+                    lanzar.assert_called_once_with("--confirmado", "--despues-de", str(os.getpid()),
+                                                   *(["--borrar-config"] if con_ajustes else []))
+                    salir.assert_called_once()
+
     def test_limites_del_plan(self):
         ventana = self.abrir()
         self.ir_a(ventana, "uso")

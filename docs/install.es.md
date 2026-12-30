@@ -128,7 +128,7 @@ Necesita el módulo `venv` de Python (en Debian y Ubuntu, `sudo apt install pyth
 
 La isla tiene que elegir su lugar en la pantalla y Wayland no se lo permite a las ventanas, así que ahí corre a través de
 XWayland, que casi todos los escritorios traen. Wayland tampoco deja que una app sepa qué ventana tiene el foco, ni que traiga una
-al frente. [Robin Madsen (@superrob)](https://github.com/superrob) encontró cómo hacerlo en cada escritorio:
+al frente. WaveMascot lo resuelve distinto en cada escritorio:
 
 | Escritorio en Wayland | Cómo | Foco, pantalla completa e "ir a ese chat" |
 |---|---|:---:|
@@ -165,6 +165,7 @@ No pide permisos de administrador, y si la desinstalás, todo vuelve a quedar co
 
 ## Desinstalación
 
+- **En cualquier sistema**: Ajustes → General → **Desinstalar**, abajo de todo. Ahí también podés borrar tus ajustes.
 - **Windows, instalada con el `.exe`**: menú Inicio → *WaveMascot* → **Desinstalar WaveMascot**.
 - **Windows, instalada con `install.ps1`** (o cualquiera de las dos):
 

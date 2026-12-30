@@ -33,8 +33,8 @@ it's done. Nothing leaves your computer.
 </div>
 
 > [!NOTE]
-> **New in 1.5:** Linux (Wayland too, thanks to [@superrob](https://github.com/superrob)), Codex and Cursor, a click that takes you to the chat, and
-> your week with Claude in eight stories.
+> **New in 1.5.1:** your plan's limits on the island, a flat style with ten colors, you choose what the pill shows while
+> Claude works, and on Mac your clicks go through around the island.
 > [See everything that changed →](CHANGELOG.md)
 
 ## Dynamic Island
@@ -49,14 +49,14 @@ estimated time left and how many sessions are open. Hover it and it stretches op
 </p>
 
 <p align="center">
-  <img src="docs/capturas/en/isla-abierta.png" alt="The island open: four sessions, from Claude Code, Codex and Cursor, with progress bars and usage" width="760"><br>
+  <img src="docs/capturas/en/isla-abierta.png" alt="The island open: four sessions, from Claude Code, Codex and Cursor, with progress bars and the plan's limits" width="760"><br>
   <b>Every session</b><br>
   <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to that chat.</sub>
 </p>
 
-At the bottom, how much of your plan's session and week you've used and when they reset (or your tokens for the last
-5 hours and 7 days, if there are no limits to show). The gear opens the settings. On Windows the glass really
-blurs what's behind it.
+**Your plan's limits are at the bottom**: how much of the session and the week you've used, and when they reset. They are
+the official figures, from Claude or Codex, read on your computer. If there are none to show, you get your tokens for the last
+5 hours and 7 days. The gear opens the settings.
 
 ## Allow or deny from the island
 
@@ -88,11 +88,23 @@ you to its terminal. Each event has its own switch and sound in **Settings → A
 - **Thin line**: optionally it shrinks to a sliver when there's nothing to look at (below).
 - **Hides by itself** when something is full screen, or when no chat has moved for a while.
 - **Clean list**: remove waiting sessions with the ×.
-- **Shows what you want**: time left, time so far, tasks, the current tool or tokens while Claude works.
 
 <p align="center">
   <img src="docs/capturas/en/isla-raya.png" alt="The island shrunk to a thin line at the top of the screen" width="760">
 </p>
+
+## Make it yours
+
+- **Glass or flat**: glass that really blurs what's behind it on Windows, or one solid color with no shine. There are five dark
+  colors, and five light ones for the light theme.
+- **What the pill shows while Claude works**: the time left, the time so far, the tasks done, the tool in use or the tokens. Or
+  nothing, just the eyes.
+
+<p align="center">
+  <img src="docs/capturas/en/isla-lisa.png" alt="The flat island in its ten colors: five for the dark theme and five for the light one" width="640">
+</p>
+
+You pick it all in **Settings → Dynamic Island**, with a preview that changes as you go.
 
 ## Your week with Claude
 
@@ -115,14 +127,14 @@ that post, without saving what it reads. On Mac and Linux it's copied, and you p
 
 ## Works with
 
-| | Sessions on the island | "It's done" alert | Allow / Deny | Tokens and time left | Error and limit alerts |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Codex** | ✓ | ✓ | ✓ | ✓ | – |
-| **Cursor** | ✓ | ✓ | in Cursor | – | errors only |
+| | Sessions on the island | "It's done" alert | Allow / Deny | Tokens and time left | Plan limits | Error and limit alerts |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| **Cursor** | ✓ | ✓ | in Cursor | – | – | errors only |
 
 The gaps are things those programs don't tell other apps. Codex asks you to approve WaveMascot once, with `/hooks`; 
-Cursor runs Claude Code's hooks on its own, so there's nothing to set up. The Usage section counts Claude Code only.
+Cursor runs Claude Code's hooks on its own, so there's nothing to set up. In Usage, the tokens are Claude Code's only.
 
 ## Install
 
@@ -169,12 +181,12 @@ Click **Wave's icon** (next to the clock on Windows and Linux, in the menu bar o
 type **`/wavemascot`** in Claude Code. Everything saves on its own.
 
 <p align="center">
-  <img src="docs/capturas/en/ajustes-isla.png" alt="Dynamic Island settings with their options" width="820"><br>
+  <img src="docs/capturas/en/ajustes-isla.png" alt="Dynamic Island settings, with a preview and three tabs: Look, What it shows and Behavior" width="820"><br>
   <b>Dynamic Island</b>
 </p>
 
 <p align="center">
-  <img src="docs/capturas/en/ajustes-uso.png" alt="Usage section: token curve, models, sessions, time worked, cache and projects" width="820"><br>
+  <img src="docs/capturas/en/ajustes-uso.png" alt="Usage section: the plan's limits, token curve, models, sessions, time worked, cache and projects" width="820"><br>
   <b>Usage</b>
 </p>
 
@@ -198,7 +210,7 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
 | Usage | Your Claude and Codex plans' session and weekly limits. Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
 | Projects | Your repositories: branches, worktrees and what's still to be pushed. Can be turned off |
 | Mascot | Show it or not, its style, color and corner |
-| General | Language, theme, open at startup, what it's connected to, updates |
+| General | Language, theme, open at startup, what it's connected to, updates, uninstall |
 
 Everything is stored in `~/.wavemascot/config.json`. More screens in the [gallery](docs/README.md#settings).
 
@@ -283,19 +295,41 @@ focused terminal, event turned off…). Wave's icon → **Test notice** forces o
 
 </details>
 
+<details>
+<summary><b>I don't see my plan's limits</b></summary>
+
+<br>
+
+They show up after Claude's first response in a **new** chat: the ones you had open when you installed or updated don't count.
+You also need a recent Claude Code. For Codex, they come from your chats of the last week. Cursor doesn't keep them on your
+computer.
+
+</details>
+
+<details>
+<summary><b>How do I uninstall it?</b></summary>
+
+<br>
+
+**Settings → General → Uninstall**, at the bottom. It removes the app and its own hooks, leaves yours as they were, and asks
+whether to delete your settings and stats too. [Other ways →](docs/install.md#uninstall)
+
+</details>
+
 ## Contributing
 
 **Got an idea?** Tell me in [What should WaveMascot do next?](../../discussions/40), and upvote the ones you like.
-**Found a bug?** [Open an issue](../../issues/new/choose). Questions go to [Discussions](../../discussions). Pull requests
+**Found a bug?** [Open an issue](../../issues/new/choose). The settings have a shortcut to each, above General. Questions go to [Discussions](../../discussions). Pull requests
 are welcome, in English, Spanish or Portuguese: see [CONTRIBUTING.md](CONTRIBUTING.md). The README images are drawn
 by the app itself with [`tools/capturas.py`](tools/capturas.py), using made-up sessions instead of yours.
 
-## Thanks
+## Thanks to
 
-To **[Robin Madsen (@superrob)](https://github.com/superrob)**, who made WaveMascot work properly on Wayland. Wayland doesn't let an app know which
-window you're looking at or bring one to the front; Robin found the way in for each desktop: **a small extension on GNOME**, a
-KWin script on KDE Plasma, and the Sway and Hyprland sockets. The tests on seven real desktops are Robin's too
-([#33](https://github.com/Marescaa/wavemascot/pull/33)).
+The people who have helped so far:
+
+- [@superrob](https://github.com/superrob): Wayland support on GNOME, KDE Plasma, Sway and Hyprland, and the tests on seven desktops ([#33](https://github.com/Marescaa/wavemascot/pull/33)).
+- [@rantagada](https://github.com/rantagada): on Mac, the clicks around the island, dragging it and the menu bar icon; choosing what the pill shows; and the first version of the plan limits ([#35](https://github.com/Marescaa/wavemascot/pull/35), [#36](https://github.com/Marescaa/wavemascot/pull/36), [#37](https://github.com/Marescaa/wavemascot/pull/37), [#39](https://github.com/Marescaa/wavemascot/pull/39)).
+- [@Tharkis](https://github.com/Tharkis): the idea of the flat island ([#44](https://github.com/Marescaa/wavemascot/issues/44)).
 
 ## License
 
