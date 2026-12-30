@@ -439,14 +439,18 @@ export const register = (on) => {{
 
 
 def complemento_ajeno(claude_dir: Path) -> bool:
-    """Si ya hay una carpeta con ese nombre que no hizo el instalador. Una nuestra a medio escribir no cuenta."""
+    """Si ya hay una carpeta con ese nombre que no hizo el instalador. Es nuestra si register.js empieza con la firma
+    o, si quedó a medio escribir, cuando todo lo que hay es el comienzo de lo que escribimos nosotros."""
     carpeta = claude_dir / "skills" / COMPLEMENTO
-    for ruta in (carpeta / "hooks" / "register.js", carpeta / ".claude-plugin" / "plugin.json"):
-        texto = ruta.read_text(encoding="utf-8", errors="replace") if ruta.is_file() else ""
-        if texto.strip():
-            return MARCA not in texto.replace(COMPLEMENTO, "").lower()
-    propios = set(archivos_complemento(claude_dir))
-    return any(x.is_file() and x not in propios for x in carpeta.rglob("*"))
+    propios = archivos_complemento(claude_dir)
+
+    def texto(ruta: Path) -> str:
+        return ruta.read_text(encoding="utf-8", errors="replace")
+
+    codigo = carpeta / "hooks" / "register.js"
+    if codigo.is_file() and texto(codigo).startswith(propios[codigo].split("\n")[0]):
+        return False
+    return any(x.is_file() and not (x in propios and propios[x].startswith(texto(x))) for x in carpeta.rglob("*"))
 
 
 def crear_complemento(claude_dir: Path) -> str:
@@ -465,14 +469,15 @@ def quitar_complemento(claude_dir: Path) -> None:
     for ruta in archivos_complemento(claude_dir):
         ruta.unlink(missing_ok=True)
     carpeta = claude_dir / "skills" / COMPLEMENTO
-    for vacia in (carpeta / ".claude-plugin", carpeta / "hooks", carpeta):
+    for vacia in (carpeta / ".claude-plugin", carpeta / "hooks", carpeta, carpeta.parent):
         borrar_si_vacia(vacia)
 
 
 def borrar_si_vacia(carpeta: Path) -> None:
-    """rmdir() solo no alcanza: en Windows, si es un enlace a otra carpeta, borra el enlace aunque tenga cosas."""
+    """Los enlaces a otra carpeta se dejan: son del usuario, y en Windows rmdir() los borra aunque tengan cosas."""
     try:
-        if not any(carpeta.iterdir()):
+        enlace = carpeta.is_symlink() or getattr(carpeta.lstat(), "st_reparse_tag", 0)
+        if not enlace and not any(carpeta.iterdir()):
             carpeta.rmdir()
     except OSError:
         pass

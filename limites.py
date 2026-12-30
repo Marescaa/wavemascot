@@ -66,7 +66,7 @@ def de_claude() -> list[dict]:
             _claude = marca, interpretar_claude(archivo_claude().read_text(encoding="utf-8"))
     except FileNotFoundError:
         _claude = (), []
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
         pass  # se estaba escribiendo: vale lo de antes, y se vuelve a leer en un rato
     return _claude[1]
 
@@ -93,7 +93,10 @@ def interpretar_codex(lineas: list[bytes]) -> list[dict]:
                     tipo = "sesion" if minutos < 1440 else "semana"
                 elif tipo in salida:
                     continue
-                salida[tipo] = limite("codex", tipo, x["used_percent"], x.get("resets_at"), momento)
+                try:
+                    salida[tipo] = limite("codex", tipo, x["used_percent"], x.get("resets_at"), momento)
+                except (KeyError, TypeError, ValueError):  # una rara no se lleva puesta a la otra
+                    continue
             if salida:
                 return [salida[tipo] for tipo in ("sesion", "semana") if tipo in salida]
         except (ValueError, KeyError, TypeError, AttributeError):  # la primera línea de la cola viene cortada
