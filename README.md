@@ -87,6 +87,7 @@ you to its terminal. Each event has its own switch and sound in **Settings → A
 - **Thin line**: optionally it shrinks to a sliver when there's nothing to look at (below).
 - **Hides by itself** when something is full screen, or when no chat has moved for a while.
 - **Clean list**: remove waiting sessions with the ×.
+- **Shows what you want**: time left, time so far, tasks, the current tool or tokens for each working session.
 
 <p align="center">
   <img src="docs/capturas/en/isla-raya.png" alt="The island shrunk to a thin line at the top of the screen" width="760">

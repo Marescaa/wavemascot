@@ -2286,14 +2286,16 @@ class Ajustes(QWidget):
         interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
                     t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
                       "Apagado, queda un punto de color."))
-        interruptor(grupo, "tiempo", t("Tiempo que falta"),
-                    t("Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja."))
+        interruptor(grupo, "tiempo", t("Cómo va Claude"), t("Lo que elijas más abajo, en «Mientras trabaja»."))
         interruptor(grupo, "sesiones", t("Cantidad de sesiones"))
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Al estirarla"))
         grupo = Grupo()
         caja.addWidget(grupo)
+        segmentos(grupo, "muestra", t("Mientras trabaja"),
+                  {"falta": t("Falta"), "lleva": t("Lleva"), "tareas": t("Tareas"),
+                   "herramienta": t("Herramienta"), "tokens": t("Tokens")})
         segmentos(grupo, "filas", t("Sesiones a la vista"), {"3": "3", "5": "5", "8": "8"})
         interruptor(grupo, "uso", t("Uso de 5 horas y 7 días"), t("El de Claude Code, al pie: con un clic se abre la sección Uso."))
 

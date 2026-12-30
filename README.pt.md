@@ -88,6 +88,7 @@ ao terminal dele. Cada evento tem seu interruptor e seu som em **Configurações
 - **Risquinho**: se quiser, ela vira uma linha fina quando não há nada para ver (abaixo).
 - **Se esconde sozinha** quando há algo em tela cheia, ou quando faz tempo que nenhum chat se mexe.
 - **Lista limpa**: tire com o × as sessões em espera.
+- **Mostra o que você quiser**: quanto falta, o tempo decorrido, as tarefas, a ferramenta ou os tokens de cada sessão que trabalha.
 
 <p align="center">
   <img src="docs/capturas/pt/isla-raya.png" alt="A ilha reduzida a um risquinho no topo da tela" width="760">

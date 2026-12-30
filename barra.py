@@ -1000,6 +1000,40 @@ class Barra(VentanaAjustada, QWidget):
 
     # --- tamaño y mouse -----------------------------------------------------------
 
+    def elegido(self, s: dict) -> str:
+        """Lo que se eligió ver de una sesión que trabaja, o "" si no lo tiene (sin lista de tareas, sin haber usado
+        ninguna herramienta...): ahí se muestra lo que lleva."""
+        muestra, plan = self.isla["muestra"], s.get("plan")
+        if muestra == "tareas" and plan and plan[1]:
+            return f"{plan[0]}/{plan[1]}"
+        if muestra == "herramienta":
+            return s["herramienta"].rsplit("__", 1)[-1]  # (las de un MCP: solo su nombre)
+        if muestra == "tokens" and s["turno"]:
+            return t("{tokens} tokens", tokens=seguimiento.formato_tokens(s["turno"]))
+        return ""
+
+    def avance(self, s: dict) -> tuple[str, str, float | None]:
+        """De una sesión que trabaja: lo de la derecha de su fila (grande y chico) y cuánto llena la barra, de 0 a 1
+        (None: no se sabe). Si no se eligió ver lo que falta, la barra tampoco estima: son las tareas hechas."""
+        lleva = self.transcurrido(s)
+        if self.isla["muestra"] == "falta":
+            falta = self.eta.get(s["id"])
+            if falta:
+                return "~" + corto(falta), t("faltan"), lleva / (lleva + falta)
+            # Sin historial todavía no es "más de lo normal": es que no hay con qué comparar.
+            return (m.formato_duracion(lleva), t("más de lo normal") if s.get("historial")
+                    else t("aprendiendo tus tiempos"), None)
+        plan = s.get("plan")
+        parte = min(1.0, plan[0] / plan[1]) if plan and plan[1] else None
+        elegido = self.elegido(s)
+        if not elegido:
+            return corto(lleva), t("trabajando"), parte
+        if self.isla["muestra"] == "tareas":
+            return elegido, t("tareas"), parte
+        if self.isla["muestra"] == "tokens":
+            return seguimiento.formato_tokens(s["turno"]), t("tokens"), parte
+        return elegido, corto(lleva), parte
+
     def texto_chica(self) -> tuple[str, str]:
         """(lo principal, lo de al lado) para la pastilla chica."""
         trabajando = [s for s in self.sesiones if s["trabajando"]]
@@ -1014,6 +1048,11 @@ class Barra(VentanaAjustada, QWidget):
             return (t("Sin sesiones activas") if not n else t("En espera")), " · ".join(resto)
         if not self.isla["tiempo"]:
             return t("Trabajando"), " · ".join(resto)
+        if self.isla["muestra"] != "falta":
+            fm = QFontMetricsF(m.fuente(9, QFont.Weight.DemiBold))
+            elegido = fm.elidedText(self.elegido(trabajando[0]), Qt.TextElideMode.ElideRight, 120)
+            lleva = corto(self.transcurrido(trabajando[0]))
+            return elegido or t("Pensando {tiempo}", tiempo=lleva), " · ".join(resto)
         con_eta = [s for s in trabajando if s["id"] in self.eta]
         if con_eta:
             proxima = min(con_eta, key=lambda s: self.eta[s["id"]])
@@ -1979,20 +2018,17 @@ class Barra(VentanaAjustada, QWidget):
         p.drawLine(QPointF(f.left(), f.top()), QPointF(f.right(), f.top()))
         self.punto_estado(p, QPointF(f.left() + 4, f.top() + 19), s, col, 3.6)
         ahora = time.time()
-        # Derecha: cuánto falta (o desde cuándo espera).
+        # Derecha: cómo va, según lo que se haya elegido (o desde cuándo espera).
+        parte = None
         if s["trabajando"]:
-            if s["id"] in self.eta:
-                grande, chico = "~" + corto(self.eta[s["id"]]), t("faltan")
-            else:
-                grande = m.formato_duracion(self.transcurrido(s))
-                # Sin historial todavía no es "más de lo normal": es que no hay con qué comparar.
-                chico = t("más de lo normal") if s.get("historial") else t("aprendiendo tus tiempos")
+            grande, chico, parte = self.avance(s)
         else:
             grande, chico = t("en espera"), t("hace {tiempo}", tiempo=corto(ahora - s["ultima"]))
         if cruz:  # la × ocupa la punta derecha: lo de la derecha se corre a su lado, a la par de su fundido
             f = QRectF(f.left(), f.top(), f.width() - 32 * cruz, f.height())
         p.setFont(m.fuente(10, QFont.Weight.DemiBold))
         fm = QFontMetricsF(p.font())
+        grande = fm.elidedText(grande, Qt.TextElideMode.ElideRight, f.width() * 0.35)  # (una herramienta larga)
         ancho_der = max(fm.horizontalAdvance(grande), QFontMetricsF(m.fuente(7)).horizontalAdvance(chico)) + 4
         p.setPen(col["texto"] if s["trabajando"] else col["tenue"])
         p.drawText(QRectF(f.right() - ancho_der, f.top() + 9, ancho_der, 20),
@@ -2026,18 +2062,16 @@ class Barra(VentanaAjustada, QWidget):
         p.setPen(col["tenue"])
         p.drawText(QRectF(f.left() + 14, f.top() + 28, ancho_txt, 14), Qt.AlignmentFlag.AlignVCenter,
                    QFontMetricsF(p.font()).elidedText(" · ".join(datos), Qt.TextElideMode.ElideRight, ancho_txt))
-        # Barra de progreso: lo que lleva sobre lo que se estima en total, con un brillo que corre.
+        # Barra de progreso: lo que lleva sobre lo que se estima en total (o las tareas), con un brillo que corre.
         if not s["trabajando"]:
             return
         barra = QRectF(f.left() + 14, f.top() + 46, f.width() - 14, 3)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(col["linea"])
         p.drawRoundedRect(barra, 1.5, 1.5)
-        lleva = self.transcurrido(s)
-        falta = self.eta.get(s["id"])
-        avance = lleva / (lleva + falta) if falta else 1.0
+        avance = 1.0 if parte is None else parte
         lleno = QRectF(barra.left(), barra.top(), max(3.0, barra.width() * min(1.0, avance)), barra.height())
-        p.setBrush(con_alfa(col["acento"], 0.95 if falta else 0.45))
+        p.setBrush(con_alfa(col["acento"], 0.45 if parte is None else 0.95))
         p.drawRoundedRect(lleno, 1.5, 1.5)
         corre = (self.fase * 0.6) % 1.0
         brillo = QLinearGradient(lleno.left() + lleno.width() * (corre - 0.25), 0,
