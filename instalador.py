@@ -46,7 +46,7 @@ except ImportError:  # sin idiomas.py al lado (p. ej. un desinstalador copiado s
     def t(texto: str, **datos) -> str:
         return texto.format(**datos) if datos else texto
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 NOMBRE = "WaveMascot"
 CONGELADO = getattr(sys, "frozen", False)
 MAC, LINUX = sys.platform == "darwin", sys.platform.startswith("linux")

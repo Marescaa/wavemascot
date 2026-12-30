@@ -40,7 +40,7 @@ import sprites
 import ventanas
 from idiomas import t
 
-__version__ = "1.5.0"
+__version__ = "1.5.1"
 CONGELADO = getattr(sys, "frozen", False)  # la app empaquetada con PyInstaller (.exe, .app o Linux)
 MAC, LINUX = ventanas.ES_MAC, ventanas.ES_LINUX
 if LINUX:
