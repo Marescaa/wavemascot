@@ -84,7 +84,7 @@ a su terminal. Cada evento tiene su interruptor y su sonido en **Ajustes → Avi
 
 ## Está cuando la necesitás
 
-- **Arrastrala a donde quieras**: cualquier borde de cualquier monitor. Se pega a las esquinas y al medio, y se acuerda. En una MacBook, un ajuste la deja fija alrededor de la muesca.
+- **Arrastrala a donde quieras**: cualquier borde de cualquier monitor. Se pega a las esquinas y al medio, y se acuerda. En una MacBook, soltala en la muesca y se funde con ella; tirá de ahí para sacarla.
 - **Rayita**: si querés, se achica a una línea finita cuando no hay nada que mirar (abajo).
 - **Se esconde sola** cuando hay algo en pantalla completa, o cuando hace rato que ningún chat se mueve.
 - **Lista limpia**: sacá con la × las sesiones en espera.

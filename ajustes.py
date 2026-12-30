@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import os
 import threading
 import re
@@ -2118,7 +2119,8 @@ class VistaPastilla(QWidget):
     isla, y lo de adentro pasa de lo que había a lo nuevo sin saltos."""
 
     ALTO = 64
-    SESION = {"trabajando": True, "agentes": 0, "transcurrido": 160.0, "plan": (2, 5), "herramienta": "Edit",
+    ALTO_MUESCA = 92  # en una MacBook con muesca, para que entren ella y la pastilla debajo
+    SESION = {"trabajando": True, "agentes": 0, "titulo": "", "proyecto": "wavemascot", "transcurrido": 160.0, "plan": (2, 5), "herramienta": "Edit",
               "turno": 48_200}
     FALTA = 80.0  # lo que le queda a la que trabaja
 
@@ -2134,6 +2136,22 @@ class VistaPastilla(QWidget):
         self.cambio = Resorte(self, 1.0, 0.40, 1.0, al_paso=repintar)  # 0 lo de antes, 1 lo de ahora
         self.antes: tuple[QPixmap, QPixmap] | None = None  # las capas de adentro (ver contenido)
         self.ahora: tuple[QPixmap, QPixmap] | None = None
+        self.muesca: QRectF | None = None  # la de esta MacBook, arriba de la franja
+        self.metida = Resorte(self, 0.0, 0.50, 1.0, al_paso=repintar)  # 0 flotando, 1 fundida con la muesca
+        self.medir_muesca()
+
+    def medir_muesca(self) -> None:
+        """La franja hace de pantalla: si esta computadora tiene muesca, se la dibuja y se le hace lugar."""
+        muesca = ventanas.alguna_muesca()
+        self.muesca = QRectF(0, 0, muesca.width(), muesca.height()) if muesca is not None else None
+        alto = self.ALTO_MUESCA if self.muesca is not None else self.ALTO
+        if alto != self.height():
+            self.setFixedHeight(alto)
+            if isinstance(self.parent(), ScrollSuave):
+                self.parent().fijar_arriba(self)
+
+    def en_la_muesca(self) -> bool:
+        return self.muesca is not None and self.config()["barra"]["donde"] == "muesca"
 
     def preparar(self):
         """La isla de muestra, con la configuración de ahora y ya medida (sin animar)."""
@@ -2160,6 +2178,12 @@ class VistaPastilla(QWidget):
         """Toma lo elegido y va hasta ahí (sin animar: de una, al aparecer)."""
         if animar and not self.isVisible():
             return  # fuera de la vista no se anima nada: al volver aparece como quedó
+        self.medir_muesca()
+        metida = 1.0 if self.en_la_muesca() else 0.0
+        if not animar:
+            self.metida.fijar(metida)
+        elif metida != self.metida.objetivo:
+            self.metida.ir_a(metida)
         isla = self.preparar()
         nuevo = self.contenido(isla)
         ancho, tapa = isla.r_ancho.x, isla.colores()["fondo"].alpha()
@@ -2250,6 +2274,7 @@ class VistaPastilla(QWidget):
             return
         isla = self.isla
         isla.r_ancho.fijar(max(1.0, self.ancho.x))  # por dónde va el resorte
+        isla.r_alto.fijar(isla_dibujo.ALTO_CHICA)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
@@ -2261,10 +2286,22 @@ class VistaPastilla(QWidget):
             luz.setColorAt(0.0, color)
             luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
             p.fillRect(caja, luz)
+        metida = max(0.0, min(1.0, self.metida.x)) if self.muesca is not None else 0.0
+        if metida >= 0.999:
+            self.pintar_metida(p, 1.0)
+            return
         cuerpo, forma, col = isla.rect_cuerpo(), isla.forma(), isla.colores()
         col["fondo"].setAlpha(max(0, min(255, round(self.tapa.x))))
         escala = min(1.0, (self.width() - 20) / cuerpo.width())  # con textos muy largos se achica, no se corta
-        p.translate(self.width() // 2, self.height() // 2)
+        centro = self.height() // 2
+        if self.muesca is not None:  # flotando va debajo de la muesca; al meterla, sube hasta quedar adentro
+            centro = round(self.muesca.bottom() + (self.height() - self.muesca.bottom()) / 2)
+            self.pintar_metida(p, metida, QRectF(self.width() / 2 - cuerpo.width() / 2,
+                               centro - metida * (centro - 16) - isla_dibujo.ALTO_CHICA / 2, cuerpo.width(),
+                               isla_dibujo.ALTO_CHICA))
+            centro -= metida * (centro - 16)
+            p.setOpacity(max(0.0, 1.0 - metida * 2.2))
+        p.translate(self.width() // 2, centro)
         p.scale(escala, escala)
         p.translate(-cuerpo.center())
         isla.pintar_vidrio(p, forma, cuerpo, col, bool(isla.vidrio))
@@ -2274,6 +2311,36 @@ class VistaPastilla(QWidget):
         esquina = QPointF(round(cuerpo.x() * dpr) / dpr, cuerpo.y())
         for capa in self.mezclado():
             p.drawPixmap(esquina, capa)
+
+    def pintar_metida(self, p: QPainter, metida: float, gota: QRectF | None = None) -> None:
+        """La muesca y, a medida que la pastilla sube y se funde con ella (gota: por dónde va), lo que asoma."""
+        import barra
+
+        isla, negro = self.isla, QColor(0, 0, 0)
+        muesca = self.muesca.translated((self.width() - self.muesca.width()) / 2, 0)
+        adentro = max(0.0, (metida - 0.45) / 0.55)  # recién cuando la gota llegó
+        boca = barra.labio(muesca, barra.LABIO * math.sin(math.pi * min(1.0, metida * 1.25)) if gota else 0.0)
+        boca.setBottom(max(boca.bottom(), muesca.bottom() + barra.ASOMA * adentro))
+        p.fillPath(barra.contorno_muesca(boca, muesca.width(), muesca.height()), negro)
+        if gota is not None and metida > 0.01:
+            p.fillPath(barra.cuello(boca, gota, min(1.0, metida * 3)), negro)
+            p.save()
+            p.setOpacity(min(1.0, metida * 2.2))
+            forma = QPainterPath()
+            forma.addRoundedRect(gota, gota.height() / 2, gota.height() / 2)
+            p.fillPath(forma, negro)
+            p.restore()
+        if adentro > 0.01:
+            isla.borde, isla.muesca = "muesca", self.muesca
+            try:
+                cuerpo = QRectF(muesca.x(), 0, muesca.width(), muesca.height() + barra.ASOMA * adentro)
+                p.save()
+                p.setClipRect(cuerpo)
+                p.setOpacity(adentro)
+                isla.pintar_asomada(p, cuerpo, isla.colores())
+                p.restore()
+            finally:
+                isla.borde, isla.muesca = "arriba", None
 
 
 # --- ventana principal -------------------------------------------------------------
@@ -2547,14 +2614,18 @@ class Ajustes(QWidget):
     def pagina_isla(self) -> QWidget:
         pagina, caja = self.hoja()
 
-        def interruptor(destino: Grupo, clave: str, texto: str, info: str = "") -> None:
+        self.sin_muesca: list[Fila] = []  # las que en la muesca no cambian nada: ahí se esconden
+
+        def interruptor(destino: Grupo, clave: str, texto: str, info: str = "", flotando: bool = False) -> None:
             self.isla[clave], fila_isla = opcion(texto, lambda v, clave=clave: self.cambiar_isla(clave, v), info)
             (destino.agregar_fila if isinstance(destino, Desplegable) else destino.agregar)(fila_isla)
+            if flotando:
+                self.sin_muesca.append(fila_isla)
 
-        def segmentos(grupo: Grupo, clave: str, texto: str, opciones: dict[str, str]) -> None:
+        def segmentos(grupo: Grupo, clave: str, texto: str, opciones: dict[str, str], detalle: str = "") -> None:
             self.isla[clave] = Segmentos(opciones, suave=True)  # (los textos ya vienen traducidos)
             self.isla[clave].elegido.connect(lambda v, clave=clave: self.cambiar_isla(clave, v))
-            grupo.agregar(Fila(texto, self.isla[clave]))
+            grupo.agregar(Fila(texto, self.isla[clave], detalle=detalle))
 
         caja.addWidget(ayuda("La pastilla de vidrio con tus sesiones de Claude Code, Codex y Cursor: se estira para ver el detalle y "
                              "se puede arrastrar a cualquier borde de la pantalla. Los cambios se ven al instante."))
@@ -2565,13 +2636,13 @@ class Ajustes(QWidget):
         interruptor(grupo, "activa", t("Mostrar la Dynamic Island"))
         interruptor(grupo, "esconder_sin_chats", t("Esconderla si no hay ningún chat activo"),
                     t("También si está todo cerrado. Vuelve sola apenas un chat se mueve."))
-        # (flotando, dónde va no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
-        if (self.config["barra"]["donde"] == "muesca"
-                or any(ventanas.muesca(s) is not None for s in QApplication.screens())):
-            segmentos(grupo, "donde", t("Dónde va"), {"muesca": t("En la muesca"), "flotante": t("Flotando")})
+        # (flotando, a qué borde no se elige acá: se arrastra con el mouse y se pega al que quieras)
+        if self.config["barra"]["donde"] == "muesca" or ventanas.alguna_muesca() is not None:
+            segmentos(grupo, "donde", t("Dónde va"), {"muesca": t("En la muesca"), "flotante": t("Flotando")},
+                      t("También arrastrándola: soltala en la muesca para meterla y tirá de ahí para sacarla."))
         interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
                     t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
-                      "rayita sola."))
+                      "rayita sola."), flotando=True)
         segmentos(grupo, "abrir", t("Se estira"), {"mouse": t("Al pasar el mouse"), "clic": t("Al hacer clic")})
 
         caja.addSpacing(16)
@@ -2581,7 +2652,8 @@ class Ajustes(QWidget):
         interruptor(grupo, "ojos", t("Los ojos de tu mascota"),
                     t("Despiertos si Claude trabaja, tranquilos si espera y cerrados si no hay sesiones. "
                       "Apagado, queda un punto de color."))
-        interruptor(grupo, "tiempo", t("Cómo va Claude"), t("Lo que elijas más abajo, en «Mientras trabaja»."))
+        interruptor(grupo, "tiempo", t("Cómo va Claude"), t("Lo que elijas más abajo, en «Mientras trabaja»."),
+                    flotando=True)
         # Debajo del nombre, qué muestra la elegida (una sola frase por vez: la cambia reflejar_isla).
         self.explica_muestra = {
             "falta": t("Cuánto le falta para terminar, más o menos."),
@@ -2596,7 +2668,8 @@ class Ajustes(QWidget):
                                  debajo=True)
         self.fila_muestra.controles.addStretch(1)
         grupo.agregar(self.fila_muestra)
-        interruptor(grupo, "sesiones", t("Cantidad de sesiones"))
+        self.sin_muesca.append(self.fila_muestra)
+        interruptor(grupo, "sesiones", t("Cantidad de sesiones"), flotando=True)
 
         caja.addSpacing(16)
         caja.addWidget(seccion("Al estirarla"))
@@ -2659,21 +2732,34 @@ class Ajustes(QWidget):
         self.fila_sin_chats.setEnabled(isla["esconder_sin_chats"])
         self.fila_opacidad.setEnabled(isla["desenfoque"])
         self.fila_muestra.detalle.setText(self.explica_muestra[isla["muestra"]])
+        metida = isla["donde"] == "muesca" and ventanas.alguna_muesca() is not None
+        if any(fila.isHidden() != metida for fila in self.sin_muesca):
+            for fila in self.sin_muesca:
+                fila.setVisible(not metida)
+            if self.isVisible():
+                for _ in range(8):  # todo en este mismo cuadro: si no, las otras filas se estiran un instante
+                    QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         if hasattr(self, "pastilla"):  # (al armar las páginas todavía no está)
             self.pastilla.actualizar()
+
+    @staticmethod
+    def guardar_ya(clave: str, valor) -> None:
+        """Una opción de la isla, al instante y sobre lo que haya en disco."""
+        try:
+            disco = m.cargar_config()
+            disco["barra"][clave] = valor
+            m.guardar_config(disco)
+        except OSError as e:
+            m.log(f"[ajustes] no se pudo guardar: {e}")
 
     def cambiar_isla(self, clave: str, nuevo) -> None:
         if clave == "filas":
             nuevo = int(nuevo)
         self.config["barra"][clave] = nuevo
         self.reflejar_isla()
-        if clave == "activa":  # como el ícono: al instante y sobre lo que haya en disco
-            try:
-                disco = m.cargar_config()
-                disco["barra"]["activa"] = bool(nuevo)
-                m.guardar_config(disco)
-            except OSError as e:
-                m.log(f"[ajustes] no se pudo guardar: {e}")
+        if clave in ("activa", "donde"):  # también se cambian desde afuera
+            self.guardar_ya(clave, nuevo)
+        if clave == "activa":
             self.reflejar_destinos()
             self.refrescar_vista()
             return
@@ -3419,6 +3505,7 @@ class Ajustes(QWidget):
         disco = m.cargar_config()
         for clave in ("activa", "lugares", "pantalla"):  # prendida o apagada y donde la dejaste, como estaba
             self.config["barra"][clave] = disco["barra"][clave]
+        self.guardar_ya("donde", self.config["barra"]["donde"])  # (guardar respeta el del disco)
         m.prender_mascota(self.config, disco["mascota"])  # (la mascota también)
         aplicar_tema(self.config["tema"], self.config["aspecto"]["estilo"])
         self.cargar_en_controles()
@@ -3430,7 +3517,8 @@ class Ajustes(QWidget):
         disco = m.cargar_config()
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
         self.boton_nm.marcar(m.no_molestar_ahora(disco))
-        self.config["barra"]["activa"] = disco["barra"]["activa"]
+        for clave in ("activa", "donde"):  # (dónde va también cambia al arrastrarla a la muesca)
+            self.config["barra"][clave] = disco["barra"][clave]
         self.cargar_isla()
         if self.timer_guardar.isActive():
             return self.reflejar_destinos()
@@ -3462,7 +3550,7 @@ class Ajustes(QWidget):
             if [self.config[clave] for clave in self.DE_LA_MASCOTA] == self.mascota_guardada:
                 self.tomar_mascota(disco)
             # (también la prende y apaga el ícono, y dónde está lo anota la isla al arrastrarla)
-            for clave in ("activa", "lugares", "pantalla"):
+            for clave in ("activa", "donde", "lugares", "pantalla"):
                 self.config["barra"][clave] = disco["barra"][clave]
             m.guardar_config(self.config)
             self.mascota_guardada = [self.config[clave] for clave in self.DE_LA_MASCOTA]

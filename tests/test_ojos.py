@@ -394,26 +394,6 @@ class OpcionesDeLaIsla(unittest.TestCase):
         b.poner_en_muesca(None)
         self.assertTrue(b.quiere_raya())
 
-    def test_fija_en_la_muesca_no_se_arrastra(self):
-        from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt
-        from PyQt6.QtGui import QMouseEvent
-        b = self.barra
-        izquierdo, nada = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
-        for donde, arrastra in (("muesca", False), ("flotante", True)):
-            if donde == "muesca":
-                self.en_la_muesca(QRectF(300, 0, 186, 34))
-            else:
-                b.poner_en_muesca(None)
-                b.borde, b.k = "arriba", 0.5
-            punto = self.quieta().center()
-            lejos = punto + QPointF(0, 200)
-            b.mousePressEvent(QMouseEvent(QEvent.Type.MouseButtonPress, punto, b.mapToGlobal(punto), izquierdo,
-                                          izquierdo, nada))
-            b.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, lejos, b.mapToGlobal(lejos), izquierdo, izquierdo,
-                                         nada))
-            self.assertEqual(b.arrastrando, arrastra, donde)
-            b.apretado, b.arrastrando = None, False
-
     def test_donde_va_lo_dice_el_ajuste(self):
         import barra
         from unittest import mock

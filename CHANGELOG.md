@@ -11,6 +11,11 @@ and the project uses [semantic versioning](https://semver.org/).
   WaveMascot version filled in, the second the ideas discussion.
 - **A preview of the small island in Settings**, at the top of the Dynamic Island section: it changes, with a short
   animation, as you pick what the pill shows.
+- **The island can live in the MacBook's notch**, by [@rantagada](https://github.com/rantagada)
+  ([#38](https://github.com/Marescaa/wavemascot/pull/38)): hidden behind it while nothing runs, with the eyes and the
+  chat's name peeking out while Claude works, and the list, permissions and notifications opening below. Drag the island to
+  the notch and they merge like two drops of water; pull from the notch to take it out. Or pick it in Settings, under
+  **Position**. Only on Macs with a notch.
 - **Your plan's limits**, with help from [@rantagada](https://github.com/rantagada)
   ([#36](https://github.com/Marescaa/wavemascot/pull/36)): how much of the session and the week you've used and when they
   reset, at the bottom of the island and at the top of Usage. For Claude and Codex, read from your computer: no requests, no

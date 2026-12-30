@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
     from PyQt6.QtGui import QFontMetricsF, QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
@@ -199,6 +199,60 @@ class Ventana(unittest.TestCase):
         entera, mezcla = ojos.toImage(), pastilla.sumar((ojos, 0.5, 0.0), (ojos, 0.5, 0.0)).toImage()
         for x in range(12, 44, 4):
             self.assertAlmostEqual(mezcla.pixelColor(x, 15).alpha(), entera.pixelColor(x, 15).alpha(), delta=2)
+
+    def con_muesca(self):
+        parche = mock.patch.object(self.ajustes.ventanas, "alguna_muesca", lambda: QRectF(300, 0, 186, 32))
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def test_en_la_muesca_la_vista_previa_y_las_opciones_acompanan(self):
+        self.con_muesca()
+        ventana = self.abrir(idioma="es")
+        self.ir_a(ventana, "isla")
+        solo_flotando = [ventana.isla[clave].parentWidget() for clave in ("pestana", "tiempo", "muestra", "sesiones")]
+        self.assertTrue(all(fila.isVisible() for fila in solo_flotando))
+        flotando = ventana.pastilla.grab().toImage()
+        ventana.isla["donde"].elegido.emit("muesca")
+        self.assertFalse(any(fila.isVisible() for fila in solo_flotando))  # ahí no cambian nada
+        self.assertTrue(ventana.isla["ojos"].isVisible())
+        metida = ventana.pastilla.grab().toImage()
+        self.assertNotEqual(metida, flotando)
+        medio = metida.width() // 2
+        self.assertEqual(metida.pixelColor(medio, 3).name(), "#000000")    # la muesca, arriba de todo
+        self.assertEqual(metida.pixelColor(medio - 86, 40).name(), "#000000")  # y lo que asoma debajo
+        ventana.isla["donde"].elegido.emit("flotante")
+        self.assertTrue(all(fila.isVisible() for fila in solo_flotando))
+        self.assertEqual(ventana.pastilla.grab().toImage(), flotando)
+
+    def test_sin_muesca_no_se_ofrece(self):
+        ventana = self.abrir()
+        self.assertNotIn("donde", ventana.isla)
+        self.assertEqual(ventana.pastilla.height(), ventana.pastilla.ALTO)
+
+    def test_los_ajustes_abiertos_no_pisan_lo_que_hizo_el_arrastre(self):
+        self.con_muesca()
+        ventana = self.abrir()
+        ventana.isla["donde"].elegido.emit("muesca")
+        self.assertEqual(self.m.cargar_config()["barra"]["donde"], "muesca")  # se guarda al instante
+        disco = self.m.cargar_config()
+        disco["barra"]["donde"] = "flotante"  # la sacaron arrastrándola
+        self.m.guardar_config(disco)
+        ventana.duracion.setValue(9)
+        ventana.guardar()
+        self.assertEqual(self.m.cargar_config()["barra"]["donde"], "flotante")
+        ventana.sincronizar()
+        self.assertEqual(ventana.isla["donde"].actual, "flotante")
+
+    def test_restablecer_tambien_la_saca_de_la_muesca(self):
+        self.con_muesca()
+        ventana = self.abrir()
+        ventana.isla["donde"].elegido.emit("muesca")
+        si = self.ajustes.QMessageBox.StandardButton.Yes
+        with mock.patch.object(self.ajustes.QMessageBox, "question", return_value=si):
+            ventana.restablecer()
+        ventana.guardar()
+        ventana.sincronizar()
+        self.assertEqual((self.m.cargar_config()["barra"]["donde"], ventana.isla["donde"].actual), ("flotante",) * 2)
 
     def test_la_pastilla_de_muestra_no_es_otra_isla_andando(self):
         ventana = self.abrir()

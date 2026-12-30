@@ -146,7 +146,7 @@ CONFIG_DEFECTO = {
               "esconder_sin_chats": True,  # irse si ningún chat se movió en un rato (vuelve con el próximo)
               "minutos_sin_chats": 10,     # ese rato, en minutos (1 a 120)
               "abrir": "mouse",            # se estira al pasarle el mouse ("mouse") o recién al tocarla ("clic")
-              # "flotante" (se arrastra a cualquier borde) o "muesca": fija alrededor de la cámara de una MacBook
+              # "flotante" (en cualquier borde) o "muesca": metida en la de la cámara de una MacBook
               "donde": "flotante",
               "posicion": "centro",        # de antes de poder arrastrarla: arriba al centro, izquierda o derecha
               # Dónde la dejaste al arrastrarla, por monitor: {nombre: {"borde": arriba/abajo/izquierda/derecha,

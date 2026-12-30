@@ -626,6 +626,15 @@ def muesca(pantalla):
     return _seguro(medir, None)
 
 
+def alguna_muesca():
+    """La de la primera pantalla que tenga, o None."""
+    if not ES_MAC:
+        return None
+    from PyQt6.QtGui import QGuiApplication
+
+    return next((n for n in map(muesca, QGuiApplication.screens()) if n is not None), None)
+
+
 def sobre_la_barra_de_menus(ventana, encima: bool) -> None:
     """macOS: con encima=True la ventana se dibuja sobre la barra de menús (y así puede llegar al borde de arriba de
     la pantalla, al lado de la muesca); con False vuelve a su nivel de siempre."""

@@ -459,6 +459,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     'En la muesca': {
         "en": 'Notch',
         "pt": 'No notch'},
+    'También arrastrándola: soltala en la muesca para meterla y tirá de ahí para sacarla.': {
+        "en": 'Or drag it: drop it on the notch to dock it, and pull from there to take it out.',
+        "pt": 'Também arrastando: solte no notch para encaixar e puxe dali para tirar.'},
     'Flotando': {
         "en": 'Floating',
         "pt": 'Flutuante'},

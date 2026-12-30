@@ -85,6 +85,13 @@ ASOMA = 26            # chica y con Claude trabajando, lo que asoma debajo de la
 SEG_ROTAR = 4.0       # con varias trabajando, cada cuánto pasa al nombre de la siguiente
 SEG_PASAR = 0.35      # lo que tarda en pasar
 AL_LADO = 20          # desplegada, lo que sobresale como mínimo a cada lado de la muesca
+# Meterla y sacarla arrastrándola: cerca de la muesca las une un cuello, como dos gotas de agua. Para salir hay que
+# alejarse más que para entrar: así no se suelta (ni se mete) sin querer.
+ENTRA = (24, 44)      # desde cuánto la atrae la muesca: (a los costados, abajo), hasta el mouse
+SALE = (44, 96)       # hasta dónde la sigue teniendo agarrada (a los costados, lo que entra en la ventana)
+LABIO = 9             # lo que asoma la muesca al recibirla
+ALCANCE = 78          # lo más que se estira el cuello antes de cortarse
+SEG_VUELO = 0.55      # lo que tarda en ir sola de un lado al otro, al elegirlo en los ajustes
 ESPERA_DESPLEGAR = 0.3  # el mouse tiene que quedarse un momento sobre la rayita (no al pasar de largo)
 
 
@@ -178,6 +185,59 @@ def elegir_lugar(area: QRect, cuerpo: QRectF) -> tuple[str, float]:
         if abs(k - punto) * recorrido < IMAN:
             return borde, punto
     return borde, round(k, 4)
+
+
+def contorno_muesca(r: QRectF, ancho: float, tope: float, abajo: float = 0.0) -> QPainterPath:
+    """El cuerpo pegado al borde de la pantalla, como la muesca (que mide `ancho` × `tope`): recto arriba, con una
+    curva hacia afuera en cada punta, y redondeado abajo. Las curvas de afuera salen a medida que se ensancha: chica,
+    asomarían. abajo: cuánto se adelanta la panza."""
+    x, y, w, h = r.x(), r.y(), r.width(), r.height()
+    rad = min(RADIO, max(2.0, h * 0.32), w / 2)
+    o = min(OREJA, max(0.0, (w - ancho) / 2))
+    if h <= tope + 8:
+        abajo = 0.0
+    c, d, tercio = rad * K, o * K, (w - 2 * rad) / 3
+    p = QPainterPath(QPointF(x - o, y))
+    p.lineTo(x + w + o, y)
+    p.cubicTo(x + w + o - d, y, x + w, y + o - d, x + w, y + o)
+    p.lineTo(x + w, y + h - rad)
+    p.cubicTo(x + w, y + h - rad + c, x + w - rad + c, y + h, x + w - rad, y + h)
+    p.cubicTo(x + w - rad - tercio, y + h + abajo, x + rad + tercio, y + h + abajo, x + rad, y + h)
+    p.cubicTo(x + rad - c, y + h, x, y + h - rad + c, x, y + h - rad)
+    p.lineTo(x, y + o)
+    p.cubicTo(x, y + o - d, x - o + d, y, x - o, y)
+    p.closeSubpath()
+    return p
+
+
+def labio(muesca: QRectF, asoma: float) -> QRectF:
+    """La muesca estirada para recibir la pastilla: asoma un poco por abajo y se ensancha a la par."""
+    asoma = max(0.0, asoma)
+    lado = min(1.5, asoma / LABIO) * 12
+    return muesca.adjusted(-lado, 0, lado, asoma)
+
+
+def cuello(arriba: QRectF, gota: QRectF, fuerza: float = 1.0) -> QPainterPath:
+    """Lo que une la muesca con la pastilla cuando están cerca: ancho en las puntas y finito en el medio, cada vez más
+    cuanto más lejos están, hasta cortarse. Vacío si ya se tocan o si están demasiado lejos."""
+    p = QPainterPath()
+    y1, y2 = arriba.bottom() - 1, gota.top() + 1
+    f = fuerza * (1 - (y2 - y1) / ALCANCE)
+    if y2 <= y1 or f <= 0.02:
+        return p
+    a = min(arriba.width() / 2 - 14, 22 + 40 * f)                                # medio ancho arriba...
+    b = min(max(2.0, gota.width() / 2 - min(gota.height() / 2, RADIO)), 14 + 34 * f)  # ...y abajo
+    xa = min(max(gota.center().x(), arriba.left() + a + 10), arriba.right() - a - 10)
+    xb = min(max(xa, gota.center().x() - 12), gota.center().x() + 12)
+    c, xm, ym = min(a, b) * f ** 1.4, (xa + xb) / 2, (y1 + y2) / 2
+    p.moveTo(xa - a, y1)
+    p.cubicTo(xa - c - (a - c) * 0.35, y1, xm - c, y1 + (ym - y1) * 0.35, xm - c, ym)
+    p.cubicTo(xm - c, y2 - (y2 - ym) * 0.35, xb - c - (b - c) * 0.35, y2, xb - b, y2)
+    p.lineTo(xb + b, y2)
+    p.cubicTo(xb + c + (b - c) * 0.35, y2, xm + c, y2 - (y2 - ym) * 0.35, xm + c, ym)
+    p.cubicTo(xm + c, y1 + (ym - y1) * 0.35, xa + c + (a - c) * 0.35, y1, xa + a, y1)
+    p.closeSubpath()
+    return p
 
 
 class Lector(threading.Thread):
@@ -351,6 +411,14 @@ class Barra(VentanaAjustada, QWidget):
         self.asomada_antes = ""
         self.asomada_desde = -999.0
         self.asomadas_vistas: set[str] = set()
+        self.asomando = False                  # se ven (o todavía se están yendo)
+        # Meterla y sacarla de ahí arrastrándola (ver revisar_muesca, fundir y volar).
+        self.muescas: list[QRectF] = []         # las de las pantallas de ahora, mientras se la arrastra
+        self.cerca: QRectF | None = None        # la que la está atrayendo
+        self.ultima_cerca: QRectF | None = None  # (para dibujar cómo se achica después de soltarla)
+        self.arranco_cerca = False              # la levantaron flotando justo debajo de la muesca (ver revisar_muesca)
+        self.volando: tuple[QPointF, QPointF, bool] | None = None  # va sola: (desde, hasta, si termina en la muesca)
+        self.gota: QRectF | None = None         # la pastilla subiendo a fundirse, en la pantalla
         self.base = QPoint()                   # dónde va la ventana sin contar el deslizamiento (r_dx, r_dy)
         self.apretado: tuple[QPointF, QPointF] | None = None  # (adentro de la ventana, en la pantalla)
         self.blanco: tuple[str, str] | None = None  # a qué se le apretó (ver que_hay_en): solo eso recibe el clic
@@ -389,6 +457,12 @@ class Barra(VentanaAjustada, QWidget):
         self.empujada = 0                      # cuánto más abajo de lo pedido la dejó macOS (ver colocar)
         self.r_dx = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
         self.r_dy = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
+        # La muesca: 0 lejos, 1 agarrada (el cuello y el negro), lo que asoma para recibirla, la pastilla fundiéndose
+        # (1 recién soltada, 0 adentro) y el viaje de un lado al otro al elegirlo en los ajustes.
+        self.r_iman = animacion.Resorte(self, 0.0, 0.26, 1.0, al_paso=repintar)
+        self.r_labio = animacion.Resorte(self, 0.0, 0.34, 0.60, al_paso=repintar)
+        self.r_gota = animacion.Resorte(self, 0.0, 0.32, 1.0, al_paso=self.subir_gota)
+        self.r_vuelo = animacion.Resorte(self, 0.0, SEG_VUELO, 1.0, al_paso=self.avanzar_vuelo)
 
         self.timer_abrir = QTimer(self, singleShot=True, interval=110, timeout=lambda: self.abrir(True))
         self.timer_cerrar = QTimer(self, singleShot=True, interval=420, timeout=lambda: self.abrir(False))
@@ -443,6 +517,9 @@ class Barra(VentanaAjustada, QWidget):
         # Escondida con el botón apretado no le llega el soltar: se olvida el clic (y el arrastre, si había;
         # vuelve a donde estaba).
         self.soltar_boton()
+        self.volando = self.gota = self.cerca = None
+        for resorte in (self.r_vuelo, self.r_gota, self.r_iman, self.r_labio):
+            resorte.fijar(0.0, avisar=False)
         if self.arrastrando:
             self.arrastrando = False
             self.r_dx.fijar(0.0)
@@ -525,6 +602,9 @@ class Barra(VentanaAjustada, QWidget):
 
     def poner_en_muesca(self, muesca: QRectF | None) -> None:
         self.muesca = muesca
+        if muesca is None and self.gota is not None:  # se cerró la MacBook mientras se fundía
+            self.gota = None
+            self.r_iman.fijar(0.0, avisar=False)
         if self.isVisible():
             ventanas.sobre_la_barra_de_menus(self, muesca is not None)
 
@@ -573,6 +653,8 @@ class Barra(VentanaAjustada, QWidget):
         QTimer.singleShot(300, self.reubicar)
 
     def reubicar(self) -> None:
+        if self.arrastrando:
+            self.muescas = self.buscar_muescas()
         if self.timer_tic.isActive():  # (apagada no hace falta: se ubica al volver a mostrarla)
             self.ubicar()
             self.zona = self.rect()
@@ -580,31 +662,62 @@ class Barra(VentanaAjustada, QWidget):
 
     def guardar_lugar(self, pantalla: str, borde: str, k: float) -> None:
         """Anota dónde la dejaste en ese monitor, sobre lo que haya en disco (los ajustes pueden estar
-        guardando otras cosas). La memoria queda igual que el disco: así al releerlo no se vuelve a ubicar."""
-        lugar = {"borde": borde, "k": k}
+        guardando otras cosas). La memoria queda igual que el disco: así al releerlo no se vuelve a ubicar.
+        En la muesca solo se anota eso: dónde estaba flotando queda, para cuando vuelva a salir."""
+        cambios: dict = {}
+        if borde == "muesca" or self.muescas:  # (con la MacBook cerrada, moverla no cambia lo elegido)
+            cambios["donde"] = "muesca" if borde == "muesca" else "flotante"
+        if borde != "muesca":
+            cambios["pantalla"] = pantalla
+
+        def anotar(isla: dict) -> None:
+            isla.update(cambios)
+            if borde != "muesca":
+                isla["lugares"] = {**isla["lugares"], pantalla: {"borde": borde, "k": k}}
         try:
             disco = m.cargar_config()
-            disco["barra"]["lugares"][pantalla] = lugar
-            disco["barra"]["pantalla"] = pantalla
+            anotar(disco["barra"])
             m.guardar_config(disco)
             self.isla["lugares"] = disco["barra"]["lugares"]
         except OSError as e:
             m.log(f"[barra] no se pudo guardar dónde quedó: {e}")
-            self.isla["lugares"][pantalla] = lugar
-        self.isla["pantalla"] = pantalla
+        anotar(self.isla)
 
     # --- arrastrarla ------------------------------------------------------------------
 
     def empezar_arrastre(self, cursor: QPointF) -> None:
-        """La levanta: vuelve a pastilla y se acomoda (deslizándose) con el centro debajo del mouse."""
-        centro = QPointF(self.pos()) + self.rect_cuerpo().center()
+        """La levanta: vuelve a pastilla y se acomoda (deslizándose) con el centro debajo del mouse. De la muesca
+        sale como una gota: negra y unida a ella hasta que se aleja."""
+        cuerpo, tope = self.rect_cuerpo(), self.tope
+        self.gota = None
+        self.muescas = self.buscar_muescas()
+        self.arranco_cerca = not tope and not self.volando and any(
+            n.adjusted(-ENTRA[0], 0, ENTRA[0], ENTRA[1]).contains(cursor) for n in self.muescas)
+        if tope:
+            self.cerca = self.ultima_cerca = QRectF(self.muesca)
+            self.r_iman.fijar(1.0, avisar=False)
+            self.r_labio.fijar(LABIO if self.abierta else max(0.0, cuerpo.height() - tope), avisar=False)
+            self.r_labio.ir_a(LABIO)
+            # Desplegada, se achica desde donde está la lista; con los ojos asomando, sale de ahí (quedan en el mismo
+            # lugar); si no, nace detrás de la muesca.
+            asoma = cuerpo.height() - tope
+            arriba = -2 if asoma > ASOMA / 2 else -ALTO_CHICA
+            cuerpo = (cuerpo.adjusted(0, tope, 0, 0) if asoma > ASOMA + ALTO_CHICA
+                      else QRectF(cuerpo.x() + 2, cuerpo.y() + tope + arriba, cuerpo.width() - 4, ALTO_CHICA))
+            self.r_ancho.x, self.r_alto.x = cuerpo.width(), cuerpo.height()
+        centro = QPointF(self.pos()) + cuerpo.center()
         self.arrastrando = True
+        if self.muescas:  # (para poder pasar por encima de la barra de menús)
+            ventanas.sobre_la_barra_de_menus(self, True)
         self.timer_abrir.stop()
         self.timer_cerrar.stop()
         self.detalle_abierto = False
         self.abrir(False)
         self.revisar_raya()  # (si era una rayita, deja de serlo)
         self.medir()
+        if tope:  # (el objetivo pudo no cambiar, y el tamaño sí)
+            self.r_ancho.ir_a(self.r_ancho.objetivo)
+            self.r_alto.ir_a(self.r_alto.objetivo)
         self.zona = self.rect()
         self.base = (cursor - QPointF(self.width() / 2, self.height() / 2)).toPoint()
         # (rect_cuerpo, arrastrando, va centrado en la ventana: el desfase lo trae desde donde estaba)
@@ -619,20 +732,59 @@ class Barra(VentanaAjustada, QWidget):
 
     def arrastrar(self, cursor: QPointF) -> None:
         self.base = (cursor - QPointF(self.width() / 2, self.height() / 2)).toPoint()
+        self.revisar_muesca(cursor)
         self.colocar()
 
-    def soltar(self, cursor: QPointF) -> None:
-        """La suelta: se pega al borde más cercano del monitor donde está el mouse y se desliza hasta ahí."""
+    @staticmethod
+    def buscar_muescas() -> list[QRectF]:
+        return [n for n in map(ventanas.muesca, QGuiApplication.screens()) if n is not None]
+
+    def revisar_muesca(self, cursor: QPointF) -> None:
+        """¿Está cerca de una muesca? Mientras lo esté, la agarra: soltarla ahí es meterla (ver soltar). Si flotaba
+        justo debajo, moverla un poco no es meterla: hay que llevar el mouse hasta la muesca (o alejarse y volver)."""
+        def alcanza(n: QRectF, lado: float, abajo: float) -> bool:
+            return n.adjusted(-lado, -abajo, lado, abajo).contains(cursor)
+        self.arranco_cerca = self.arranco_cerca and any(alcanza(n, *ENTRA) for n in self.muescas)
+        entra = (ENTRA[0], 0) if self.arranco_cerca else ENTRA
+        cerca = next((n for n in self.muescas if alcanza(n, *(SALE if n == self.cerca else entra))), None)
+        if self.volando and not self.volando[2] and self.r_vuelo.x > 0.3:
+            cerca = None  # sale sola: se desprende en el camino, aunque vaya a quedar justo debajo
+        if cerca == self.cerca:
+            return
+        self.cerca = cerca
+        self.ultima_cerca = cerca or self.ultima_cerca
+        self.r_iman.ir_a(1.0 if cerca else 0.0)
+        self.r_labio.ir_a(LABIO if cerca else 0.0)
+
+    def soltar(self, cursor: QPointF, volando: bool | None = None) -> None:
+        """La suelta: se funde con la muesca si está cerca; si no, se pega al borde más cercano del monitor donde está
+        el mouse y se desliza hasta ahí. volando: vino sola (True, a la muesca; False, a donde flotaba) y no hay nada
+        que anotar."""
         pantalla = QGuiApplication.screenAt(cursor.toPoint()) or self.pantalla_actual()
         cuerpo = self.rect_cuerpo().translated(QPointF(self.pos()))  # donde se ve ahora, en la pantalla
         self.arrastrando = False
         self.empujada = 0  # (ya está contada en cuerpo; colocar la vuelve a medir)
+        cerca, self.cerca = self.cerca, None
+        if cerca is not None and volando is not False:
+            if volando is None:
+                self.guardar_lugar("", "muesca", 0.5)
+            self.fundir(cerca, cuerpo)
+            return
+        for resorte in (self.r_iman, self.r_labio):
+            if resorte.x or resorte.objetivo:
+                resorte.ir_a(0.0)
+        self.poner_en_muesca(None)
         if not pantalla:
             self.ubicar()
             return
-        area = ventanas.area_libre(pantalla)
-        borde, k = elegir_lugar(area, cuerpo)
-        self.guardar_lugar(pantalla.name(), borde, k)
+        if volando is None:
+            area = ventanas.area_libre(pantalla)
+            borde, k = elegir_lugar(area, cuerpo)
+            self.guardar_lugar(pantalla.name(), borde, k)
+        else:
+            pantalla = self.pantalla_actual()
+            area = ventanas.area_libre(pantalla)
+            borde, k = self.lugar(pantalla)
         # Todo se calcula antes de mover la ventana, que se mueve una sola vez: ya en su lugar nuevo, con el
         # desfase que la deja justo donde se veía (y que se desliza hasta cero).
         self.borde, self.k = borde, k
@@ -649,9 +801,96 @@ class Barra(VentanaAjustada, QWidget):
         self.desplegada_hasta = max(self.desplegada_hasta, time.monotonic() + SEG_SOLTAR)
         m.log(f"[barra] soltada: {borde} {k:.2f} en {pantalla.name()}")
 
+    def fundir(self, muesca: QRectF, cuerpo: QRectF) -> None:
+        """La muesca se la traga: la ventana ya va en su lugar definitivo y la pastilla (cuerpo: dónde se veía, en la
+        pantalla) sube como una gota hasta quedar adentro."""
+        boca = labio(muesca, self.r_labio.x)
+        self.borde, self.k = "muesca", 0.5
+        self.r_dx.fijar(0.0, avisar=False)
+        self.r_dy.fijar(0.0, avisar=False)
+        self.poner_en_muesca(muesca)
+        self.zonas_pedido = {}
+        self.gota = cuerpo
+        self.r_iman.ir_a(1.0)
+        self.r_labio.fijar(0.0, avisar=False)
+        self.zona = self.rect()
+        self.base = self.lugar_base(QRect())
+        self.medir()
+        self.r_ancho.ir_a(self.r_ancho.objetivo, desde=boca.width())
+        self.r_alto.ir_a(self.r_alto.objetivo, desde=boca.height())
+        self.r_gota.ir_a(0.0, desde=1.0)
+        self.colocar()
+        self.repaint()
+        m.log("[barra] en la muesca")
+
+    def subir_gota(self, _valor: float) -> None:
+        if self.gota is not None and self.r_gota.x < 0.12:  # llegó: la muesca se hincha apenas y se acomoda
+            self.gota = None
+            self.r_iman.fijar(0.0, avisar=False)
+            if self.isla["rebote"] and not animacion.reducir_movimiento():
+                self.r_alto.empujar(190.0)
+        self.repintar()
+
+    def rect_gota(self) -> QRectF:
+        """Dónde está la gota ahora, en la ventana: de donde se la soltó a adentro de la muesca, afinándose."""
+        k = 1.0 - min(1.0, max(0.0, self.r_gota.x))
+        desde, n = self.gota.translated(-QPointF(self.pos())), self.muesca.translated(-QPointF(self.pos()))
+        ancho, alto = min(desde.width(), n.width() * 0.6), ALTO_CHICA * 0.8
+        hasta = QRectF(n.center().x() - ancho / 2, n.bottom() - alto - 2, ancho, alto)
+        return QRectF(*(a + (b - a) * k for a, b in zip(desde.getRect(), hasta.getRect())))
+
+    def volar(self, a_muesca: bool) -> None:
+        """Se eligió en los ajustes: hace sola el mismo camino que arrastrándola. Si ya iba para el otro lado, da la
+        vuelta desde donde está."""
+        self.apretado = self.blanco = None  # (si justo la estaban apretando, ese clic ya no cuenta)
+        destino = None
+        if a_muesca:
+            muesca = ventanas.muesca(self.pantalla_actual())
+            if muesca is not None:
+                destino = QPointF(muesca.center().x(), muesca.bottom() + 30)
+        else:
+            pantalla = self.pantalla_actual()
+            borde, k = self.lugar(pantalla)
+            base = lugar_ventana(borde, k, ventanas.area_libre(pantalla), self.width(), self.height())
+            punto = lugar_cuerpo(borde, k, self.width(), self.height(), 150, ALTO_CHICA, ARRIBA)
+            destino = QPointF(base) + punto + QPointF(75, ALTO_CHICA / 2)
+        if destino is None:
+            self.ubicar()
+            return
+        cuerpo = self.rect_cuerpo().translated(QPointF(self.pos()))
+        desde = QPointF(cuerpo.center().x(), cuerpo.top() + self.tope) if self.tope else cuerpo.center()
+        self.volando = (desde, destino, a_muesca)
+        self.empezar_arrastre(desde)
+        self.r_vuelo.ir_a(1.0, desde=0.0)
+
+    def avanzar_vuelo(self, valor: float) -> None:
+        if not self.volando:
+            return
+        desde, hasta, a_muesca = self.volando
+        if self.r_vuelo.moviendose and valor < 0.985:
+            self.arrastrar(desde + (hasta - desde) * valor)
+            return
+        self.arrastrar(hasta)
+        pantalla = self.pantalla_actual()
+        elegido = bool(pantalla) and self.lugar(pantalla)[0] == "muesca"
+        if elegido != a_muesca:  # se cerró (o se abrió) la MacBook en el camino
+            self.volar(elegido)
+            return
+        self.volando = None
+        self.r_vuelo.fijar(1.0, avisar=False)
+        self.soltar(hasta, volando=a_muesca)
+
     def aplicar_opciones(self) -> None:
         """Lo que cambia al tocar las opciones en los ajustes: dónde va, el desenfoque y el rebote."""
-        self.ubicar()
+        pantalla = self.pantalla_actual()
+        a_muesca = bool(pantalla) and self.lugar(pantalla)[0] == "muesca"
+        # En camino para el otro lado cuenta como si ya estuviera ahí. (Arrastrándola a mano no: decide dónde se suelta.)
+        en_muesca = self.volando[2] if self.volando else self.muesca is not None
+        if (pantalla and a_muesca != en_muesca and self.isVisible() and (self.volando or not self.arrastrando)
+                and not animacion.reducir_movimiento()):
+            self.volar(a_muesca)
+        else:
+            self.ubicar()
         if self.vidrio and not self.isla["desenfoque"]:
             self.vidrio.hide()
             self.vidrio.deleteLater()
@@ -1019,7 +1258,12 @@ class Barra(VentanaAjustada, QWidget):
             forma = QRegion(self.forma().toFillPolygon().toPolygon())
             if forma != self.mask():
                 self.setMask(forma)
-        zona = self.rect_cuerpo().adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN).toAlignedRect()
+        cuerpo = self.rect_cuerpo()
+        if self.gota is not None:
+            cuerpo = cuerpo.united(self.rect_gota())
+        elif not self.tope and (self.r_iman.x > 0.01 or self.r_labio.x > 0.2) and self.ultima_cerca is not None:
+            cuerpo = cuerpo.united(labio(self.ultima_cerca, LABIO * 2).translated(-QPointF(self.pos())))
+        zona = cuerpo.adjusted(-MARGEN, -MARGEN, MARGEN, MARGEN).toAlignedRect()
         self.update(zona.united(self.zona))
         self.zona = zona
         # (moviéndose de lugar también: Windows corre el desenfoque con un cuadro de atraso)
@@ -1217,7 +1461,7 @@ class Barra(VentanaAjustada, QWidget):
         no entra sigue abajo con sangría, y en cada comando el programa resaltado y los argumentos más tenues.
         Se guarda: se pinta 60 veces por segundo y no cambia."""
         herramienta, _, lineas = self.texto_detalle()
-        claro = self.config["tema"] == "claro"
+        claro = self.colores()["claro"]  # (en la muesca el fondo es negro aunque el tema sea claro)
         clave = (tuple(lineas), herramienta, round(ancho), claro)
         if clave == self.detalle_maquetado[0]:
             return self.detalle_maquetado[1], self.detalle_maquetado[2]
@@ -1354,7 +1598,7 @@ class Barra(VentanaAjustada, QWidget):
             adentro = adentro and time.monotonic() - self.encima_desde >= ESPERA_DESPLEGAR
         else:
             holgura = 10 if self.abierta else 4
-            adentro = self.arrastrando or self.hacia_el_borde(self.rect_cuerpo(), holgura).contains(self.cursor)
+            adentro = (self.arrastrando and not self.volando) or self.hacia_el_borde(self.rect_cuerpo(), holgura).contains(self.cursor)
         if adentro != self.encima:
             self.encima = adentro
             self.encima_desde = None
@@ -1397,7 +1641,7 @@ class Barra(VentanaAjustada, QWidget):
         """Al apretar se decide a qué se le apretó (blanco), pero no se hace nada: si el mouse se va lejos es un
         arrastre; si se suelta cerca, el clic. (Un doble clic también pasa por acá: Qt llama a esto con el
         segundo.)"""
-        if evento.button() != Qt.MouseButton.LeftButton:
+        if evento.button() != Qt.MouseButton.LeftButton or self.volando:
             return
         punto = QPointF(evento.position())
         if self.recorte() is not None:  # la ventana pudo cambiar de tamaño después de que salió el evento
@@ -1409,8 +1653,9 @@ class Barra(VentanaAjustada, QWidget):
         self.con_mouse = evento.deviceType() == QInputDevice.DeviceType.Mouse and self.boton_apretado()
         # Desde los botones del permiso no se arrastra (ni se contesta): es un clic que se arrepintió.
         en_boton = any(zona.contains(punto) for que, zona in self.zonas_pedido.items() if que != "etiqueta")
-        self.agarrable = (self.muesca is None  # (en la muesca está fija)
-                          and self.hacia_el_borde(self.rect_cuerpo(), 4).contains(punto)
+        # De la muesca se la saca tirando de ella (o de lo que asoma): desde la lista sería muy fácil sin querer.
+        self.agarrable = (self.hacia_el_borde(self.rect_cuerpo(), 4).contains(punto)
+                          and (not self.tope or punto.y() <= self.rect_cuerpo().top() + self.tope + ASOMA)
                           and not (self.pedido and en_boton))
         self.blanco = self.que_hay_en(punto)
         self.timer_abrir.stop()  # que no se abra sola con el botón apretado
@@ -1434,6 +1679,8 @@ class Barra(VentanaAjustada, QWidget):
             return
         apretado, blanco, movido = self.apretado, self.blanco, self.movido
         self.soltar_boton()
+        if self.volando:  # la apretaron justo antes de que saliera sola
+            return
         if self.arrastrando:
             self.soltar(QPointF(evento.globalPosition()))
         elif apretado and blanco and not movido:
@@ -1448,7 +1695,7 @@ class Barra(VentanaAjustada, QWidget):
         self.ajustar_ventana()
 
     def esperar_para_abrir(self) -> None:
-        if (self.encima and not self.abierta and self.isla["abrir"] == "mouse"  # si no, recién al tocarla
+        if (self.encima and not self.abierta and not self.arrastrando and self.isla["abrir"] == "mouse"  # si no, recién al tocarla
                 and not (self.pedido or self.hecho or self.aviso)):
             # (desde la rayita, primero se despliega y recién después, si seguís ahí, se estira)
             self.timer_abrir.start(450 if self.raya or self.r_raya.x > 0.05 else 110)
@@ -1591,31 +1838,22 @@ class Barra(VentanaAjustada, QWidget):
         return p
 
     def forma_muesca(self, r: QRectF) -> QPainterPath:
-        """Sale del borde de la pantalla como la muesca: recta arriba, con una curva hacia afuera en cada punta, y
-        redondeada abajo. Las curvas de afuera salen a medida que se ensancha: chica, asomarían."""
-        x, y, w, h = r.x(), r.y(), r.width(), r.height()
-        rad = min(RADIO, max(2.0, h * 0.32), w / 2)
-        o = min(OREJA, max(0.0, (w - self.muesca.width()) / 2))
-        abajo = max(-7.0, min(7.0, self.r_alto.v * 0.010)) if self.isla["rebote"] and h > self.tope + 8 else 0.0
-        c, d, tercio = rad * K, o * K, (w - 2 * rad) / 3
-        p = QPainterPath(QPointF(x - o, y))
-        p.lineTo(x + w + o, y)
-        p.cubicTo(x + w + o - d, y, x + w, y + o - d, x + w, y + o)
-        p.lineTo(x + w, y + h - rad)
-        p.cubicTo(x + w, y + h - rad + c, x + w - rad + c, y + h, x + w - rad, y + h)
-        p.cubicTo(x + w - rad - tercio, y + h + abajo, x + rad + tercio, y + h + abajo, x + rad, y + h)
-        p.cubicTo(x + rad - c, y + h, x, y + h - rad + c, x, y + h - rad)
-        p.lineTo(x, y + o)
-        p.cubicTo(x, y + o - d, x - o + d, y, x - o, y)
-        p.closeSubpath()
-        return p
+        """Sale del borde de la pantalla como la muesca (ver contorno_muesca)."""
+        abajo = max(-7.0, min(7.0, self.r_alto.v * 0.010)) if self.isla["rebote"] else 0.0
+        return contorno_muesca(r, self.muesca.width(), self.tope, abajo)
 
     def colores(self) -> dict:
+        negra = {**colores_isla({**self.config, "tema": "oscuro"}), "fondo": QColor(0, 0, 0)}
         if self.tope:  # negra como la muesca, también con el tema claro
-            return {**colores_isla({**self.config, "tema": "oscuro"}), "fondo": QColor(0, 0, 0)}
+            return negra
         # Con el desenfoque de atrás alcanza con un tinte; sin él, el vidrio tiene que tapar casi todo para que
         # el texto de atrás no se mezcle con el de adentro.
-        return colores_isla(self.config, self.alfa_vidrio() if self.vidrio else None)
+        col = colores_isla(self.config, self.alfa_vidrio() if self.vidrio else None)
+        k = min(1.0, max(0.0, self.r_iman.x))
+        if k > 0.01:  # acercándose a la muesca (o alejándose), de un color al otro
+            col = {clave: mezcla(col[clave], negra[clave], k) if isinstance(col[clave], QColor)
+                   else (negra if k > 0.5 else col)[clave] for clave in col}
+        return col
 
     def alfa_vidrio(self) -> int:
         """Cuánto tapa el vidrio. Mientras la pastilla cambia de tamaño, tapa más: Windows redibuja el desenfoque
@@ -1638,15 +1876,23 @@ class Barra(VentanaAjustada, QWidget):
         col = self.colores()
         forma = self.forma()
         cuerpo, tope = self.rect_cuerpo(), self.tope
+        iman = min(1.0, max(0.0, self.r_iman.x)) if not tope else 0.0
         # Con la pantalla al 125 % o 150 % la foto guardada caería a medio píxel: ahí se pinta siempre.
         if tope:
             p.fillPath(forma, col["fondo"])
+            if self.gota is not None:
+                self.pintar_gota(p, col)
+        elif self.ultima_cerca is not None and (iman > 0.01 or self.r_labio.x > 0.2):
+            self.pintar_iman(p, forma, cuerpo, col, iman)
         elif (self.r_ancho.moviendose or self.r_alto.moviendose or self.r_tapar.moviendose
                 or not self.devicePixelRatioF().is_integer()):
             self.pintar_vidrio(p, forma, cuerpo, col, bool(self.vidrio))
         else:  # quieto, el vidrio es siempre el mismo: se pinta una vez y se guarda
             p.drawPixmap(*self.vidrio_quieto(forma, cuerpo, col))
+        # (los brillos son del vidrio: de negro no lleva; y en la muesca, recién cuando la gota ya entró)
+        p.setOpacity(1.0 - iman if self.gota is None else 0.0)
         self.pintar_luces(p, forma, cuerpo, col, self.trabajando or bool(self.pedido))
+        p.setOpacity(1.0)
         if self.r_raya.x > 0.01 and not tope:
             self.pintar_raya(p, forma, col)
         p.save()
@@ -1654,7 +1900,7 @@ class Barra(VentanaAjustada, QWidget):
         # Lo de la pastilla chica se va rápido; lo de adentro aparece recién cuando el cuerpo ya casi creció,
         # así nunca se ven las dos cosas encimadas.
         k = self.r_contenido.x
-        minimo = self.asoma if tope else ALTO_CHICA
+        minimo = ASOMA if tope else ALTO_CHICA  # (fijo: al terminar Claude, los ojos suben sin apagarse de golpe)
         base = ALTO_PEDIDO if self.r_pedido.x > 0.01 else ALTO_AVISO if self.r_aviso.x > 0.01 else minimo
         alto = self.r_alto.x - tope
         crecio = max(0.0, (alto - base) / max(1.0, self.alto_abierta() - base))
@@ -1668,6 +1914,8 @@ class Barra(VentanaAjustada, QWidget):
         # El aviso, igual: entra cuando la isla ya casi creció (y se va antes de que se achique).
         aviso = max(0.0, (self.r_aviso.x - 0.4) / 0.6) * max(0.0, min(1.0, (alto - minimo) / (ALTO_AVISO - minimo)))
         aviso *= max(0.0, 1 - max(self.r_pedido.x, self.r_raya.x) * 2.5)  # (un permiso que llega lo tapa)
+        if self.gota is not None:  # lo de la muesca aparece cuando la pastilla ya casi entró
+            chica *= max(0.0, 1 - self.r_gota.x * 2.5)
         if chica > 0.01:
             p.setOpacity(chica)
             (self.pintar_asomada if tope else self.pintar_chica)(p, cuerpo, col)
@@ -1691,6 +1939,39 @@ class Barra(VentanaAjustada, QWidget):
         p.restore()
         p.end()
         self.seguir_vidrio()
+
+    def pintar_iman(self, p: QPainter, forma: QPainterPath, r: QRectF, col: dict, k: float) -> None:
+        """Arrastrándola cerca de la muesca: ella asoma, la pastilla se vuelve negra y un cuello las une."""
+        n = self.ultima_cerca.translated(-QPointF(self.pos()))
+        # Yéndose de costado, el labio se guarda antes de llegar al canto de la ventana (se vería cortado).
+        lugar = min(1.0, max(0.0, (min(n.left(), self.width() - n.right()) - 6) / 18))
+        k_cuello = k * lugar
+        boca, negro = labio(n, self.r_labio.x * lugar), QColor(0, 0, 0)
+        if n.top() < -1:  # ya soltada: la ventana no llega hasta arriba y los costados saldrían cortados
+            boca = n.adjusted(0, 0, 0, max(0.0, self.r_labio.x * lugar))
+        if k < 1.0:
+            p.setOpacity(1.0 - k ** 3)
+            self.pintar_vidrio(p, forma, r, col, bool(self.vidrio))
+            p.setOpacity(1.0)
+        p.fillPath(contorno_muesca(boca, n.width(), n.height()), negro)
+        p.fillPath(cuello(boca, r, k_cuello), negro)
+        p.setOpacity(k)
+        p.fillPath(forma, negro)
+        p.setOpacity(1.0)
+
+    def pintar_gota(self, p: QPainter, col: dict) -> None:
+        """Recién soltada en la muesca: la pastilla subiendo, con lo que decía yéndose rápido."""
+        r, k = self.rect_gota(), min(1.0, max(0.0, self.r_gota.x))
+        forma = QPainterPath()
+        forma.addRoundedRect(r, min(r.height() / 2, RADIO), min(r.height() / 2, RADIO))
+        p.fillPath(cuello(self.rect_cuerpo(), r), col["fondo"])
+        p.fillPath(forma, col["fondo"])
+        if k > 0.6:
+            p.save()
+            p.setClipPath(forma)
+            p.setOpacity((k - 0.6) / 0.4)
+            self.pintar_chica(p, r, col)
+            p.restore()
 
     def pintar_raya(self, p: QPainter, forma: QPainterPath, col: dict) -> None:
         """La pestañita: un tinte parejo, para que se vea sobre cualquier fondo. Si Claude trabaja, late con el
@@ -1866,6 +2147,10 @@ class Barra(VentanaAjustada, QWidget):
         """Debajo de la muesca, los ojos y la sesión que trabaja: bajan de atrás de ella cuando Claude empieza y
         vuelven a subir al terminar. Un nombre reemplaza al otro subiendo."""
         if r.height() <= self.tope + 1:
+            self.asomando = False
+            return
+        self.asomando = self.asomando or self.trabajando
+        if not self.asomando:  # (si no, al estirarse con Claude quieto se verían pasar)
             return
         ahora = time.monotonic()
         self.elegir_asomada(ahora)

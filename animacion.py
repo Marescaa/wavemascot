@@ -161,12 +161,20 @@ class Resorte(QObject):
             return
         _reloj().agregar(self)
 
-    def fijar(self, valor: float) -> None:
-        """Llega ya, sin animar."""
+    def fijar(self, valor: float, avisar: bool = True) -> None:
+        """Llega ya, sin animar. avisar=False: tampoco llama a al_paso (el que lo pide se ocupa de repintar)."""
         self.x = self.objetivo = float(valor)
         self.v = 0.0
         _reloj().sacar(self)
-        self._avisar(llego=True)
+        if avisar:
+            self._avisar(llego=True)
+
+    def empujar(self, velocidad: float) -> None:
+        """Un golpecito: se va para ese lado y vuelve solo a su destino."""
+        if not reducir_movimiento():
+            self.v += velocidad
+            self.escala = max(self.escala, abs(velocidad) * 0.05, 1e-3)
+            _reloj().agregar(self)
 
     def avanzar(self, dt: float) -> bool:
         """Avanza dt segundos (en pasitos chicos, así no se descontrola). True si ya llegó."""
