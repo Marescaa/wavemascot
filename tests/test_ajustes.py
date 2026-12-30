@@ -12,7 +12,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -136,6 +137,17 @@ class Ventana(unittest.TestCase):
             self.ir_a(ventana, seccion)
             self.assertFalse(ventana.pastilla.isVisible(), seccion)
             self.assertGreater(ventana.columna_vista.width(), 0, seccion)
+
+    def test_la_ruedita_sobre_la_pastilla_desplaza_la_pagina(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        barra = ventana.paginas.lista[ventana.paginas.actual].verticalScrollBar()
+        centro = QPointF(ventana.pastilla.rect().center())
+        rueda = QWheelEvent(centro, ventana.pastilla.mapToGlobal(centro), QPoint(), QPoint(0, -120),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                            Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(ventana.pastilla, rueda)
+        self.assertGreater(barra.value(), 0)
 
     def test_la_pastilla_de_muestra_sigue_lo_elegido(self):
         ventana = self.abrir(idioma="es")

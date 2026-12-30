@@ -2355,6 +2355,7 @@ class Ajustes(QWidget):
         for i in range(len(PAGINAS)):  # Ctrl+1..9: cada sección
             QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda i=i: self.ir_a(i))
         self.filtro_rueda = FiltroRueda(self)
+        self.pastilla.installEventFilter(self.filtro_rueda)  # está fija sobre la página: la ruedita la desplaza igual
         for tipo in (QComboBox, QSlider, QTimeEdit):
             for control in self.findChildren(tipo):
                 control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
