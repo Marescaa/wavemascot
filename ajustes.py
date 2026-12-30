@@ -2114,7 +2114,8 @@ class VistaPrevia(QWidget):
 class VistaPastilla(QWidget):
     """La pastilla de la Dynamic Island, sin estirar, como queda con lo elegido: con tres sesiones inventadas y una
     trabajando. La mide y la pinta la isla de verdad (barra.Barra), armada sin mostrarla: no lee sesiones, no suena
-    ni deja relojes andando. Se redibuja solo cuando se toca una opción."""
+    ni deja relojes andando. Se redibuja solo cuando se toca una opción: el ancho va con un resorte, como en la
+    isla, y lo de adentro pasa de lo que había a lo nuevo sin saltos."""
 
     ALTO = 64
     SESION = {"trabajando": True, "agentes": 0, "transcurrido": 160.0, "plan": (2, 5), "herramienta": "Edit",
@@ -2127,6 +2128,12 @@ class VistaPastilla(QWidget):
         self.config = config
         self.isla = None
         self.setFixedHeight(self.ALTO)
+        repintar = lambda _: self.update()
+        self.ancho = Resorte(self, 0.0, 0.42, 0.66, al_paso=repintar)
+        self.tapa = Resorte(self, 0.0, 0.30, 1.0, al_paso=repintar)   # cuánto tapa el vidrio
+        self.cambio = Resorte(self, 1.0, 0.40, 1.0, al_paso=repintar)  # 0 lo de antes, 1 lo de ahora
+        self.antes: tuple[QPixmap, QPixmap] | None = None  # las capas de adentro (ver contenido)
+        self.ahora: tuple[QPixmap, QPixmap] | None = None
 
     def preparar(self):
         """La isla de muestra, con la configuración de ahora y ya medida (sin animar)."""
@@ -2149,8 +2156,100 @@ class VistaPastilla(QWidget):
             resorte.fijar(resorte.objetivo)
         return isla
 
-    def paintEvent(self, evento) -> None:
+    def actualizar(self, animar: bool = True) -> None:
+        """Toma lo elegido y va hasta ahí (sin animar: de una, al aparecer)."""
+        if animar and not self.isVisible():
+            return  # fuera de la vista no se anima nada: al volver aparece como quedó
         isla = self.preparar()
+        nuevo = self.contenido(isla)
+        ancho, tapa = isla.r_ancho.x, isla.colores()["fondo"].alpha()
+        if not animar or self.ahora is None:
+            self.ahora, self.antes = nuevo, None
+            self.cambio.fijar(1.0)
+            self.ancho.fijar(ancho)
+            self.tapa.fijar(tapa)
+        else:
+            if any(a.toImage() != b.toImage() for a, b in zip(nuevo, self.ahora)):
+                self.antes, self.ahora = self.mezclado(), nuevo  # desde lo que se ve, aunque venga a medias
+                self.cambio.ir_a(1.0, desde=0.0)
+            self.ancho.ir_a(ancho)
+            self.tapa.ir_a(tapa)
+        self.update()
+
+    def contenido(self, isla) -> tuple[QPixmap, QPixmap]:
+        """Lo de adentro de la pastilla, ya a su ancho final y sobre transparente, en dos capas: los ojos (o el
+        punto) y lo escrito (textos y luna)."""
+        cuerpo, col, escala = isla.rect_cuerpo(), isla.colores(), self.devicePixelRatioF()
+        ancho, alto = isla.width(), cuerpo.height()  # siempre igual de ancha, para poder fundir una con otra
+        corte = 12 + isla.ancho_ojos() + 4           # donde terminan los ojos y empieza lo escrito
+
+        def vacia() -> QPixmap:
+            foto = QPixmap(round(ancho * escala), round(alto * escala))
+            foto.setDevicePixelRatio(escala)
+            foto.fill(Qt.GlobalColor.transparent)
+            return foto
+
+        entera = vacia()
+        q = QPainter(entera)
+        q.setRenderHint(QPainter.RenderHint.Antialiasing)
+        q.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        q.translate(-cuerpo.topLeft())
+        isla.pintar_chica(q, cuerpo, col)
+        q.end()
+        capas = []
+        for zona in (QRectF(0, 0, corte, alto), QRectF(corte, 0, ancho - corte, alto)):
+            capa = vacia()  # (se corta después: los ojos, al pintarse, pisan cualquier recorte puesto antes)
+            q = QPainter(capa)
+            q.setClipRect(zona)
+            q.drawPixmap(QPointF(), entera)
+            q.end()
+            capas.append(capa)
+        return tuple(capas)
+
+    @staticmethod
+    def sumar(*partes: tuple[QPixmap, float, float]) -> QPixmap:
+        """Junta capas (imagen, cuánto se ve, cuánto baja) sumándolas: lo que no cambia queda firme."""
+
+        def nueva() -> QPixmap:
+            foto = QPixmap(partes[0][0].size())
+            foto.setDevicePixelRatio(partes[0][0].devicePixelRatio())
+            foto.fill(Qt.GlobalColor.transparent)
+            return foto
+
+        suma = nueva()
+        q = QPainter(suma)
+        q.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+        for capa, opacidad, baja in partes:
+            tenue = nueva()  # la opacidad va aparte: junto con la suma, Qt no suma parejo y todo se apaga
+            r = QPainter(tenue)
+            r.setOpacity(opacidad)
+            r.drawPixmap(QPointF(0, baja), capa)
+            r.end()
+            q.drawPixmap(QPointF(), tenue)
+        q.end()
+        return suma
+
+    def mezclado(self) -> tuple[QPixmap, QPixmap]:
+        """Las dos capas como se ven ahora. Los ojos se funden en el lugar; lo escrito de antes se va primero y
+        lo nuevo entra desde abajo, así no se pisan."""
+        k = max(0.0, min(1.0, self.cambio.x))
+        if self.antes is None or k >= 1.0:
+            return self.ahora
+        (ojos_antes, texto_antes), (ojos_ahora, texto) = self.antes, self.ahora
+        ojos_ahora = self.sumar((ojos_antes, 1.0 - k, 0.0), (ojos_ahora, k, 0.0))
+        if texto_antes.toImage() != texto.toImage():
+            sale, entra = max(0.0, 1.0 - k / 0.45), max(0.0, (k - 0.4) / 0.6)
+            texto = self.sumar((texto_antes, sale, 0.0), (texto, entra, 6.0 * (1.0 - entra)))
+        return ojos_ahora, texto
+
+    def showEvent(self, evento) -> None:
+        self.actualizar(animar=False)
+
+    def paintEvent(self, evento) -> None:
+        if self.ahora is None:
+            return
+        isla = self.isla
+        isla.r_ancho.fijar(max(1.0, self.ancho.x))  # por dónde va el resorte
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
@@ -2163,14 +2262,18 @@ class VistaPastilla(QWidget):
             luz.setColorAt(1.0, QColor(color.red(), color.green(), color.blue(), 0))
             p.fillRect(caja, luz)
         cuerpo, forma, col = isla.rect_cuerpo(), isla.forma(), isla.colores()
+        col["fondo"].setAlpha(max(0, min(255, round(self.tapa.x))))
         escala = min(1.0, (self.width() - 20) / cuerpo.width())  # con textos muy largos se achica, no se corta
-        p.translate(self.width() / 2, self.height() / 2)
+        p.translate(self.width() // 2, self.height() // 2)
         p.scale(escala, escala)
         p.translate(-cuerpo.center())
         isla.pintar_vidrio(p, forma, cuerpo, col, bool(isla.vidrio))
         isla.pintar_luces(p, forma, cuerpo, col, isla.trabajando)
         p.setClipPath(forma)
-        isla.pintar_chica(p, cuerpo, col)
+        dpr = self.devicePixelRatioF()  # a píxeles enteros: a mitad de camino los ojos no se emborronan
+        esquina = QPointF(round(cuerpo.x() * dpr) / dpr, cuerpo.y())
+        for capa in self.mezclado():
+            p.drawPixmap(esquina, capa)
 
 
 # --- ventana principal -------------------------------------------------------------
@@ -2404,7 +2507,7 @@ class Ajustes(QWidget):
             m.log(f"[ajustes] no se pudo guardar: {e}")
             return
         self.config["silenciado_hasta"] = disco["silenciado_hasta"]
-        self.pastilla.update()  # la luna
+        self.pastilla.actualizar()  # la luna
         m.log(f"[ajustes] no molestar {'activado' if activo else 'apagado'}")
 
     def acomodar_vista(self, animar: bool = True) -> None:
@@ -2553,7 +2656,7 @@ class Ajustes(QWidget):
         self.fila_opacidad.setEnabled(isla["desenfoque"])
         self.fila_muestra.detalle.setText(self.explica_muestra[isla["muestra"]])
         if hasattr(self, "pastilla"):  # (al armar las páginas todavía no está)
-            self.pastilla.update()
+            self.pastilla.actualizar()
 
     def cambiar_isla(self, clave: str, nuevo) -> None:
         if clave == "filas":

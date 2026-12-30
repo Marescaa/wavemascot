@@ -1030,10 +1030,10 @@ class Barra(VentanaAjustada, QWidget):
         agentes = sum(s["agentes"] for s in self.sesiones)
         if agentes:
             resto.append(t("1 agente") if agentes == 1 else t("{n} agentes", n=agentes))
+        if not self.isla["tiempo"]:  # sin "Cómo va Claude" no hay texto principal: lo dicen los ojos
+            return "", " · ".join(resto)
         if not trabajando:
             return (t("Sin sesiones activas") if not n else t("En espera")), " · ".join(resto)
-        if not self.isla["tiempo"]:
-            return t("Trabajando"), " · ".join(resto)
         if self.isla["muestra"] != "falta":
             fm = QFontMetricsF(m.fuente(9, QFont.Weight.DemiBold))
             elegido = fm.elidedText(self.elegido(trabajando[0]), Qt.TextElideMode.ElideRight, 120)
@@ -1082,11 +1082,15 @@ class Barra(VentanaAjustada, QWidget):
         # Lo mismo que ocupa en pintar_chica: los ojos, el texto principal, el resto y la luna.
         ancho = 12 + self.ancho_ojos() + 8 + fm1.horizontalAdvance(principal) + 18
         if resto:
-            ancho += 10 + fm2.horizontalAdvance(resto)
+            ancho += (10 if principal else 0) + fm2.horizontalAdvance(resto)
         if m.silenciada(self.config):
             ancho += 18
-        # De a 6 px: que el ancho no se re-anime cada vez que cambia un número de la cuenta regresiva.
-        ancho = math.ceil(max(110, min(ancho, ANCHO_ABIERTA - 60)) / 6) * 6 + (8 if self.encima else 0)
+        if principal or resto:
+            # De a 6 px: que el ancho no se re-anime cada vez que cambia un número de la cuenta regresiva.
+            ancho = math.ceil(max(110, min(ancho, ANCHO_ABIERTA - 60)) / 6) * 6
+        else:  # solo los ojos (o el punto): justo a su medida, con el mismo aire a los dos lados
+            ancho = 24 + self.ancho_ojos() + (18 if m.silenciada(self.config) else 0)
+        ancho += 8 if self.encima else 0
         if abs(self.r_ancho.objetivo - ancho) > 0.5:
             self.r_ancho.ir_a(ancho)
         if abs(self.r_alto.objetivo - ALTO_CHICA) > 0.5:
@@ -1700,7 +1704,8 @@ class Barra(VentanaAjustada, QWidget):
         fm = QFontMetricsF(p.font())
         p.drawText(QRectF(x, r.top(), fm.horizontalAdvance(principal) + 2, ALTO_CHICA),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, principal)
-        x += fm.horizontalAdvance(principal) + 10
+        if principal:
+            x += fm.horizontalAdvance(principal) + 10
         if resto:
             p.setFont(m.fuente(9))
             p.setPen(col["tenue"])

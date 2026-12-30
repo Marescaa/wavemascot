@@ -154,7 +154,7 @@ class Ventana(unittest.TestCase):
         ventana.isla["sesiones"].setChecked(False)
         self.assertEqual(textos()[1], "")
         ventana.isla["tiempo"].setChecked(False)
-        self.assertEqual(textos()[0], "Trabajando")
+        self.assertEqual(textos(), ("", ""))  # sin "Cómo va Claude", nada de texto principal: solo los ojos
         foto = ventana.pastilla.grab().toImage()
         ancho = ventana.pastilla.preparar().r_ancho.x
         ventana.isla["ojos"].setChecked(False)
@@ -166,6 +166,26 @@ class Ventana(unittest.TestCase):
             ventana.isla["desenfoque"].setChecked(True)
             ventana.isla["opacidad"].setValue(50)
             self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 128)
+
+    def test_la_pastilla_de_muestra_se_anima(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        pastilla = ventana.pastilla
+        ancho = pastilla.ancho.x
+        with mock.patch.object(self.animacion, "_reducir", False):
+            ventana.isla["sesiones"].setChecked(False)
+            self.assertEqual((pastilla.cambio.x, pastilla.ancho.x), (0.0, ancho))  # arranca desde lo de antes
+            for resorte in (pastilla.cambio, pastilla.ancho, pastilla.tapa):
+                for _ in range(200):
+                    if resorte.moviendose:
+                        resorte.avanzar(0.05)
+                self.assertFalse(resorte.moviendose)  # y después se queda quieta: no gasta nada
+        self.assertLess(pastilla.ancho.x, ancho)
+        # A mitad del fundido, lo que no cambia (los ojos) no se apaga.
+        ojos = pastilla.ahora[0]
+        entera, mezcla = ojos.toImage(), pastilla.sumar((ojos, 0.5, 0.0), (ojos, 0.5, 0.0)).toImage()
+        for x in range(12, 44, 4):
+            self.assertAlmostEqual(mezcla.pixelColor(x, 15).alpha(), entera.pixelColor(x, 15).alpha(), delta=2)
 
     def test_la_pastilla_de_muestra_no_es_otra_isla_andando(self):
         ventana = self.abrir()
