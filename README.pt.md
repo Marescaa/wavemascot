@@ -55,7 +55,8 @@ líquido.
   <sub>Título, projeto, tokens, andamento da lista de tarefas, a ferramenta em uso e uma barra de progresso. Com um clique você vai para esse chat.</sub>
 </p>
 
-Embaixo, seus tokens das últimas 5 horas e 7 dias. A engrenagem abre as configurações. No Windows o vidro desfoca de
+Embaixo, quanto você usou da sessão e da semana do seu plano e quando se renovam (ou seus tokens das últimas
+5 horas e 7 dias, se não houver limites para mostrar). A engrenagem abre as configurações. No Windows o vidro desfoca de
 verdade o que está atrás.
 
 ## Permitir ou negar pela ilha
@@ -88,6 +89,7 @@ ao terminal dele. Cada evento tem seu interruptor e seu som em **Configurações
 - **Risquinho**: se quiser, ela vira uma linha fina quando não há nada para ver (abaixo).
 - **Se esconde sozinha** quando há algo em tela cheia, ou quando faz tempo que nenhum chat se mexe.
 - **Lista limpa**: tire com o × as sessões em espera.
+- **Mostra o que você quiser**: quanto falta, o tempo decorrido, as tarefas, a ferramenta ou os tokens enquanto o Claude trabalha.
 
 <p align="center">
   <img src="docs/capturas/pt/isla-raya.png" alt="A ilha reduzida a um risquinho no topo da tela" width="760">
@@ -195,7 +197,7 @@ da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 | **Não perturbe** | Silencia todos os avisos até você desligar |
 | Avisos | Quem avisa (mascote, ilha ou os dois), volume e, por evento: tela e som. Em Avançado, quanto espera uma permissão |
 | Dynamic Island | Mostrar, risquinho, abrir com o mouse ou clique, olhos, tempo, sessões, uso, permissões e o vidro |
-| Uso | Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
+| Uso | Os limites de sessão e de semana dos seus planos do Claude e do Codex. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
 | Projetos | Seus repositórios: branches, worktrees e o que falta enviar. Dá para desligar |
 | Mascote | Mostrar ou não, o estilo, a cor e o canto |
 | Geral | Idioma, tema, abrir ao iniciar, a que está conectado, atualizações |
@@ -214,8 +216,11 @@ O **Wave**, dono desses olhos, também pode aparecer pela borda da tela a cada a
 ## Privacidade
 
 **O WaveMascot não envia nada seu a lugar nenhum.** Não há conta, nem servidor, nem telemetria. A ilha, os resumos e o
-Uso são lidos no seu computador dos arquivos que o Claude Code, o Codex e o Cursor já guardam no seu disco; são contas
-feitas com esses arquivos, não os limites oficiais da sua conta.
+Uso são lidos no seu computador dos arquivos que o Claude Code, o Codex e o Cursor já guardam no seu disco. Os tokens são
+contas feitas com esses arquivos. Os limites do seu plano são os oficiais, como o Claude Code e o Codex os receberam pela
+última vez: os do Claude Code são anotados por um pequeno complemento que o instalador adiciona
+(`~/.claude/skills/wavemascot-limits`), sem pedidos e sem gastar tokens. Precisa de um Claude Code recente; o Cursor não
+deixa os limites dele no seu computador.
 
 Ele usa a internet só para duas coisas:
 
@@ -234,7 +239,7 @@ O código está todo aqui, se quiser conferir.
 Pelos [hooks](https://docs.claude.com/en/docs/claude-code/hooks) deles. O instalador acrescenta algumas linhas ao
 `~/.claude/settings.json` e, se você usa o Codex, ao `~/.codex/hooks.json` (com um backup antes, e sem mexer nas suas),
 e eles chamam o WaveMascot quando um chat termina, precisa de algo, um subagente termina ou chega a um limite. Ao
-desinstalar, só essas linhas são removidas. A Dynamic Island também lê os arquivos das sessões em `~/.claude/projects`
+desinstalar, só essas linhas e o complemento que anota os limites do seu plano são removidos. A Dynamic Island também lê os arquivos das sessões em `~/.claude/projects`
 e `~/.codex/sessions`.
 
 </details>
@@ -283,7 +288,9 @@ foco, evento desligado…). Ícone do Wave → **Testar aviso** força um. Mais 
 
 ## Contribuir
 
-Perguntas e ideias vão para as [Discussions](../../discussions) e erros para as [Issues](../../issues/new/choose).
+**Tem uma ideia?** Conte em [What should WaveMascot do next?](../../discussions/40) (pode escrever em português) e vote
+nas que você gostar. **Encontrou um erro?** [Abra uma issue](../../issues/new/choose). As perguntas vão para as
+[Discussions](../../discussions).
 Pull requests são bem-vindos, em português, inglês ou espanhol: veja o [CONTRIBUTING.md](CONTRIBUTING.md). As imagens
 do README são desenhadas pelo próprio app com [`tools/capturas.py`](tools/capturas.py), com sessões inventadas no
 lugar das suas.

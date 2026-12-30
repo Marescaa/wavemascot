@@ -156,6 +156,8 @@ aplicaciones, el engranaje de la isla o `/wavemascot`.
   Code la llame cuando termina o necesita algo. Si tenés Codex, hace lo mismo en `~/.codex/hooks.json`. Lo que ya tenías
   en esos archivos no se toca, y antes de cambiarlos se guarda una copia de seguridad.
 - **Crea el comando `/wavemascot`**, que abre los ajustes desde Claude Code.
+- **Agrega un complemento chiquito de Claude Code** en `~/.claude/skills/wavemascot-limits`: anota los límites de tu plan,
+  que Claude Code ya tiene, para que la isla los muestre. No hace pedidos ni gasta tokens.
 - **Pone el ícono de Wave junto al reloj** (Windows, Linux) o **en la barra de menús** (Mac, como ítem de inicio)
   cada vez que prendés la compu.
 
@@ -178,7 +180,7 @@ No pide permisos de administrador, y si la desinstalás, todo vuelve a quedar co
   `~/.local/share/WaveMascot/WaveMascot desinstalar`. Desde el código: `./uninstall.sh`.
 
 La desinstalación cierra la mascota, quita **solo sus hooks** de `~/.claude/settings.json` y `~/.codex/hooks.json` (con
-backup previo; los tuyos quedan exactamente como estaban), borra `/wavemascot`, los accesos directos y el programa. Tu configuración en
+backup previo; los tuyos quedan exactamente como estaban), borra `/wavemascot`, el complemento de los límites, los accesos directos y el programa. Tu configuración en
 `~/.wavemascot` se conserva; para borrarla también: `uninstall.ps1 -BorrarConfig` o `uninstall.sh --delete-settings`.
 
 ## Problemas frecuentes

@@ -36,7 +36,7 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
-archivos=(mascota.py ajustes.py bandeja.py sprites.py ventanas.py ventanas_linux.py ventana_ajustada.py instalador.py idiomas.py actualizacion.py marco.py animacion.py seguimiento.py agentes.py otras_sesiones.py barra.py estadisticas.py paneles.py ojos.py pedidos.py aviso_isla.py repos.py proyectos.py wrapped.py uninstall.sh
+archivos=(mascota.py ajustes.py bandeja.py sprites.py ventanas.py ventanas_linux.py ventana_ajustada.py instalador.py idiomas.py actualizacion.py marco.py animacion.py seguimiento.py agentes.py otras_sesiones.py barra.py estadisticas.py limites.py paneles.py ojos.py pedidos.py aviso_isla.py repos.py proyectos.py wrapped.py uninstall.sh
           requirements.txt LICENSE)
 
 buscar_python() {

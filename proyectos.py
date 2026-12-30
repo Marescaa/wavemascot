@@ -21,7 +21,7 @@ import paneles
 import repos
 from animacion import Resorte, reducir_movimiento
 from idiomas import t
-from paneles import con_alfa, letra, pintar_tarjeta
+from paneles import con_alfa, hace, letra, pintar_tarjeta
 
 from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QDesktopServices, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
@@ -34,23 +34,6 @@ def tono(nombre: str) -> QColor:
     """Verde (al día) y ámbar (sin commitear), un poco más oscuros en el tema claro para que se lean."""
     claro = QColor(paneles.C["fondo"]).lightnessF() > 0.5
     return QColor({"verde": ("#5DC98D", "#2E9E62"), "ambar": ("#E3B341", "#B7851B")}[nombre][claro])
-
-
-def hace(cuando: float | None) -> str:
-    if not cuando:
-        return ""
-    s = max(0, time.time() - cuando)
-    if s < 60:
-        return t("recién")
-    if s < 3600:
-        tiempo = f"{int(s // 60)} min"
-    elif s < 86400:
-        tiempo = f"{int(s // 3600)} h"
-    elif s < 86400 * 60:
-        tiempo = t("{n} d", n=int(s // 86400))
-    else:
-        tiempo = t("{n} meses", n=int(s // (86400 * 30)))
-    return t("hace {tiempo}", tiempo=tiempo)
 
 
 def abrir_carpeta(ruta: str) -> None:

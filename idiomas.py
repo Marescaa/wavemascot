@@ -46,6 +46,10 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Cuenco": {"en": "Singing bowl", "pt": "Taça tibetana"},
     "Eventos": {"en": "Events", "pt": "Eventos"},
     "General": {"en": "General", "pt": "Geral"},
+    "Reportar un bug": {"en": "Report a bug", "pt": "Reportar um bug"},
+    "Tengo una idea": {"en": "I have an idea", "pt": "Tenho uma ideia"},
+    "Abre un issue nuevo en GitHub": {"en": "Opens a new issue on GitHub", "pt": "Abre uma issue nova no GitHub"},
+    "Abre la discusión de ideas en GitHub": {"en": "Opens the ideas discussion on GitHub", "pt": "Abre a discussão de ideias no GitHub"},
     "Idioma": {"en": "Language", "pt": "Idioma"},
     "Límite y Error se prenden y se apagan juntos en la pantalla.": {"en": "Limit and Error turn on and off together on screen.", "pt": "Limite e Erro ligam e desligam juntos na tela."},
     "Pantalla": {"en": "Screen", "pt": "Tela"},
@@ -291,6 +295,16 @@ TEXTOS: dict[str, dict[str, str]] = {
     "hooks de la mascota quitados de {ruta} (backup: {copia})": {
         "en": "mascot hooks removed from {ruta} (backup: {copia})",
         "pt": "hooks do mascote removidos de {ruta} (backup: {copia})"},
+    "ya existe una carpeta tuya en {ruta}: no la toco": {
+        "en": "you already have your own folder in {ruta}: leaving it alone",
+        "pt": "você já tem uma pasta sua em {ruta}: não vou mexer nela"},
+    "límites del plan de Claude en la isla (desde la próxima sesión)": {
+        "en": "your Claude plan's limits on the island (from the next session)",
+        "pt": "limites do plano do Claude na ilha (a partir da próxima sessão)"},
+    "no se pudieron conectar los límites del plan: {error}": {
+        "en": "couldn't connect your plan's limits: {error}", "pt": "não foi possível conectar os limites do plano: {error}"},
+    "no se pudo quitar el complemento de los límites: {error}": {
+        "en": "couldn't remove the limits plugin: {error}", "pt": "não foi possível remover o complemento dos limites: {error}"},
     "comando /wavemascot borrado": {"en": "/wavemascot command deleted", "pt": "comando /wavemascot apagado"},
     "repuesto el acceso directo que había antes: {nombre}": {"en": "restored the shortcut that was there before: {nombre}",
                                                              "pt": "restaurado o atalho que existia antes: {nombre}"},
@@ -409,6 +423,11 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Últimos 7 dias"},
     "1 mes": {"en": "1 month", "pt": "1 mês"},
     "5 h": {"en": "5 h", "pt": "5 h"},
+    "Sesión": {"en": "Session", "pt": "Sessão"},
+    "Semana": {"en": "Week", "pt": "Semana"},
+    "Sesión actual": {"en": "Current session", "pt": "Sessão atual"},
+    "Límite semanal": {"en": "Weekly limit", "pt": "Limite semanal"},
+    "Se renueva en {falta}": {"en": "Resets in {falta}", "pt": "Renova em {falta}"},
     "6 meses": {"en": "6 months", "pt": "6 meses"},
     "7 días": {"en": "7 days", "pt": "7 dias"},
     "Claude trabajando": {"en": "Claude working", "pt": "Claude trabalhando"},
@@ -485,15 +504,48 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Sesiones a la vista': {
         "en": 'Sessions shown',
         "pt": 'Sessões à vista'},
-    'Tiempo que falta': {
+    'Cómo va Claude': {
+        "en": 'How Claude is doing',
+        "pt": 'Como o Claude está indo'},
+    'Lo que elijas más abajo, en «Mientras trabaja».': {
+        "en": 'What you choose below, in “While working”.',
+        "pt": 'O que você escolher abaixo, em “Enquanto trabalha”.'},
+    'Mientras trabaja': {
+        "en": 'While working',
+        "pt": 'Enquanto trabalha'},
+    'Cuánto le falta para terminar, más o menos.': {
+        "en": 'Roughly how long until it finishes.',
+        "pt": 'Quanto falta para terminar, mais ou menos.'},
+    'Hace cuánto que está con tu pedido.': {
+        "en": 'How long it has been on your request.',
+        "pt": 'Há quanto tempo está no seu pedido.'},
+    'Cuántas terminó de su lista. Si no armó una, el tiempo que lleva.': {
+        "en": 'How many it finished from its list. If it has no list, the time so far.',
+        "pt": 'Quantas terminou da lista. Se não fez uma, o tempo até agora.'},
+    'Qué está usando en ese momento, como Edit o Bash.': {
+        "en": 'What it is using right now, like Edit or Bash.',
+        "pt": 'O que está usando no momento, como Edit ou Bash.'},
+    'Cuántos gastó en tu pedido.': {
+        "en": 'How many it spent on your request.',
+        "pt": 'Quantos gastou no seu pedido.'},
+    'Falta': {
         "en": 'Time left',
-        "pt": 'Tempo que falta'},
-    'Trabajando': {
-        "en": 'Working',
-        "pt": 'Trabalhando'},
-    'Una estimación con tus turnos anteriores; se corrige sola mientras Claude trabaja.': {
-        "en": 'An estimate from your previous turns; it corrects itself while Claude works.',
-        "pt": 'Uma estimativa com seus turnos anteriores; ela se corrige sozinha enquanto o Claude trabalha.'},
+        "pt": 'Falta'},
+    'Lleva': {
+        "en": 'Time so far',
+        "pt": 'Tempo'},
+    'Tareas': {
+        "en": 'Tasks',
+        "pt": 'Tarefas'},
+    'Herramienta': {
+        "en": 'Tool',
+        "pt": 'Ferramenta'},
+    'Tokens': {
+        "en": 'Tokens',
+        "pt": 'Tokens'},
+    'tareas': {
+        "en": 'tasks',
+        "pt": 'tarefas'},
     'Uso de 5 horas y 7 días': {
         "en": 'Usage for 5 hours and 7 days',
         "pt": 'Uso de 5 horas e 7 dias'},

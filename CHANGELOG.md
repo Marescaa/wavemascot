@@ -3,6 +3,27 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
+  WaveMascot version filled in, the second the ideas discussion.
+- **A preview of the small island in Settings**, at the top of the Dynamic Island section: it changes, with a short
+  animation, as you pick what the pill shows.
+- **Your plan's limits**, with help from [@rantagada](https://github.com/rantagada)
+  ([#36](https://github.com/Marescaa/wavemascot/pull/36)): how much of the session and the week you've used and when they
+  reset, at the bottom of the island and at the top of Usage. For Claude and Codex, read from your computer: no requests, no
+  tokens, nothing to turn on. For Claude, the installer adds a small plugin; it starts with your next session and needs a
+  recent Claude Code. Without limits to show, the island keeps showing tokens.
+
+### Changed
+
+- **The usage graph at the bottom of the open island** is now a smooth curve, like the one in Usage, instead of bars.
+  It is Claude's, so it hides while the footer shows Codex's limits.
+- With **How Claude is doing** off, the small island shows no main text (it used to say "Working" or "Waiting"):
+  the eyes or the dot already tell, and the pill shrinks to fit.
+
 ## [1.5.0] - 2026-12-29
 
 WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends anything outside your computer.
