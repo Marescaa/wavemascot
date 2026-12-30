@@ -212,7 +212,6 @@ class Lector(threading.Thread):
                                     "serie": lapsos["5h"]["serie"]}
                 except Exception as e:
                     m.log(f"[barra] error leyendo el uso: {e}")
-            if vuelta % 4 == 0:  # (si los archivos no cambiaron, no se vuelven a leer)
                 try:
                     self.limites = limites.leer()
                 except Exception as e:
@@ -1990,13 +1989,13 @@ class Barra(VentanaAjustada, QWidget):
         uso = self.lector.uso
         cy = r.top() + 6 + (r.height() - 6) / 2
         x = r.left()
-        # Un plan solo: el de Claude y, si no se sabe, el de Codex (en Uso están los dos).
-        del_plan = [x for x in self.lector.limites if x["agente"] == self.lector.limites[0]["agente"]]
+        del_plan = limites.uno(self.lector.limites)  # un plan solo (en Uso están los dos)
+        de_codex = bool(del_plan) and del_plan[0]["agente"] == "codex"
         if del_plan:
             nombres = {"sesion": t("Sesión"), "semana": t("Semana")}
             datos = [(nombres[x["tipo"]], f"{round(x['usado'])} %", limites.falta(x["renueva"]) if x["renueva"] else "")
                      for x in del_plan]
-            if del_plan[0]["agente"] == "codex":
+            if de_codex:
                 datos[0] = (f"Codex · {datos[0][0]}", *datos[0][1:])
         else:
             datos = [(etiqueta, seguimiento.formato_tokens(uso[clave]) if uso else "…", "")
@@ -2020,7 +2019,7 @@ class Barra(VentanaAjustada, QWidget):
                 x += ancho + 6
             x += 20
         serie = uso["serie"] if uso else []
-        tope = max(serie) if serie else 0
+        tope = max(serie) if serie and not de_codex else 0  # (la curva es de Claude)
         if tope:  # la curvita de las 5 horas, a la derecha
             zona = QRectF(r.right() - 150, cy - 9, 150, 18)
             paso = zona.width() / len(serie)

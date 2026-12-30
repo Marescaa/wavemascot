@@ -148,6 +148,8 @@ applications menu, the gear on the island or `/wavemascot`.
   it when it finishes or needs something. If you have Codex, it does the same in `~/.codex/hooks.json`. What you already
   had in those files is left alone, and a backup is saved before changing them.
 - **Creates the `/wavemascot` command**, which opens the settings from Claude Code.
+- **Adds a small Claude Code plugin** in `~/.claude/skills/wavemascot-limits`: it saves your plan's limits, which Claude
+  Code already has, for the island to show. It makes no requests and uses no tokens.
 - **Puts Wave's icon next to the clock** (Windows, Linux) or **in the menu bar** (Mac, as a login item) every time
   you turn on your computer.
 
@@ -169,7 +171,7 @@ It doesn't need administrator rights, and if you uninstall it, everything goes b
   `~/.local/share/WaveMascot/WaveMascot desinstalar`. From source: `./uninstall.sh`.
 
 Uninstalling closes the mascot, removes **only its hooks** from `~/.claude/settings.json` and `~/.codex/hooks.json` (with
-a backup first; yours stay exactly as they were), and deletes `/wavemascot`, the shortcuts and the program. Your settings in `~/.wavemascot`
+a backup first; yours stay exactly as they were), and deletes `/wavemascot`, the limits plugin, the shortcuts and the program. Your settings in `~/.wavemascot`
 are kept; to delete them too: `uninstall.ps1 -DeleteSettings` or `uninstall.sh --delete-settings`.
 
 ## Troubleshooting

@@ -295,6 +295,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     "hooks de la mascota quitados de {ruta} (backup: {copia})": {
         "en": "mascot hooks removed from {ruta} (backup: {copia})",
         "pt": "hooks do mascote removidos de {ruta} (backup: {copia})"},
+    "ya existe una carpeta tuya en {ruta}: no la toco": {
+        "en": "you already have your own folder in {ruta}: leaving it alone",
+        "pt": "você já tem uma pasta sua em {ruta}: não vou mexer nela"},
     "límites del plan de Claude en la isla (desde la próxima sesión)": {
         "en": "your Claude plan's limits on the island (from the next session)",
         "pt": "limites do plano do Claude na ilha (a partir da próxima sessão)"},

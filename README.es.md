@@ -238,7 +238,7 @@ El código está todo acá por si lo querés revisar.
 Con sus [hooks](https://docs.claude.com/en/docs/claude-code/hooks). El instalador agrega unas líneas a
 `~/.claude/settings.json` y, si usás Codex, a `~/.codex/hooks.json` (con una copia de respaldo antes, y sin tocar las
 tuyas), y ellos llaman a WaveMascot cuando un chat termina, necesita algo, termina un subagente o llega a un límite. Al
-desinstalar se borran solo esas líneas. La Dynamic Island además lee los archivos de las sesiones en
+desinstalar se borran solo esas líneas y el complemento que anota los límites de tu plan. La Dynamic Island además lee los archivos de las sesiones en
 `~/.claude/projects` y `~/.codex/sessions`.
 
 </details>

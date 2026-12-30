@@ -425,9 +425,11 @@ def archivos_complemento(claude_dir: Path) -> dict[Path, str]:
 // Saves the plan limits Claude Code already received with its last response. No requests, no model, no account.
 export const register = (on) => {{
   on('session.measure', async ($, e, next) => {{
-    if (e.rateLimits.length) {{
-      await $.fs.write({json.dumps(salida)}, JSON.stringify({{ hora: await $.clock.now(), limites: e.rateLimits }}))
-    }}
+    try {{
+      if (e.rateLimits.length) {{
+        await $.fs.write({json.dumps(salida)}, JSON.stringify({{ hora: await $.clock.now(), limites: e.rateLimits }}))
+      }}
+    }} catch {{}} // the next response tries again
     return next(e)
   }})
 }}
@@ -435,18 +437,19 @@ export const register = (on) => {{
 
 
 def complemento_ajeno(claude_dir: Path) -> bool:
-    """Si ya hay una carpeta con ese nombre que no hizo el instalador."""
+    """Si ya hay una carpeta con ese nombre que no hizo el instalador. Una nuestra a medio escribir no cuenta."""
     carpeta = claude_dir / "skills" / COMPLEMENTO
-    try:
-        return carpeta.exists() and MARCA not in (carpeta / "hooks" / "register.js").read_text(encoding="utf-8",
-                                                                                                errors="replace")
-    except OSError:
-        return any(x.is_file() for x in carpeta.rglob("*"))
+    for ruta in (carpeta / "hooks" / "register.js", carpeta / ".claude-plugin" / "plugin.json"):
+        texto = ruta.read_text(encoding="utf-8", errors="replace") if ruta.is_file() else ""
+        if texto.strip():
+            return MARCA not in texto.replace(COMPLEMENTO, "").lower()
+    propios = set(archivos_complemento(claude_dir))
+    return any(x.is_file() and x not in propios for x in carpeta.rglob("*"))
 
 
 def crear_complemento(claude_dir: Path) -> str:
     if complemento_ajeno(claude_dir):
-        return ""
+        return t("ya existe una carpeta tuya en {ruta}: no la toco", ruta=claude_dir / "skills" / COMPLEMENTO)
     for ruta, texto in archivos_complemento(claude_dir).items():
         ruta.parent.mkdir(parents=True, exist_ok=True)
         ruta.write_text(texto, encoding="utf-8")
@@ -454,17 +457,23 @@ def crear_complemento(claude_dir: Path) -> str:
 
 
 def quitar_complemento(claude_dir: Path) -> None:
-    """Solo lo que creó el instalador, y las carpetas que queden vacías."""
+    """Solo lo que creó el instalador, y las carpetas suyas que queden vacías."""
     if complemento_ajeno(claude_dir):
         return
     for ruta in archivos_complemento(claude_dir):
         ruta.unlink(missing_ok=True)
     carpeta = claude_dir / "skills" / COMPLEMENTO
-    for vacia in (carpeta / ".claude-plugin", carpeta / "hooks", carpeta, carpeta.parent):
-        try:
-            vacia.rmdir()
-        except OSError:
-            pass
+    for vacia in (carpeta / ".claude-plugin", carpeta / "hooks", carpeta):
+        borrar_si_vacia(vacia)
+
+
+def borrar_si_vacia(carpeta: Path) -> None:
+    """rmdir() solo no alcanza: en Windows, si es un enlace a otra carpeta, borra el enlace aunque tenga cosas."""
+    try:
+        if not any(carpeta.iterdir()):
+            carpeta.rmdir()
+    except OSError:
+        pass
 
 
 def crear_agente_inicio(plist: Path, partes: list[str]) -> None:
@@ -827,10 +836,7 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
     if comando.exists() and MARCA in comando.read_text(encoding="utf-8", errors="replace"):
         comando.unlink()
         informe.append(t("comando /wavemascot borrado"))
-        try:
-            comando.parent.rmdir()  # solo si quedó vacía
-        except OSError:
-            pass
+        borrar_si_vacia(comando.parent)
     for lnk in {acceso_inicio(), *([entrada_menu()] if LINUX else []), *(Path(a) for a in manifiesto.get("accesos") or [])}:
         if lnk.exists() and apunta_a(lnk, destino):  # nunca uno de otra instalación
             lnk.unlink()

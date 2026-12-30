@@ -248,6 +248,33 @@ class Instalador(unittest.TestCase):
         self.assertFalse(carpeta.exists())
         self.assertTrue(ajena.exists())
 
+    def test_complemento_cortado_se_repara(self):
+        carpeta = self.claude / "skills" / instalador.COMPLEMENTO
+        for falta in ("hooks/register.js", ".claude-plugin/plugin.json"):
+            self.instalar()
+            entero = (carpeta / falta).read_text(encoding="utf-8")
+            (carpeta / falta).write_text("", encoding="utf-8")
+            self.instalar()
+            self.assertEqual((carpeta / falta).read_text(encoding="utf-8"), entero)
+            (carpeta / falta).unlink()
+            self.desinstalar()
+            self.assertFalse(carpeta.exists())
+            self.destino.mkdir(parents=True, exist_ok=True)
+
+    def test_desinstalar_no_borra_un_enlace_a_las_skills(self):
+        otras = self.claude.parent / "mis-skills"
+        (otras / "mia").mkdir(parents=True)
+        self.claude.mkdir(exist_ok=True)
+        enlace = self.claude / "skills"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(enlace), str(otras)], check=True, capture_output=True)
+        else:
+            enlace.symlink_to(otras, target_is_directory=True)
+        instalador.crear_complemento(self.claude)
+        self.assertTrue((otras / instalador.COMPLEMENTO).is_dir())
+        instalador.quitar_complemento(self.claude)
+        self.assertEqual([x.name for x in enlace.iterdir()], ["mia"])
+
     def test_no_pisa_un_complemento_ajeno_con_ese_nombre(self):
         otro = self.claude / "skills" / instalador.COMPLEMENTO / "hooks" / "register.js"
         otro.parent.mkdir(parents=True)

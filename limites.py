@@ -18,8 +18,10 @@ import agentes
 import mascota as m
 import seguimiento
 
+SESION = 5 * 3600
 SEMANA = 7 * 86400   # un dato más viejo que esto ya no dice nada
 COLAS = (256 * 1024, 4 * 1024 * 1024)  # cuánto del final de un rollout se lee; lo segundo, si no estaba ahí
+VENTANAS = {"sesion": SESION, "semana": SEMANA}
 CLAUDE = {"five_hour": "sesion", "seven_day": "semana"}
 
 _claude: tuple[tuple, list[dict]] = ((), [])        # (fecha y tamaño del archivo, lo que decía)
@@ -30,9 +32,13 @@ def archivo_claude() -> Path:
     return m.CONFIG_DIR / "cache" / "limites-claude.json"
 
 
-def limite(agente: str, tipo: str, usado, renueva: float | None, hora_: float) -> dict:
-    return {"agente": agente, "tipo": tipo, "usado": max(0.0, min(100.0, float(usado))), "renueva": renueva,
-            "hora": hora_}
+def limite(agente: str, tipo: str, usado, renueva, hora_: float) -> dict:
+    """Con lo que no puede ser afuera: una fecha imposible rompería los textos."""
+    renueva, tope = float(renueva or 0), hora_ + (SESION if tipo == "sesion" else SEMANA) + 86400
+    if not (hora_ > 0 and 0 <= float(usado) < 1e6):
+        raise ValueError("un límite sin sentido")
+    return {"agente": agente, "tipo": tipo, "usado": min(100.0, float(usado)),
+            "renueva": renueva if hora_ - 86400 < renueva < tope else None, "hora": hora_}
 
 
 def interpretar_claude(texto: str) -> list[dict]:
@@ -40,9 +46,14 @@ def interpretar_claude(texto: str) -> list[dict]:
     d = json.loads(texto)
     salida = []
     for x in d["limites"]:
-        if x.get("kind") in CLAUDE:
-            renueva = datetime.fromisoformat(x["resetsAt"].replace("Z", "+00:00")).timestamp() if x.get("resetsAt") else None
-            salida.append(limite("claude", CLAUDE[x["kind"]], x["percentUsed"], renueva, d["hora"] / 1000))
+        try:
+            if x["kind"] in CLAUDE:
+                salida.append(limite("claude", CLAUDE[x["kind"]], x["percentUsed"], seguimiento.hora(x.get("resetsAt")),
+                                     d["hora"] / 1000))
+        except (KeyError, TypeError, ValueError):  # uno raro no se lleva puesto al otro
+            continue
+    if not salida:
+        raise ValueError("sin límites")
     return salida
 
 
@@ -75,11 +86,15 @@ def interpretar_codex(lineas: list[bytes]) -> list[dict]:
                 x = datos.get(clave)
                 if not x:
                     continue
-                if x.get("window_minutes"):
-                    tipo = "sesion" if x["window_minutes"] < 1440 else "semana"
-                salida[tipo] = limite("codex", tipo, x["used_percent"],
-                                      float(x["resets_at"]) if x.get("resets_at") else None, momento)
-            if salida and momento:
+                minutos = x.get("window_minutes")
+                if minutos and minutos * 60 > SEMANA:  # por mes: no es ninguno de los dos
+                    continue
+                if minutos:
+                    tipo = "sesion" if minutos < 1440 else "semana"
+                elif tipo in salida:
+                    continue
+                salida[tipo] = limite("codex", tipo, x["used_percent"], x.get("resets_at"), momento)
+            if salida:
                 return [salida[tipo] for tipo in ("sesion", "semana") if tipo in salida]
         except (ValueError, KeyError, TypeError, AttributeError):  # la primera línea de la cola viene cortada
             continue
@@ -99,7 +114,7 @@ def de_codex(ahora: float) -> list[dict]:
                 continue
             candidatos.append((dato.st_mtime_ns, dato.st_size, ruta))
     vistos = {}
-    for *marca, ruta in sorted(candidatos, reverse=True)[:5]:
+    for *marca, ruta in sorted(candidatos, reverse=True)[:20]:
         marca = tuple(marca)
         anterior = _codex.get(ruta)
         vistos[ruta] = anterior if anterior and anterior[0] == marca else (marca, _cola_codex(ruta, marca[1]))
@@ -127,8 +142,17 @@ def leer(ahora: float | None = None) -> list[dict]:
     """[{"agente": "claude" | "codex", "tipo": "sesion" | "semana", "usado": 0 a 100, "renueva", "hora"}].
     Lo que ya se renovó vuelve a 0: recién se sabe más con la próxima respuesta."""
     ahora = ahora or time.time()
-    return [dict(x, usado=0.0, renueva=None) if x["renueva"] and x["renueva"] <= ahora else x
+    return [dict(x, usado=0.0, renueva=None) if (x["renueva"] or x["hora"] + VENTANAS[x["tipo"]]) <= ahora else x
             for x in de_claude() + de_codex(ahora) if ahora - x["hora"] < SEMANA]
+
+
+def uno(datos: list[dict]) -> list[dict]:
+    """Los de un solo agente, para el pie de la isla: Claude o, si hace rato que no lo usás, el último que usaste."""
+    if not datos:
+        return []
+    ultimo = max(datos, key=lambda x: x["hora"])
+    de_el = [x for x in datos if x["agente"] == "claude" and ultimo["hora"] - x["hora"] < SESION]
+    return de_el or [x for x in datos if x["agente"] == ultimo["agente"]]
 
 
 def falta(renueva: float, ahora: float | None = None) -> str:

@@ -72,6 +72,32 @@ class Limites(unittest.TestCase):
                          [("claude", "sesion", 0.0, None), ("claude", "semana", 24.0, semana)])
         self.assertEqual(limites.leer(AHORA + limites.SEMANA), [])
 
+    def test_uno_raro_no_se_lleva_al_otro(self):
+        bien = {"kind": "five_hour", "percentUsed": 80}
+        for raro in ({"percentUsed": None}, {"percentUsed": "x"}, {"percentUsed": float("nan")}, {}):
+            self.claude(json.dumps({"hora": AHORA * 1000, "limites": [dict(raro, kind="seven_day"), bien]}))
+            self.assertEqual(self.corto(limites.leer(AHORA)), [("claude", "sesion", 80.0, None)], raro)
+        self.assertEqual(limites.leer(AHORA + 6 * HORA)[0]["usado"], 0.0)  # sin fecha, a las 5 horas
+        for fecha in (AHORA * 1000, float("inf"), -5, 7):  # imposibles: sin fecha
+            self.assertIsNone(limites.limite("codex", "semana", 1, fecha, AHORA)["renueva"])
+
+    def test_el_pie_muestra_uno_solo(self):
+        def x(agente, hora_):
+            return {"agente": agente, "tipo": "sesion", "usado": 1.0, "renueva": None, "hora": hora_}
+        for claude, codex_, gana in ((AHORA, AHORA - 9, "claude"), (AHORA - 60, AHORA, "claude"),
+                                     (AHORA - 6 * HORA, AHORA, "codex"), (None, AHORA, "codex"), (AHORA, None, "claude")):
+            datos = [x(a, h) for a, h in (("claude", claude), ("codex", codex_)) if h]
+            self.assertEqual([d["agente"] for d in limites.uno(datos)], [gana])
+        self.assertEqual(limites.uno([]), [])
+
+    def test_codex_segun_la_duracion(self):
+        casos = (((ventana(1, None, None), ventana(2, None, None)), [("sesion", 1), ("semana", 2)]),
+                 ((ventana(1, 10080, None), ventana(2, None, None)), [("semana", 1)]),
+                 ((ventana(1, 43200, None), ventana(2, 300, None)), [("sesion", 2)]))
+        for (primera, segunda), queda in casos:
+            datos = limites.interpretar_codex([codex(AHORA, {"primary": primera, "secondary": segunda}).encode()])
+            self.assertEqual([(d["tipo"], d["usado"]) for d in datos], queda)
+
     def test_a_medio_escribir_vale_lo_de_antes(self):
         self.claude(json.dumps({"hora": AHORA * 1000, "limites": [{"kind": "five_hour", "percentUsed": 5}]}))
         antes = limites.leer(AHORA)
