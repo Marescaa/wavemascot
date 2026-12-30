@@ -87,7 +87,7 @@ a su terminal. Cada evento tiene su interruptor y su sonido en **Ajustes → Avi
 - **Rayita**: si querés, se achica a una línea finita cuando no hay nada que mirar (abajo).
 - **Se esconde sola** cuando hay algo en pantalla completa, o cuando hace rato que ningún chat se mueve.
 - **Lista limpia**: sacá con la × las sesiones en espera.
-- **Muestra lo que quieras**: lo que falta, lo que lleva, las tareas, la herramienta o los tokens de cada sesión que trabaja.
+- **Muestra lo que quieras**: lo que falta, lo que lleva, las tareas, la herramienta o los tokens mientras Claude trabaja.
 
 <p align="center">
   <img src="docs/capturas/es/isla-raya.png" alt="La isla achicada a una rayita arriba de la pantalla" width="760">

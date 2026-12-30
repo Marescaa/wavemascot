@@ -154,7 +154,7 @@ CONFIG_DEFECTO = {
               "pestana": False,            # sin nada que mirar se achica a una rayita contra el borde
               "ojos": True,                # los ojos de la mascota (si no, un punto de color)
               "tiempo": True,              # cómo va el turno (lo que diga "muestra"), en la pastilla
-              # De una sesión que trabaja: lo que "falta" (una estimación), lo que "lleva", sus "tareas", la
+              # En la pastilla, mientras trabaja: lo que "falta" (una estimación), lo que "lleva", sus "tareas", la
               # "herramienta" que está usando o los "tokens" del turno
               "muestra": "falta",
               "sesiones": True,            # cuántas sesiones hay, en la pastilla

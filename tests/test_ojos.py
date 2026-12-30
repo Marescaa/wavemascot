@@ -152,18 +152,14 @@ class OpcionesDeLaIsla(unittest.TestCase):
                     "herramienta": "mcp__slack__enviar", "historial": True, "agentes": 0}
         vacia = {**completa, "plan": None, "turno": 0, "herramienta": ""}
         b.eta = {"x": 30.0}
-        for muestra, grande, parte, chica in (("falta", "~30 s", 0.75, "~30 s"), ("lleva", "1:30", 0.25, "1:30"),
-                                              ("tareas", "1/4", 0.25, "1/4"), ("herramienta", "enviar", 0.25, "enviar"),
-                                              ("tokens", "42 k", 0.25, "42 k tokens")):
+        for muestra, chica in (("falta", "~30 s"), ("lleva", "1:30"), ("tareas", "1/4 tareas"),
+                               ("herramienta", "enviar"), ("tokens", "42 k tokens")):
             isla["muestra"] = muestra
-            salida = b.avance(completa)
-            self.assertEqual(salida[0], grande)
-            self.assertAlmostEqual(salida[2], parte, delta=0.01)
             b.sesiones = [completa]
             self.assertIn(chica, b.texto_chica()[0])
-            if muestra != "falta":  # sin ese dato: lo que lleva, y la barra no inventa nada
-                salida = b.avance(vacia)
-                self.assertEqual((salida[0], salida[2]), ("1:30", None), muestra)
+            if muestra != "falta":  # sin ese dato: lo que lleva
+                b.sesiones = [vacia]
+                self.assertIn("1:30", b.texto_chica()[0], muestra)
 
     def test_abierta(self):
         import barra
