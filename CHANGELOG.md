@@ -9,6 +9,13 @@ and the project uses [semantic versioning](https://semver.org/).
 
 - **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
   WaveMascot version filled in, the second the ideas discussion.
+- **A preview of the small island in Settings**, at the top of the Dynamic Island section: it changes, with a short
+  animation, as you pick what the pill shows.
+
+### Changed
+
+- With **How Claude is doing** off, the small island shows no main text (it used to say "Working" or "Waiting"):
+  the eyes or the dot already tell, and the pill shrinks to fit.
 
 ## [1.5.0] - 2026-12-29
 
