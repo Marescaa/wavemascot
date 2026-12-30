@@ -77,6 +77,30 @@ class Limites(unittest.TestCase):
                 preguntar.assert_called_once()
         self.assertEqual(limites.leer()[0]["usado"], 5)
 
+    def test_si_contesta_sin_los_limites_pregunta_otra_vez(self):
+        vacia = json.dumps({"type": "assistant", "usage_report": {"rate_limits": {"limits": None}}})
+        with mock.patch.object(limites.time, "sleep"), mock.patch.object(limites, "_correr") as correr:
+            correr.side_effect = [vacia, SALIDA]
+            self.assertEqual(len(limites.preguntar()), 3)
+            correr.side_effect = [vacia, vacia]
+            self.assertEqual(limites.preguntar(), [])
+            correr.reset_mock(side_effect=True)
+            correr.return_value = json.dumps({"type": "result", "result": "API key"})
+            self.assertEqual(limites.preguntar(), [])
+            correr.assert_called_once()
+
+    def test_reintenta_antes_si_dejo_de_contestar(self):
+        ruta, ahora = limites.archivo(), limites.time.time()
+        ruta.parent.mkdir()
+        for datos, pregunta in (({"intento": ahora - 90, "hora": ahora - 88}, False),   # contestó
+                                ({"intento": ahora - 90, "hora": ahora - 400}, True),   # la última vez no
+                                ({"intento": ahora - 90}, False)):                      # nunca
+            ruta.write_text(json.dumps(datos), encoding="utf-8")
+            with mock.patch.object(limites.threading, "Thread"):
+                self.assertEqual(limites.pedir(), pregunta, datos)
+            if pregunta:
+                limites._preguntando.release()
+
     def test_apagados_no_se_pregunta_ni_se_muestra(self):
         ruta = limites.archivo()
         ruta.parent.mkdir()

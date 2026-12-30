@@ -23,7 +23,9 @@ import mascota as m
 
 CADA = 300          # segundos entre una pregunta y la siguiente
 CADA_MIRANDO = 60   # lo mismo, con la sección Uso a la vista
+REINTENTO = 60      # lo mismo, si la última vez no contestó y antes sí
 VIEJO = 1800        # pasado este tiempo sin respuesta, no se muestra más
+PAUSA = 3           # antes de volver a preguntar, si contestó sin los límites
 ESPERA = 30         # lo que se espera a Claude Code
 TIPOS = {"session": "sesion", "weekly_all": "semana", "weekly_scoped": "modelo"}
 
@@ -65,9 +67,20 @@ def interpretar(salida: str) -> list[dict]:
 
 
 def preguntar() -> list[dict]:
+    """Pregunta, y si el informe viene sin los límites, una vez más: cuando Claude Code contesta con lo que tenía
+    guardado los manda vacíos, y mientras tanto los actualiza."""
+    salida = _correr()
+    limites = interpretar(salida)
+    if not limites and '"rate_limits"' in salida:
+        time.sleep(PAUSA)
+        limites = interpretar(_correr())
+    return limites
+
+
+def _correr() -> str:
     claude = buscar_claude()
     if not claude:
-        return []
+        return ""
     carpeta = archivo().parent  # una carpeta sin proyecto: que no lea ningún CLAUDE.md
     carpeta.mkdir(parents=True, exist_ok=True)
     entorno = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDECODE")}
@@ -75,7 +88,7 @@ def preguntar() -> list[dict]:
                         "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"],
                        stdin=subprocess.DEVNULL, capture_output=True, timeout=ESPERA, cwd=carpeta, env=entorno,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return interpretar(r.stdout.decode("utf-8"))
+    return r.stdout.decode("utf-8")
 
 
 def _cargar() -> dict:
@@ -127,8 +140,11 @@ def pedir(cada: float = CADA) -> bool:
     """Los vuelve a preguntar en un hilo, si lo que hay es más viejo que `cada`."""
     if not prendidos():
         return False
-    intento = _cargar().get("intento", 0)
-    if isinstance(intento, (int, float)) and 0 <= time.time() - intento < cada:
+    d = _cargar()
+    intento, hora_ = d.get("intento", 0), d.get("hora")
+    if hora_ and hora_ < intento:  # (si nunca los dio, como con una clave de API, no hay apuro)
+        cada = min(cada, REINTENTO)
+    if 0 <= time.time() - intento < cada:
         return False
     if not _preguntando.acquire(blocking=False):
         return False
