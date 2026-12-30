@@ -2273,7 +2273,10 @@ class Ajustes(QWidget):
         interruptor(grupo, "activa", t("Mostrar la Dynamic Island"))
         interruptor(grupo, "esconder_sin_chats", t("Esconderla si no hay ningún chat activo"),
                     t("También si está todo cerrado. Vuelve sola apenas un chat se mueve."))
-        # (dónde va ya no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
+        # (flotando, dónde va no se elige acá: se arrastra con el mouse y se pega al borde que quieras)
+        if (self.config["barra"]["donde"] == "muesca"
+                or any(ventanas.muesca(s) is not None for s in QApplication.screens())):
+            segmentos(grupo, "donde", t("Dónde va"), {"muesca": t("En la muesca"), "flotante": t("Flotando")})
         interruptor(grupo, "pestana", t("Achicarla a una rayita si no hay nada que mirar"),
                     t("Se despliega al pasarle el mouse o cuando Claude pide permiso o termina, y vuelve a ser "
                       "rayita sola."))

@@ -434,6 +434,15 @@ TEXTOS: dict[str, dict[str, str]] = {
     'Al pasar el mouse': {
         "en": 'On hover',
         "pt": 'Ao passar o mouse'},
+    'Dónde va': {
+        "en": 'Position',
+        "pt": 'Posição'},
+    'En la muesca': {
+        "en": 'Notch',
+        "pt": 'No notch'},
+    'Flotando': {
+        "en": 'Floating',
+        "pt": 'Flutuante'},
     'Cantidad de sesiones': {
         "en": 'Number of sessions',
         "pt": 'Quantidade de sessões'},

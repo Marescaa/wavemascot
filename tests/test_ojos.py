@@ -262,6 +262,130 @@ class OpcionesDeLaIsla(unittest.TestCase):
         self.assertEqual(borde, "abajo")
         self.assertAlmostEqual(k, (500 - barra.CORRIDO) / (1920 - 2 * barra.CORRIDO - 140), places=3)
 
+    def en_la_muesca(self, muesca):
+        """La isla metida en una muesca de mentira (en las pruebas la pantalla no tiene)."""
+        import barra
+        from unittest import mock
+        b = self.barra
+        for parche in (mock.patch.object(barra.ventanas, "muesca", lambda _p: muesca),
+                       mock.patch.object(b, "guardar_lugar", lambda *_a: None),
+                       mock.patch.object(b, "lugar", lambda _p: ("muesca", 0.5))):
+            parche.start()
+            self.addCleanup(parche.stop)
+        self.addCleanup(b.poner_en_muesca, None)
+        b.trabajando = False
+        b.ubicar()
+        return b
+
+    def quieta(self):
+        b = self.barra
+        b.medir()
+        for resorte in (b.r_ancho, b.r_alto):
+            resorte.fijar(resorte.objetivo)
+        return b.rect_cuerpo()
+
+    def test_en_la_muesca_nada_queda_atras_de_ella(self):
+        from PyQt6.QtCore import QPointF, QRectF
+        muesca = QRectF(300, 0, 186, 34)
+        b = self.en_la_muesca(muesca)
+        chica = self.quieta()
+        self.assertEqual(chica.height(), 34)
+        for encima in (False, True):  # chica no sobresale de la muesca de verdad, tampoco con el mouse encima
+            b.encima = encima
+            self.quieta()
+            caja = b.forma().boundingRect().translated(QPointF(b.base))
+            self.assertTrue(muesca.contains(caja), caja)
+        b.encima = False
+        b.abierta = True
+        self.addCleanup(setattr, b, "abierta", False)
+        self.assertEqual(self.quieta().height(), 34 + b.alto_abierta())
+        self.assertEqual(b.contenido().top(), 34)
+        self.assertEqual(b.contenido().height(), b.alto_abierta())
+        self.assertFalse(b.grab().isNull())
+
+    def test_en_la_muesca_los_ojos_asoman_si_claude_trabaja(self):
+        import barra
+        from PyQt6.QtCore import QPointF, QRectF
+        muesca = QRectF(300, 0, 186, 34)
+        b = self.en_la_muesca(muesca)
+        self.addCleanup(setattr, b, "trabajando", False)
+        for trabajando, alto in ((True, 34 + barra.ASOMA), (False, 34)):
+            b.trabajando = trabajando
+            self.assertEqual(self.quieta().height(), alto)
+            caja = b.forma().boundingRect().translated(QPointF(b.base))
+            self.assertGreaterEqual(caja.left(), muesca.left())  # más alta, pero nunca más ancha
+            self.assertLessEqual(caja.right(), muesca.right())
+            self.assertFalse(b.grab().isNull())
+
+    def test_el_nombre_que_asoma_rota_entre_las_que_trabajan(self):
+        import barra
+        b = self.barra
+        self.addCleanup(setattr, b, "sesiones", b.sesiones)
+        b.asomada, b.asomada_antes, b.asomada_desde, b.asomadas_vistas = ("", ""), "", -999.0, set()
+
+        def ver(ahora, *trabajan):
+            b.sesiones = [{"id": i, "titulo": "" if i == "c" else i.upper(), "proyecto": "wave",
+                           "trabajando": i in trabajan} for i in ("b", "a", "c")]
+            b.elegir_asomada(ahora)
+            return b.asomada[1]
+        vuelta = barra.SEG_ROTAR
+        self.assertEqual(ver(0, "a"), "A")
+        self.assertEqual(ver(vuelta * 3, "a"), "A")                  # una sola: no cambia
+        self.assertEqual(ver(vuelta * 3 + 1, "a", "b"), "B")         # la que recién empieza, adelante
+        self.assertEqual(ver(vuelta * 3 + 2, "a", "b"), "B")         # todavía no le toca a la otra
+        self.assertEqual(ver(vuelta * 4 + 1, "a", "b"), "A")
+        self.assertEqual(ver(vuelta * 4 + 2, "a", "b", "c"), "wave")  # sin título, el proyecto
+        self.assertEqual({ver(vuelta * n + 2, "a", "b", "c") for n in (5, 6, 7)}, {"A", "B", "wave"})
+        self.assertEqual(ver(vuelta * 7 + 3, "b"), "B")              # la que se veía terminó: pasa ya
+        self.assertEqual(ver(vuelta * 9), "B")                       # ninguna: queda mientras se esconde
+
+    def test_en_la_muesca_no_hay_rayita(self):
+        from PyQt6.QtCore import QRectF
+        b = self.en_la_muesca(QRectF(300, 0, 186, 34))
+        self.addCleanup(b.isla.__setitem__, "pestana", b.isla["pestana"])
+        b.isla["pestana"] = True
+        self.addCleanup(setattr, b, "desplegada_hasta", b.desplegada_hasta)
+        b.desplegada_hasta = 0.0
+        self.assertFalse(b.quiere_raya())
+        b.poner_en_muesca(None)
+        self.assertTrue(b.quiere_raya())
+
+    def test_fija_en_la_muesca_no_se_arrastra(self):
+        from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt
+        from PyQt6.QtGui import QMouseEvent
+        b = self.barra
+        izquierdo, nada = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+        for donde, arrastra in (("muesca", False), ("flotante", True)):
+            if donde == "muesca":
+                self.en_la_muesca(QRectF(300, 0, 186, 34))
+            else:
+                b.poner_en_muesca(None)
+                b.borde, b.k = "arriba", 0.5
+            punto = self.quieta().center()
+            lejos = punto + QPointF(0, 200)
+            b.mousePressEvent(QMouseEvent(QEvent.Type.MouseButtonPress, punto, b.mapToGlobal(punto), izquierdo,
+                                          izquierdo, nada))
+            b.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, lejos, b.mapToGlobal(lejos), izquierdo, izquierdo,
+                                         nada))
+            self.assertEqual(b.arrastrando, arrastra, donde)
+            b.apretado, b.arrastrando = None, False
+
+    def test_donde_va_lo_dice_el_ajuste(self):
+        import barra
+        from unittest import mock
+        from PyQt6.QtCore import QRectF
+        b, isla = self.barra, self.barra.isla
+        pantalla = b.pantalla_actual()
+        self.addCleanup(isla.__setitem__, "donde", isla["donde"])
+        self.addCleanup(isla.__setitem__, "lugares", isla["lugares"])
+        isla["lugares"] = {pantalla.name(): {"borde": "abajo", "k": 0.25}}
+        for donde, muesca, lugar in (("flotante", QRectF(300, 0, 186, 34), ("abajo", 0.25)),
+                                     ("muesca", QRectF(300, 0, 186, 34), ("muesca", 0.5)),
+                                     ("muesca", None, ("abajo", 0.25))):  # la MacBook cerrada: flota
+            isla["donde"] = donde
+            with mock.patch.object(barra.ventanas, "muesca", lambda _p, m=muesca: m):
+                self.assertEqual(b.lugar(pantalla), lugar)
+
     def test_lugares_guardados_se_validan(self):
         import barra
         lugares = barra.m.lugares_validos({"\\\\.\\DISPLAY1": {"borde": "abajo", "k": 2},
