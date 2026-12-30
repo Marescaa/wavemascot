@@ -19,6 +19,10 @@ Codex y Cursor.
 |:---:|:---:|
 | <img src="capturas/es/isla-chica.png" width="380" alt="La Dynamic Island cerrada"><br>**Cerrada**: los ojos, lo que falta, sesiones y agentes | <img src="capturas/es/isla-abierta.png" width="380" alt="La Dynamic Island abierta"><br>**Abierta**: cada sesión, cómo va y tu uso |
 
+**Lisa, si no querés el vidrio**
+
+<img src="capturas/es/isla-lisa.png" width="640" alt="La isla lisa en sus diez colores: cinco para el tema oscuro y cinco para el claro">
+
 **Permitir o denegar**
 
 <img src="capturas/es/isla-permiso.png" width="640" alt="La isla pidiendo permiso para npm install, con los botones Denegar y Permitir">

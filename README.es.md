@@ -49,14 +49,14 @@ espera. Al lado, cuánto falta y cuántas sesiones hay abiertas. Le pasás el mo
 </p>
 
 <p align="center">
-  <img src="docs/capturas/es/isla-abierta.png" alt="La isla abierta: cuatro sesiones, de Claude Code, Codex y Cursor, con barras de progreso y el uso" width="760"><br>
+  <img src="docs/capturas/es/isla-abierta.png" alt="La isla abierta: cuatro sesiones, de Claude Code, Codex y Cursor, con barras de progreso y los límites del plan" width="760"><br>
   <b>Cada sesión</b><br>
   <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a ese chat.</sub>
 </p>
 
-Al pie, cuánto usaste de la sesión y de la semana de tu plan y cuándo se renuevan (o tus tokens de las últimas
-5 horas y 7 días, si no hay límites para mostrar). El engranaje abre los ajustes. En Windows el vidrio desenfoca de
-verdad lo que hay atrás.
+**Al pie están los límites de tu plan**: cuánto usaste de la sesión y de la semana, y cuándo se renuevan. Son los números
+oficiales, de Claude o de Codex, leídos en tu compu. Si no hay límites para mostrar, ves tus tokens de las últimas 5 horas y
+7 días. El engranaje abre los ajustes.
 
 ## Permitir o denegar desde la isla
 
@@ -88,12 +88,23 @@ a su terminal. Cada evento tiene su interruptor y su sonido en **Ajustes → Avi
 - **Rayita**: si querés, se achica a una línea finita cuando no hay nada que mirar (abajo).
 - **Se esconde sola** cuando hay algo en pantalla completa, o cuando hace rato que ningún chat se mueve.
 - **Lista limpia**: sacá con la × las sesiones en espera.
-- **De vidrio o lisa**: el vidrio, o un color parejo sin brillos. Cinco oscuros y cinco para el tema claro.
-- **Muestra lo que quieras**: lo que falta, lo que lleva, las tareas, la herramienta o los tokens mientras Claude trabaja.
 
 <p align="center">
   <img src="docs/capturas/es/isla-raya.png" alt="La isla achicada a una rayita arriba de la pantalla" width="760">
 </p>
+
+## Hacela tuya
+
+- **De vidrio o lisa**: un vidrio que en Windows desenfoca de verdad lo que hay atrás, o un color parejo, sin brillos. Hay cinco
+  colores oscuros, y cinco claros para el tema claro.
+- **Qué muestra la pastilla mientras Claude trabaja**: lo que falta, lo que lleva, las tareas hechas, la herramienta en uso o los
+  tokens. O nada, solo los ojos.
+
+<p align="center">
+  <img src="docs/capturas/es/isla-lisa.png" alt="La isla lisa en sus diez colores: cinco para el tema oscuro y cinco para el claro" width="640">
+</p>
+
+Todo se elige en **Ajustes → Dynamic Island**, con una vista previa que cambia en el momento.
 
 ## Tu semana con Claude
 
@@ -171,12 +182,12 @@ Hacé clic en el **ícono de Wave** (junto al reloj en Windows y Linux, en la ba
 engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guarda solo.
 
 <p align="center">
-  <img src="docs/capturas/es/ajustes-isla.png" alt="Ajustes de la Dynamic Island con sus opciones" width="820"><br>
+  <img src="docs/capturas/es/ajustes-isla.png" alt="Ajustes de la Dynamic Island, con la vista previa y tres pestañas: Aspecto, Qué muestra y Comportamiento" width="820"><br>
   <b>Dynamic Island</b>
 </p>
 
 <p align="center">
-  <img src="docs/capturas/es/ajustes-uso.png" alt="Sección Uso: curva de tokens, modelos, sesiones, tiempo trabajado, caché y proyectos" width="820"><br>
+  <img src="docs/capturas/es/ajustes-uso.png" alt="Sección Uso: los límites del plan, curva de tokens, modelos, sesiones, tiempo trabajado, caché y proyectos" width="820"><br>
   <b>Uso</b>
 </p>
 
@@ -286,10 +297,31 @@ enfocada, evento apagado…). Con el ícono de Wave → **Probar aviso** se fuer
 
 </details>
 
+<details>
+<summary><b>No veo los límites de mi plan</b></summary>
+
+<br>
+
+Aparecen después de la primera respuesta de Claude en un chat **nuevo**: los que ya tenías abiertos al instalar o actualizar no
+cuentan. También hace falta un Claude Code reciente. Los de Codex salen de tus chats de la última semana. Cursor no los deja en
+tu compu.
+
+</details>
+
+<details>
+<summary><b>¿Cómo la desinstalo?</b></summary>
+
+<br>
+
+**Ajustes → General → Desinstalar**, abajo de todo. Saca la app y solo sus hooks, deja los tuyos como estaban y te pregunta si
+también borrás tus ajustes y estadísticas. [Otras formas →](docs/install.es.md#desinstalación)
+
+</details>
+
 ## Contribuir
 
 **¿Tenés una idea?** Contámela en [What should WaveMascot do next?](../../discussions/40) (podés escribir en español) y
-votá las que te gusten. **¿Encontraste un error?** [Abrí un issue](../../issues/new/choose). Los dos accesos están también en los ajustes, arriba de General. Las preguntas van a
+votá las que te gusten. **¿Encontraste un error?** [Abrí un issue](../../issues/new/choose). En los ajustes hay un acceso a cada cosa, arriba de General. Las preguntas van a
 [Discussions](../../discussions). Los
 pull requests son bienvenidos, en español, inglés o portugués: mirá [CONTRIBUTING.md](CONTRIBUTING.md). Las imágenes
 del README las dibuja la app misma con [`tools/capturas.py`](tools/capturas.py), con sesiones inventadas en vez de las
