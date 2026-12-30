@@ -23,6 +23,7 @@ TRADUCEN = {"t", "seccion", "ayuda", "opcion", "Fila", "Desplegable", "Cifra"}
 # Tablas cuyos valores se traducen donde se usan: (archivo, nombre, cómo sacar el texto de cada valor)
 TABLAS = [
     ("ajustes.py", "NOMBRES_ESTADO", None), ("ajustes.py", "PAGINAS", 0),
+    ("ajustes.py", "ENLACES", 0), ("ajustes.py", "ENLACES", 2),
     ("ajustes.py", "VESTUARIO", None), ("ajustes.py", "NOMBRES_ESQUINA", None),
     ("ajustes.py", "NOMBRES_TAMANO", None), ("ajustes.py", "AUTOMATICO", None), ("ajustes.py", "EJEMPLO", None),
     ("ajustes.py", "RESUMEN_EJEMPLO", None), ("mascota.py", "ESTADOS", "mensaje"), ("mascota.py", "BOTONES", None),

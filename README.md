@@ -282,7 +282,8 @@ focused terminal, event turned off…). Wave's icon → **Test notice** forces o
 
 ## Contributing
 
-Questions and ideas go to [Discussions](../../discussions), bugs to [Issues](../../issues/new/choose). Pull requests
+**Got an idea?** Tell me in [What should WaveMascot do next?](../../discussions/40), and upvote the ones you like.
+**Found a bug?** [Open an issue](../../issues/new/choose). Questions go to [Discussions](../../discussions). Pull requests
 are welcome, in English, Spanish or Portuguese: see [CONTRIBUTING.md](CONTRIBUTING.md). The README images are drawn
 by the app itself with [`tools/capturas.py`](tools/capturas.py), using made-up sessions instead of yours.
 

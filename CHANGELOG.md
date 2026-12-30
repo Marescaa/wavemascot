@@ -3,6 +3,13 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
+  WaveMascot version filled in, the second the ideas discussion.
+
 ## [1.5.0] - 2026-12-29
 
 WaveMascot now runs on Linux, follows Codex and Cursor too, and no longer sends anything outside your computer.

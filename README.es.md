@@ -283,7 +283,9 @@ enfocada, evento apagado…). Con el ícono de Wave → **Probar aviso** se fuer
 
 ## Contribuir
 
-Las preguntas e ideas van a [Discussions](../../discussions) y los errores a [Issues](../../issues/new/choose). Los
+**¿Tenés una idea?** Contámela en [What should WaveMascot do next?](../../discussions/40) (podés escribir en español) y
+votá las que te gusten. **¿Encontraste un error?** [Abrí un issue](../../issues/new/choose). Las preguntas van a
+[Discussions](../../discussions). Los
 pull requests son bienvenidos, en español, inglés o portugués: mirá [CONTRIBUTING.md](CONTRIBUTING.md). Las imágenes
 del README las dibuja la app misma con [`tools/capturas.py`](tools/capturas.py), con sesiones inventadas en vez de las
 tuyas.
