@@ -171,6 +171,54 @@ class OpcionesDeLaIsla(unittest.TestCase):
         b.r_ancho.fijar(140.0)
         self.assertLess(b.x() + b.rect_cuerpo().left() - area.left(), 20)  # la pastilla queda en la esquina
 
+    def test_arrastrada_sigue_al_mouse_contra_la_barra_de_menus(self):
+        """macOS no deja que la ventana pase por encima de la barra de menús: aunque la empuje para abajo, el cuerpo
+        sigue centrado en el mouse, y al soltarla sale de donde se veía."""
+        from unittest import mock
+        import animacion
+        import ventanas
+        from PyQt6.QtCore import QPointF
+        b, techo = self.barra, 34
+        b.ubicar()
+        with mock.patch.object(b, "isVisible", return_value=True), mock.patch.object(b, "guardar_lugar"), \
+                mock.patch.object(animacion, "_reducir", False), \
+                mock.patch.object(ventanas, "techo_real", side_effect=lambda v: max(techo, v.pos().y())):
+            b.empezar_arrastre(QPointF(400, 300))
+            b.r_dx.fijar(0.0)
+            b.r_dy.fijar(0.0)
+            for y in (60, 200, 500):
+                b.arrastrar(QPointF(400, y))
+                centro = QPointF(b.pos()) + b.rect_cuerpo().center()
+                self.assertGreaterEqual(b.pos().y(), techo)
+                self.assertAlmostEqual(centro.x(), 400, delta=1)
+                self.assertAlmostEqual(centro.y(), y, delta=1)
+            b.arrastrar(QPointF(400, 60))
+            b.soltar(QPointF(400, 60))
+            centro = QPointF(b.pos()) + b.rect_cuerpo().center()
+            self.assertAlmostEqual(centro.y(), 60, delta=2)
+
+    def test_lo_transparente_deja_pasar_el_mouse(self):
+        """En macOS la ventana entera recibe los clics: solo los tiene que recibir con el mouse sobre el cuerpo o
+        mientras se la aprieta."""
+        from unittest import mock
+        import barra
+        import ventanas
+        from PyQt6.QtCore import QPoint, QPointF
+        b = self.barra
+        b.ubicar()
+        cuerpo = b.mapToGlobal(b.rect_cuerpo().center().toPoint())
+        vacio = b.mapToGlobal(QPoint(b.width() // 2, b.height() // 2))
+        with mock.patch.object(b, "isVisible", return_value=True), \
+                mock.patch.object(ventanas, "ve_el_mouse_afuera", return_value=True), \
+                mock.patch.object(ventanas, "dejar_pasar_mouse") as dejar, \
+                mock.patch.object(barra.QCursor, "pos") as pos:
+            for donde, apretado, pasa in ((vacio, None, True), (cuerpo, None, False),
+                                          (vacio, (QPointF(), QPointF()), False)):
+                pos.return_value, b.apretado = donde, apretado
+                b.revisar_encima()
+                dejar.assert_called_with(b, pasa)
+        b.apretado = None
+
     def test_en_cualquier_borde_no_se_sale_de_la_pantalla(self):
         """Arrastrada a cualquier borde y a cualquier altura: chica, abierta o rayita, queda entera en la
         pantalla y pegada a ese borde."""

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -527,7 +528,7 @@ def sin_gestor(ventana) -> None:
 
 def recibir_mouse_en(ventana, cajas: list) -> None:
     """Linux: solo esas cajas (QRectF, en coordenadas de la ventana) reciben el mouse; lo transparente lo deja
-    pasar. En Windows y macOS ya es así."""
+    pasar. En Windows ya es así; en macOS lo hace dejar_pasar_mouse."""
     if not _en_x11() or ventana.recorte() is not None:
         # La que se achica no necesita zona, y no se pueden mezclar: XWayland (desde la 24.1) sí se la pasa a Sway,
         # y mientras la ventana cambia de tamaño queda corrida y el mouse "se va" con el puntero encima.
@@ -543,6 +544,50 @@ def recibir_mouse_en(ventana, cajas: list) -> None:
     if getattr(ventana, "_zona_del_mouse", None) != clave:
         ventana._zona_del_mouse = clave
         _seguro(lambda: linux.recibir_mouse_en(clave[0], fisicas), None)
+
+
+def dejar_pasar_mouse(ventana, pasar: bool) -> None:
+    """macOS: con pasar=True los clics van a lo que hay detrás de la ventana. Ahí lo transparente también recibe el
+    mouse, así que la isla lo prende cuando el puntero no está sobre su cuerpo."""
+    if not ES_MAC:
+        return
+    from PyQt6.QtGui import QGuiApplication
+
+    if QGuiApplication.platformName() != "cocoa":  # (en las pruebas winId no es una vista de macOS)
+        return
+    clave = (int(ventana.winId()), pasar)
+    if getattr(ventana, "_deja_pasar_mouse", None) == clave:
+        return
+
+    def ajustar():
+        with _Pileta():
+            nativa = _enviar(ctypes.c_void_p(clave[0]), "window")
+            if nativa:
+                _enviar(nativa, "setIgnoresMouseEvents:", pasar, tipo=None, tipos=(ctypes.c_bool,))
+                ventana._deja_pasar_mouse = clave
+
+    _seguro(ajustar, None)
+
+
+def techo_real(ventana) -> int | None:
+    """macOS: dónde quedó de verdad el borde de arriba de la ventana (en las coordenadas de Qt). No la deja pasar por
+    encima de la barra de menús, y Qt puede creer que sí se movió. None en los demás sistemas."""
+    if not ES_MAC:
+        return None
+    from PyQt6.QtGui import QGuiApplication
+
+    if QGuiApplication.platformName() != "cocoa":
+        return None
+
+    def medir():
+        with _Pileta():
+            nativa = _enviar(ctypes.c_void_p(int(ventana.winId())), "window")
+            if not nativa:
+                return None
+            r = _enviar(nativa, "frame", tipo=_CGRect)
+            return round(QGuiApplication.primaryScreen().geometry().height() - r.origin.y - r.size.height)
+
+    return _seguro(medir, None)
 
 
 def preparar_icono(atender) -> None:
@@ -670,7 +715,10 @@ def _enviar(objeto, selector: str, *args, tipo=ctypes.c_void_p, tipos=()):
     clave = (tipo, tipos)
     if clave not in b["firmas"]:
         prototipo = ctypes.CFUNCTYPE(tipo, ctypes.c_void_p, ctypes.c_void_p, *tipos)
-        b["firmas"][clave] = prototipo(("objc_msgSend", b["objc"]))
+        # En las Mac con Intel, lo que devuelve una estructura grande (un CGRect) va por otra función.
+        grande = isinstance(tipo, type) and issubclass(tipo, ctypes.Structure) and ctypes.sizeof(tipo) > 16
+        funcion = "objc_msgSend_stret" if grande and platform.machine() == "x86_64" else "objc_msgSend"
+        b["firmas"][clave] = prototipo((funcion, b["objc"]))
     return b["firmas"][clave](objeto, _selector(selector), *args)
 
 

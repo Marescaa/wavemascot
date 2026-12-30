@@ -1,7 +1,7 @@
 """Una ventana que en la pantalla ocupa menos de lo que cree, para los compositores que no respetan lo transparente.
 
-La isla y la mascota tienen una ventana más grande que lo que dibujan. En Windows, macOS, GNOME y KDE el mouse atraviesa
-la parte vacía. Sway y los demás compositores hechos con wlroots (y Hyprland) no miran la zona de mouse de las ventanas
+La isla y la mascota tienen una ventana más grande que lo que dibujan. En Windows, GNOME y KDE el mouse atraviesa la
+parte vacía (en macOS, la isla lo pide con ventanas.dejar_pasar_mouse). Sway y los demás compositores hechos con wlroots (y Hyprland) no miran la zona de mouse de las ventanas
 de XWayland: ese lugar vacío se comería los clics de lo que hay atrás. Ahí la ventana de verdad se achica a lo que se ve
 (recortar), y para el resto del código sigue siendo la grande: mismo tamaño, mismas coordenadas.
 

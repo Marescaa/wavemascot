@@ -359,6 +359,7 @@ class Barra(VentanaAjustada, QWidget):
         self.r_raya = animacion.Resorte(self, 0.0, 0.30, 1.0, al_paso=repintar)
         # Lo que le falta a la ventana para llegar a donde va: al soltarla se desliza (y rebota apenas) hasta
         # el borde, y al levantarla se acomoda debajo del mouse.
+        self.empujada = 0                      # cuánto más abajo de lo pedido la dejó macOS (ver colocar)
         self.r_dx = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
         self.r_dy = animacion.Resorte(self, 0.0, 0.34, 0.74, al_paso=self.colocar)
 
@@ -492,6 +493,12 @@ class Barra(VentanaAjustada, QWidget):
             self.move(destino)
             if self.vidrio and self.isVisible():
                 self.seguir_vidrio(forzar=True)
+        # macOS no la deja pasar por encima de la barra de menús: lo que la haya empujado para abajo se le descuenta
+        # al cuerpo adentro de la ventana (rect_cuerpo), así se ve donde tiene que estar.
+        techo = ventanas.techo_real(self) if self.isVisible() else None
+        self.empujada = 0 if techo is None else max(0, techo - destino.y())
+        if self.empujada:
+            self.move(destino.x(), techo)  # que Qt sepa dónde quedó: de ahí salen las coordenadas del mouse
         self.repintar()
 
     def pantalla_nueva(self, pantalla) -> None:
@@ -556,6 +563,7 @@ class Barra(VentanaAjustada, QWidget):
         pantalla = QGuiApplication.screenAt(cursor.toPoint()) or self.pantalla_actual()
         cuerpo = self.rect_cuerpo().translated(QPointF(self.pos()))  # donde se ve ahora, en la pantalla
         self.arrastrando = False
+        self.empujada = 0  # (ya está contada en cuerpo; colocar la vuelve a medir)
         if not pantalla:
             self.ubicar()
             return
@@ -1191,10 +1199,10 @@ class Barra(VentanaAjustada, QWidget):
     def rect_cuerpo(self) -> QRectF:
         w, h = self.r_ancho.x, self.r_alto.x
         if self.arrastrando:  # la lleva el mouse, por el medio
-            return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+            return QRectF((self.width() - w) / 2, (self.height() - h) / 2 - self.empujada, w, h)
         separacion = ARRIBA + (PEGADA - ARRIBA) * min(1.0, max(0.0, self.r_raya.x))  # la rayita, contra el borde
         punto = lugar_cuerpo(self.borde, self.k, self.width(), self.height(), w, h, separacion)
-        return QRectF(punto.x(), punto.y(), w, h)
+        return QRectF(punto.x(), punto.y() - self.empujada, w, h)
 
     def hacia_el_borde(self, r: QRectF, cuanto: float) -> QRectF:
         """El rectángulo estirado hasta el borde de la pantalla donde está pegada (más `cuanto` a los otros
@@ -1223,6 +1231,8 @@ class Barra(VentanaAjustada, QWidget):
             self.cursor = QPointF(self.mapFromGlobal(QCursor.pos()))
         else:
             self.cursor = QPointF(-999, -999)
+        ventanas.dejar_pasar_mouse(self, not (self.apretado or self.arrastrando or any(
+            zona.contains(self.cursor) for zona in self.zona_del_mouse())))
         if self.raya and not self.encima and not self.arrastrando:
             # La rayita se despliega si el mouse se queda un momento encima (o contra el borde), no al pasar de
             # largo camino a las pestañas del navegador.
