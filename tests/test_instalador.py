@@ -6,6 +6,7 @@ import json
 import os
 import plistlib
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -230,6 +231,89 @@ class Instalador(unittest.TestCase):
         self.assertIn("ajustes.py", texto)
         self.desinstalar()
         self.assertFalse(comando.exists())
+
+    def test_complemento_de_los_limites(self):
+        self.escribir(AJENOS)
+        ajena = self.claude / "skills" / "mia" / "SKILL.md"
+        ajena.parent.mkdir(parents=True)
+        ajena.write_text("hola", encoding="utf-8")
+        self.instalar()
+        self.instalar()  # actualizar
+        carpeta = self.claude / "skills" / instalador.COMPLEMENTO
+        self.assertEqual({x.relative_to(carpeta).as_posix() for x in carpeta.rglob("*") if x.is_file()},
+                         {".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/register.js"})
+        self.assertEqual(json.loads((carpeta / ".claude-plugin" / "plugin.json").read_text())["name"], carpeta.name)
+        codigo = (carpeta / "hooks" / "register.js").read_text(encoding="utf-8")
+        self.assertIn(json.dumps((Path.home() / ".wavemascot" / "cache" / "limites-claude.json").as_posix()), codigo)
+        self.desinstalar()
+        self.assertFalse(carpeta.exists())
+        self.assertTrue(ajena.exists())
+
+    def test_complemento_cortado_se_repara(self):
+        carpeta = self.claude / "skills" / instalador.COMPLEMENTO
+        for falta in ("hooks/register.js", ".claude-plugin/plugin.json"):
+            self.instalar()
+            entero = (carpeta / falta).read_text(encoding="utf-8")
+            (carpeta / falta).write_text("", encoding="utf-8")
+            self.instalar()
+            self.assertEqual((carpeta / falta).read_text(encoding="utf-8"), entero)
+            (carpeta / falta).unlink()
+            self.desinstalar()
+            self.assertFalse(carpeta.exists())
+            self.destino.mkdir(parents=True, exist_ok=True)
+
+    def test_no_toca_carpetas_ajenas_que_se_parecen(self):
+        carpeta = self.claude / "skills" / instalador.COMPLEMENTO
+        casos = ({"hooks/hooks.json": '{"hooks": {"Stop": []}}'},
+                 {".claude-plugin/plugin.json": '{"description": "for WaveMascot"}', "SKILL.md": "mia"},
+                 {".claude-plugin/plugin.json": '{"name": "WaveMascot-Limits"}', "SKILL.md": "mia"},
+                 {"hooks/register.js": "// lee ~/.wavemascot"})
+        for caso in casos:
+            for nombre, texto in caso.items():
+                (carpeta / nombre).parent.mkdir(parents=True, exist_ok=True)
+                (carpeta / nombre).write_text(texto, encoding="utf-8")
+            instalador.crear_complemento(self.claude)
+            instalador.quitar_complemento(self.claude)
+            quedan = {x.relative_to(carpeta).as_posix(): x.read_text(encoding="utf-8")
+                      for x in carpeta.rglob("*") if x.is_file()}
+            self.assertEqual(quedan, caso)
+            shutil.rmtree(carpeta)
+
+    def test_complemento_escrito_por_la_mitad_se_repara(self):
+        archivos = instalador.archivos_complemento(self.claude)
+        for ruta, entero in archivos.items():
+            instalador.crear_complemento(self.claude)
+            ruta.write_text(entero[:12], encoding="utf-8")
+            instalador.crear_complemento(self.claude)
+            self.assertEqual(ruta.read_text(encoding="utf-8"), entero)
+        instalador.quitar_complemento(self.claude)
+        self.assertFalse((self.claude / "skills").exists())
+
+    def test_desinstalar_no_borra_un_enlace_a_las_skills(self):
+        otras = self.claude.parent / "mis-skills"
+        (otras / "mia").mkdir(parents=True)
+        self.claude.mkdir(exist_ok=True)
+        enlace = self.claude / "skills"
+        if os.name == "nt":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(enlace), str(otras)], check=True, capture_output=True)
+        else:
+            enlace.symlink_to(otras, target_is_directory=True)
+        instalador.crear_complemento(self.claude)
+        self.assertTrue((otras / instalador.COMPLEMENTO).is_dir())
+        instalador.quitar_complemento(self.claude)
+        self.assertEqual([x.name for x in enlace.iterdir()], ["mia"])
+        (otras / "mia").rmdir()  # y aunque del otro lado no quede nada, el enlace es del usuario
+        instalador.crear_complemento(self.claude)
+        instalador.quitar_complemento(self.claude)
+        self.assertTrue(enlace.is_dir())
+
+    def test_no_pisa_un_complemento_ajeno_con_ese_nombre(self):
+        otro = self.claude / "skills" / instalador.COMPLEMENTO / "hooks" / "register.js"
+        otro.parent.mkdir(parents=True)
+        otro.write_text("// de otra persona", encoding="utf-8")
+        self.instalar()
+        self.desinstalar()
+        self.assertEqual(otro.read_text(encoding="utf-8"), "// de otra persona")
 
     def test_no_pisa_un_comando_mascota_propio(self):
         comando = self.claude / "commands" / "wavemascot.md"

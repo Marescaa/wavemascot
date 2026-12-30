@@ -54,7 +54,8 @@ estimated time left and how many sessions are open. Hover it and it stretches op
   <sub>Title, project, tokens, task-list progress, the tool in use and a progress bar. Click one to jump to that chat.</sub>
 </p>
 
-At the bottom, your tokens for the last 5 hours and 7 days. The gear opens the settings. On Windows the glass really
+At the bottom, how much of your plan's session and week you've used and when they reset (or your tokens for the last
+5 hours and 7 days, if there are no limits to show). The gear opens the settings. On Windows the glass really
 blurs what's behind it.
 
 ## Allow or deny from the island
@@ -194,7 +195,7 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
 | **Do not disturb** | Mutes every notice until you turn it off |
 | Alerts | Who alerts you (mascot, island or both), volume, and per event: screen and sound. In Advanced, how long a permission waits |
 | Dynamic Island | Show it, thin line, open on hover or click, eyes, time left, sessions, usage, permissions and the glass |
-| Usage | Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
+| Usage | Your Claude and Codex plans' session and weekly limits. Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
 | Projects | Your repositories: branches, worktrees and what's still to be pushed. Can be turned off |
 | Mascot | Show it or not, its style, color and corner |
 | General | Language, theme, open at startup, what it's connected to, updates |
@@ -213,8 +214,10 @@ off: **Settings → Mascot**. [See it →](docs/README.md#the-mascot)
 ## Privacy
 
 **WaveMascot never sends your data anywhere.** There's no account, no server and no telemetry. The island, the summaries
-and Usage are read on your computer from the files Claude Code, Codex and Cursor already keep on your disk; they're
-estimates from those files, not your account's official limits.
+and Usage are read on your computer from the files Claude Code, Codex and Cursor already keep on your disk. The token
+counts are estimates from those files. Your plan's limits are the official ones, as Claude Code and Codex last received
+them: a small plugin the installer adds (`~/.claude/skills/wavemascot-limits`) saves Claude Code's, with no requests and no
+tokens. It needs a recent Claude Code; Cursor doesn't keep its limits on your computer.
 
 It uses the internet for just two things:
 
@@ -233,7 +236,7 @@ The code is all here if you want to check.
 Through its [hooks](https://docs.claude.com/en/docs/claude-code/hooks). The installer adds a few entries to
 `~/.claude/settings.json` and, if you use Codex, to `~/.codex/hooks.json` (with a backup first, and without touching
 yours), and they call WaveMascot when a chat finishes, needs something, a sub-agent ends or it hits a limit. Uninstalling
-removes only those entries. The Dynamic Island also reads the session files in `~/.claude/projects` and
+removes only those entries and the small plugin that saves your plan's limits. The Dynamic Island also reads the session files in `~/.claude/projects` and
 `~/.codex/sessions`.
 
 </details>

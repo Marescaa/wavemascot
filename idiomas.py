@@ -295,6 +295,16 @@ TEXTOS: dict[str, dict[str, str]] = {
     "hooks de la mascota quitados de {ruta} (backup: {copia})": {
         "en": "mascot hooks removed from {ruta} (backup: {copia})",
         "pt": "hooks do mascote removidos de {ruta} (backup: {copia})"},
+    "ya existe una carpeta tuya en {ruta}: no la toco": {
+        "en": "you already have your own folder in {ruta}: leaving it alone",
+        "pt": "você já tem uma pasta sua em {ruta}: não vou mexer nela"},
+    "límites del plan de Claude en la isla (desde la próxima sesión)": {
+        "en": "your Claude plan's limits on the island (from the next session)",
+        "pt": "limites do plano do Claude na ilha (a partir da próxima sessão)"},
+    "no se pudieron conectar los límites del plan: {error}": {
+        "en": "couldn't connect your plan's limits: {error}", "pt": "não foi possível conectar os limites do plano: {error}"},
+    "no se pudo quitar el complemento de los límites: {error}": {
+        "en": "couldn't remove the limits plugin: {error}", "pt": "não foi possível remover o complemento dos limites: {error}"},
     "comando /wavemascot borrado": {"en": "/wavemascot command deleted", "pt": "comando /wavemascot apagado"},
     "repuesto el acceso directo que había antes: {nombre}": {"en": "restored the shortcut that was there before: {nombre}",
                                                              "pt": "restaurado o atalho que existia antes: {nombre}"},
@@ -413,6 +423,11 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": "Últimos 7 dias"},
     "1 mes": {"en": "1 month", "pt": "1 mês"},
     "5 h": {"en": "5 h", "pt": "5 h"},
+    "Sesión": {"en": "Session", "pt": "Sessão"},
+    "Semana": {"en": "Week", "pt": "Semana"},
+    "Sesión actual": {"en": "Current session", "pt": "Sessão atual"},
+    "Límite semanal": {"en": "Weekly limit", "pt": "Limite semanal"},
+    "Se renueva en {falta}": {"en": "Resets in {falta}", "pt": "Renova em {falta}"},
     "6 meses": {"en": "6 months", "pt": "6 meses"},
     "7 días": {"en": "7 days", "pt": "7 dias"},
     "Claude trabajando": {"en": "Claude working", "pt": "Claude trabalhando"},

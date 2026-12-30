@@ -2680,6 +2680,7 @@ class Ajustes(QWidget):
 
     def pagina_uso(self) -> QWidget:
         pagina, caja = self.hoja()
+        caja.setContentsMargins(0, 4, 14, 6)  # justa: con los límites arriba entra entera en la ventana de siempre
         self.seg_lapso = Segmentos({clave: t(texto) for clave, texto in paneles.BOTON_LAPSO.items()}, suave=True)
         self.seg_lapso.elegir(self.config["uso"]["lapso"], animar=False)
         self.seg_lapso.elegido.connect(self.cambiar_lapso)
@@ -2694,7 +2695,7 @@ class Ajustes(QWidget):
         grupo = Grupo()
         grupo.agregar(fila)
         margen = QHBoxLayout()  # al ras de las tarjetas, que tienen su sombra adentro
-        margen.setContentsMargins(paneles.SOMBRA, 8, paneles.SOMBRA, paneles.SOMBRA)
+        margen.setContentsMargins(paneles.SOMBRA, 2, paneles.SOMBRA, paneles.SOMBRA)
         margen.addWidget(grupo)
         caja.addLayout(margen)
         caja.addStretch(1)

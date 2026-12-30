@@ -156,6 +156,8 @@ menu de aplicativos, pela engrenagem da ilha ou com `/wavemascot`.
   `~/.codex/hooks.json`. O que você já tinha nesses arquivos não é alterado, e antes de mudá-los é salva uma cópia de
   segurança.
 - **Cria o comando `/wavemascot`**, que abre as configurações pelo Claude Code.
+- **Adiciona um pequeno complemento do Claude Code** em `~/.claude/skills/wavemascot-limits`: ele anota os limites do seu
+  plano, que o Claude Code já tem, para a ilha mostrar. Não faz pedidos nem gasta tokens.
 - **Coloca o ícone do Wave ao lado do relógio** (Windows, Linux) ou **na barra de menus** (Mac, como item de início)
   toda vez que você liga o computador.
 
@@ -178,7 +180,7 @@ Não pede permissões de administrador e, se você desinstalar, tudo volta a fic
   `~/.local/share/WaveMascot/WaveMascot desinstalar`. Pelo código-fonte: `./uninstall.sh`.
 
 A desinstalação fecha o mascote, remove **só os hooks dele** de `~/.claude/settings.json` e `~/.codex/hooks.json` (com
-backup antes; os seus ficam exatamente como estavam) e apaga o `/wavemascot`, os atalhos e o programa. Suas configurações em
+backup antes; os seus ficam exatamente como estavam) e apaga o `/wavemascot`, o complemento dos limites, os atalhos e o programa. Suas configurações em
 `~/.wavemascot` são mantidas; para apagá-las também: `uninstall.ps1 -DeleteSettings` ou
 `uninstall.sh --delete-settings`.
 

@@ -16,9 +16,11 @@ from __future__ import annotations
 import math
 import os
 import threading
+import time
 from datetime import datetime, timedelta
 
 import estadisticas
+import limites
 import mascota as m
 import seguimiento
 from animacion import Resorte, mezcla
@@ -111,6 +113,23 @@ def duracion(segundos: float) -> str:
 def cambio(ahora: float, antes: float) -> float | None:
     """Cuánto cambió contra el período anterior (0.16 = +16 %), o None si no hay con qué comparar."""
     return (ahora - antes) / antes if antes else None
+
+
+def hace(cuando: float | None) -> str:
+    if not cuando:
+        return ""
+    s = max(0, time.time() - cuando)
+    if s < 60:
+        return t("recién")
+    if s < 3600:
+        tiempo = f"{int(s // 60)} min"
+    elif s < 86400:
+        tiempo = f"{int(s // 3600)} h"
+    elif s < 86400 * 60:
+        tiempo = t("{n} d", n=int(s // 86400))
+    else:
+        tiempo = t("{n} meses", n=int(s // (86400 * 30)))
+    return t("hace {tiempo}", tiempo=tiempo)
 
 
 def tope(x: float) -> float:
@@ -207,7 +226,7 @@ class Area(TarjetaSuave):
     """La tarjeta grande: la cifra y una curva suave con el área fundiéndose hacia abajo. Al cambiar de lapso una
     curva se transforma en la otra; al pasar el mouse, un punto la recorre y dice cuánto hubo ahí."""
 
-    def __init__(self, alto: int = 344):
+    def __init__(self, alto: int = 336):
         super().__init__(alto)
         self.textos: dict = {}
         self.previos: dict | None = None
@@ -453,7 +472,7 @@ class Dona(TarjetaSuave):
     ARRIBA = 28
     FILA = 21
 
-    def __init__(self, titulo: str, alto: int = 288):
+    def __init__(self, titulo: str, alto: int = 280):
         super().__init__(alto)
         self.nombre = titulo
         self.items: list[tuple[str, float]] = []
@@ -658,6 +677,59 @@ class Filas(TarjetaSuave):
         p.setOpacity(1.0)
 
 
+class Limites(TarjetaSuave):
+    """Lo usado del plan: la sesión de 5 horas y la semana, una columna cada una (y otras dos con Codex). Finita: entra
+    arriba de todo sin empujar el resto fuera de la ventana."""
+
+    VIEJO = 1800  # pasados estos segundos sin una respuesta, dice de cuándo es
+
+    def __init__(self, alto: int = 100):
+        super().__init__(alto)
+        self.datos: list[dict] = []
+        self.hide()  # hasta que se sepan (con una clave de API no hay límites)
+
+    def poner(self, datos: list[dict]) -> None:
+        self.datos = datos
+        self.setVisible(bool(datos))
+        self.llegaron_datos()
+
+    def nombre(self, d: dict) -> str:
+        if any(x["agente"] == "codex" for x in self.datos):  # más columnas: nombres cortos
+            return f"{d['agente'].capitalize()} · {t('Sesión') if d['tipo'] == 'sesion' else t('Semana')}"
+        return t("Sesión actual") if d["tipo"] == "sesion" else t("Límite semanal")
+
+    def renueva(self, d: dict, fm: QFontMetricsF, ancho: float) -> str:
+        """Cuándo se renueva y, si el dato quedó viejo, de cuándo es: lo más largo que entre."""
+        viejo = hace(d["hora"]) if time.time() - d["hora"] > self.VIEJO else ""
+        if not d["renueva"]:
+            return viejo
+        falta = limites.falta(d["renueva"])
+        corto = t("Se renueva en {falta}", falta=falta)
+        opciones = [f"{corto} · {viejo or limites.hora(d['renueva'])}", corto, falta]
+        return next((x for x in opciones if fm.horizontalAdvance(x) <= ancho), falta)
+
+    def pintar(self, p: QPainter, r: QRectF) -> None:
+        izquierda, aire = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), 28
+        derecha = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        ancho = (r.width() - aire * (len(self.datos) - 1)) / max(1, len(self.datos))
+        for i, d in enumerate(self.datos):
+            c = QRectF(r.left() + i * (ancho + aire), r.top(), ancho, r.height())
+            self.pintar_titulo(p, c.adjusted(0, 0, -52, 0), self.nombre(d))
+            p.setFont(letra(15, QFont.Weight.DemiBold))
+            p.setPen(QColor(C["texto"]))
+            p.drawText(QRectF(c.left(), c.top() - 1, ancho, 20), derecha, f"{round(d['usado'])} %")
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(con_alfa(C["texto"], 0.07))
+            p.drawRoundedRect(QRectF(c.left(), c.top() + 24, ancho, 6), 3, 3)
+            if d["usado"] > 0:
+                p.setBrush(QColor(C["acento"]))
+                lleno = ancho * tope(d["usado"] / 100) * tope(self.aparece.x)
+                p.drawRoundedRect(QRectF(c.left(), c.top() + 24, max(6.0, lleno), 6), 3, 3)
+            p.setFont(letra(12))
+            p.setPen(QColor(C["suave"]))
+            p.drawText(QRectF(c.left(), c.top() + 34, ancho, 18), izquierda, self.renueva(d, QFontMetricsF(p.font()), ancho))
+
+
 class EnVivo(QWidget):
     """Un puntito que late y "En vivo": pulsa cada vez que llegan datos nuevos."""
 
@@ -716,6 +788,10 @@ class Analista(QObject):
             informe = self.analisis.actualizar()
         except Exception as e:  # un transcript raro no puede dejar la sección colgada en "Analizando…"
             m.log(f"[paneles] error analizando el uso: {e!r}")
+        try:
+            informe = informe and dict(informe, limites=limites.leer())
+        except Exception as e:
+            m.log(f"[paneles] error leyendo los límites: {e!r}")
         self.avisar(informe)
         self.ocupado = False
 
@@ -766,6 +842,8 @@ class Uso(QWidget):
         arriba.addWidget(self.vivo)
         self.arriba = arriba  # ajustes.py le suma el botón de "Tu semana"
         caja.addLayout(arriba)
+        self.limites = Limites()
+        caja.addWidget(self.limites)
         self.curva = Area()
         self.dona = Dona(t("Modelos"))
         self.sesiones = Dato(t("Sesiones"), lambda x: str(round(x)))
@@ -829,6 +907,7 @@ class Uso(QWidget):
         self.vivo.latir(bool(informe))
         if informe:
             self.informe = informe
+            self.limites.poner(informe.get("limites") or [])
             self.pintar_lapso()
 
     @staticmethod
