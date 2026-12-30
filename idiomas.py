@@ -522,9 +522,6 @@ TEXTOS: dict[str, dict[str, str]] = {
     'tareas': {
         "en": 'tasks',
         "pt": 'tarefas'},
-    'Trabajando': {
-        "en": 'Working',
-        "pt": 'Trabalhando'},
     'Uso de 5 horas y 7 días': {
         "en": 'Usage for 5 hours and 7 days',
         "pt": 'Uso de 5 horas e 7 dias'},

@@ -2469,7 +2469,7 @@ def main() -> int:
             import pedidos
             lista = config["avisos_en"] != "mascota" and config["barra"]["activa"] and pedidos.isla_viva(AVISOS)
             a_mascota, a_isla = destinos_aviso(config, lista)
-            # "Pensando" la isla ya lo muestra sola ("Trabajando"); solo va la prueba de los ajustes.
+            # "Pensando" la isla ya lo muestra sola (está trabajando); solo va la prueba de los ajustes.
             if a_isla and (estado != "pensando" or args.forzar):
                 try:
                     pedidos.anotar_aviso(AVISOS, {

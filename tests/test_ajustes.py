@@ -12,7 +12,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -120,6 +121,93 @@ class Ventana(unittest.TestCase):
         self.assertEqual(ventana.vista.donde, "ambas")
         ventana.isla["activa"].setChecked(False)
         self.assertEqual((ventana.seg_avisos_en.actual, ventana.vista.donde), ("mascota", "mascota"))
+
+    def test_la_isla_muestra_la_pastilla_en_una_franja_fija(self):
+        ventana = self.abrir()
+        self.assertIsNone(ventana.pastilla.isla)  # no se arma hasta que se la mira
+        self.ir_a(ventana, "isla")
+        area = ventana.paginas.lista[ventana.paginas.actual]
+        self.assertTrue(ventana.pastilla.isVisible())
+        self.assertEqual(ventana.columna_vista.width(), 0)  # las opciones usan todo el ancho
+        self.assertLessEqual(ventana.pastilla.geometry().bottom(), area.viewport().y())  # no tapa nada
+        antes = ventana.pastilla.pos()
+        area.verticalScrollBar().setValue(area.verticalScrollBar().maximum())
+        self.assertEqual(ventana.pastilla.pos(), antes)  # se sigue viendo al bajar hasta Avanzado
+        for seccion in ("avisos", "mascota", "general"):
+            self.ir_a(ventana, seccion)
+            self.assertFalse(ventana.pastilla.isVisible(), seccion)
+            self.assertGreater(ventana.columna_vista.width(), 0, seccion)
+
+    def test_la_ruedita_sobre_la_pastilla_desplaza_la_pagina(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        barra = ventana.paginas.lista[ventana.paginas.actual].verticalScrollBar()
+        centro = QPointF(ventana.pastilla.rect().center())
+        rueda = QWheelEvent(centro, ventana.pastilla.mapToGlobal(centro), QPoint(), QPoint(0, -120),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                            Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(ventana.pastilla, rueda)
+        self.assertGreater(barra.value(), 0)
+
+    def test_la_pastilla_de_muestra_sigue_lo_elegido(self):
+        ventana = self.abrir(idioma="es")
+        self.ir_a(ventana, "isla")
+
+        def textos():
+            return ventana.pastilla.preparar().texto_chica()
+
+        for muestra, texto in (("falta", "~1:20"), ("lleva", "Pensando 2:40"), ("tareas", "2/5 tareas"),
+                               ("herramienta", "Edit"), ("tokens", "48.2 k tokens")):
+            ventana.isla["muestra"].elegido.emit(muestra)
+            principal, resto = textos()
+            if muestra == "tokens":  # con una letra más ancha (sin las de Windows) la isla lo recorta
+                principal, texto = principal[:6], texto[:6]
+            self.assertEqual((principal, resto), (texto, "3 sesiones"), muestra)
+        ventana.isla["sesiones"].setChecked(False)
+        self.assertEqual(textos()[1], "")
+        ventana.isla["tiempo"].setChecked(False)
+        self.assertEqual(textos(), ("", ""))  # sin "Cómo va Claude", nada de texto principal: solo los ojos
+        foto = ventana.pastilla.grab().toImage()
+        ancho = ventana.pastilla.preparar().r_ancho.x
+        ventana.isla["ojos"].setChecked(False)
+        self.assertLess(ventana.pastilla.preparar().r_ancho.x, ancho)
+        self.assertNotEqual(ventana.pastilla.grab().toImage(), foto)
+        ventana.isla["desenfoque"].setChecked(False)
+        self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 240)
+        with mock.patch.object(self.ajustes.ventanas, "ES_WINDOWS", True):
+            ventana.isla["desenfoque"].setChecked(True)
+            ventana.isla["opacidad"].setValue(50)
+            self.assertEqual(ventana.pastilla.preparar().colores()["fondo"].alpha(), 128)
+
+    def test_la_pastilla_de_muestra_se_anima(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        pastilla = ventana.pastilla
+        ancho = pastilla.ancho.x
+        with mock.patch.object(self.animacion, "_reducir", False):
+            ventana.isla["sesiones"].setChecked(False)
+            self.assertEqual((pastilla.cambio.x, pastilla.ancho.x), (0.0, ancho))  # arranca desde lo de antes
+            for resorte in (pastilla.cambio, pastilla.ancho, pastilla.tapa):
+                for _ in range(200):
+                    if resorte.moviendose:
+                        resorte.avanzar(0.05)
+                self.assertFalse(resorte.moviendose)  # y después se queda quieta: no gasta nada
+        self.assertLess(pastilla.ancho.x, ancho)
+        # A mitad del fundido, lo que no cambia (los ojos) no se apaga.
+        ojos = pastilla.ahora[0]
+        entera, mezcla = ojos.toImage(), pastilla.sumar((ojos, 0.5, 0.0), (ojos, 0.5, 0.0)).toImage()
+        for x in range(12, 44, 4):
+            self.assertAlmostEqual(mezcla.pixelColor(x, 15).alpha(), entera.pixelColor(x, 15).alpha(), delta=2)
+
+    def test_la_pastilla_de_muestra_no_es_otra_isla_andando(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "isla")
+        ventana.pastilla.grab()
+        isla = ventana.pastilla.isla
+        self.assertFalse(isla.isVisible() or isla.lector.is_alive())
+        for nombre in ("timer_cuadro", "timer_tic", "timer_pantalla", "timer_pedidos", "timer_avisos"):
+            self.assertFalse(getattr(isla, nombre).isActive(), nombre)
+        self.assertFalse(isla.r_ancho.moviendose or isla.r_alto.moviendose or isla.r_tapar.moviendose)
 
     def test_un_guardado_pendiente_no_pisa_lo_del_icono(self):
         ventana = self.abrir(mascota=True, avisos_en="ambas")
