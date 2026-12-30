@@ -655,6 +655,25 @@ def _vive(pid: int) -> bool:
         return False
 
 
+def esperar_proceso(pid: int, segundos: float = 15) -> None:
+    """Espera a que termine ese proceso (los ajustes, cuando se desinstala desde ahí). En Windows hace falta:
+    detener_procesos no cierra a quien lanzó este, y con los ajustes abiertos la carpeta no se puede borrar."""
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.WinDLL("kernel32")
+        k.OpenProcess.restype = ctypes.c_void_p
+        k.WaitForSingleObject.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        k.CloseHandle.argtypes = (ctypes.c_void_p,)
+        proceso = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if proceso:
+            k.WaitForSingleObject(proceso, int(segundos * 1000))
+            k.CloseHandle(proceso)
+        return
+    fin = time.time() + segundos
+    while _vive(pid) and time.time() < fin:
+        time.sleep(0.1)
+
+
 def detener_procesos(destino: Path) -> None:
     """Cierra la mascota, el ícono y los ajustes que estén corriendo desde esa carpeta."""
     if MAC or LINUX:
@@ -887,9 +906,15 @@ def borrar_programa(destino: Path, manifiesto: dict) -> str:
             subprocess.Popen(["/bin/sh", "-c", 'sleep 2; rm -rf "$1"', "sh", str(destino)], start_new_session=True,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return t("la carpeta {destino} se borra en unos segundos", destino=destino)
-        # El .exe no puede borrarse a sí mismo mientras corre: lo borra cmd apenas termine.
-        subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 3 > nul & rmdir /s /q "{destino}"', shell=True,
-                         creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS)
+        # El .exe no puede borrarse a sí mismo mientras corre, y sigue abierto hasta que se cierra el cuadro del
+        # final: PowerShell espera a que termine y recién ahí borra la carpeta.
+        script = ("Wait-Process -Id $env:PROPIO -ErrorAction SilentlyContinue; "
+                  "for ($i = 0; $i -lt 10 -and (Test-Path -LiteralPath $env:CARPETA); $i++) { Start-Sleep 1; "
+                  "Remove-Item -LiteralPath $env:CARPETA -Recurse -Force -ErrorAction SilentlyContinue }")
+        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                         env={**os.environ, "PROPIO": str(os.getpid()), "CARPETA": str(destino)},
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=subprocess.CREATE_NO_WINDOW)
         return t("la carpeta {destino} se borra en unos segundos", destino=destino)
     shutil.rmtree(destino, ignore_errors=True)
     return t("carpeta {destino} borrada", destino=destino)
@@ -1157,6 +1182,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--borrar-config", action="store_true", help="al desinstalar, borrar también ~/.wavemascot")
     p.add_argument("--silencioso", action="store_true", help="sin cuadros de diálogo")
     p.add_argument("--dialogos", action="store_true", help=argparse.SUPPRESS)  # con cuadros aunque sea el código
+    p.add_argument("--confirmado", action="store_true", help=argparse.SUPPRESS)  # ya se preguntó en los ajustes
+    p.add_argument("--despues-de", type=int, metavar="PID", help=argparse.SUPPRESS)  # esperar a que se cierre
     a = p.parse_args(argv)
     if idiomas:  # el idioma elegido en los ajustes; si todavía no hay, inglés
         idiomas.usar(idioma_guardado())
@@ -1171,10 +1198,12 @@ def main(argv: list[str] | None = None) -> int:
         elif a.accion == "desinstalar":
             destino = a.destino or app_actual() or (Path(sys.executable).parent if CONGELADO
                                                     else Path(__file__).resolve().parent)
-            if interactivo and not mensaje(t("¿Desinstalar {nombre}?\n\nSe quitan solo sus hooks de "
+            if interactivo and not a.confirmado and not mensaje(t("¿Desinstalar {nombre}?\n\nSe quitan solo sus hooks de "
                                              "~/.claude/settings.json (con backup); los tuyos quedan como estaban.",
                                              nombre=NOMBRE), pregunta=True):
                 return 0
+            if a.despues_de:
+                esperar_proceso(a.despues_de)
             informe = desinstalar(destino, a.claude_dir, a.borrar_config)
         elif MAC:  # instalar WaveMascot.app (lo mismo que abrirla, con opciones)
             if app_actual() is None:

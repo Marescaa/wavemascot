@@ -24,6 +24,7 @@ Your plan's limits on the island, a flat style if you don't want the glass, and,
   animation, as you pick what the pill shows.
 - **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
   WaveMascot version filled in, the second the ideas discussion.
+- **An uninstall button in Settings → General**: it asks first and lets you delete your settings and stats too.
 
 ### Changed
 
@@ -42,6 +43,7 @@ Your plan's limits on the island, a flat style if you don't want the glass, and,
   the mouse, also near the menu bar. Both by [@rantagada](https://github.com/rantagada)
   ([#35](https://github.com/Marescaa/wavemascot/pull/35)).
 - **On Windows, the selected option in some settings** no longer looks like it's written twice.
+- **On Windows, uninstalling** waits for WaveMascot to close before deleting its folder, so no files are left behind.
 
 ## [1.5.0] - 2026-12-29
 

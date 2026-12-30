@@ -120,7 +120,7 @@ Debian and Ubuntu, `sudo apt install libxcb-cursor0`; the package from option A 
 
 The island has to choose its place on the screen and Wayland doesn't let windows do that, so there it runs through XWayland,
 which most desktops include. Wayland doesn't let an app know which window has the focus either, or bring one to the front.
-[Robin Madsen (@superrob)](https://github.com/superrob) worked out how to do it on each desktop:
+WaveMascot does it in a different way on each desktop:
 
 | Desktop on Wayland | How | Focus, full screen and "take me to that chat" |
 |---|---|:---:|
@@ -157,6 +157,7 @@ It doesn't need administrator rights, and if you uninstall it, everything goes b
 
 ## Uninstall
 
+- **Any system**: Settings → General → **Uninstall**, at the bottom. It lets you delete your settings too.
 - **Windows, installed with the `.exe`**: Start menu → *WaveMascot* → **Uninstall WaveMascot**.
 - **Windows, installed with `install.ps1`** (or either way):
 

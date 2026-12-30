@@ -111,6 +111,23 @@ TEXTOS: dict[str, dict[str, str]] = {
     "No se pudo guardar: {error}": {"en": "Couldn't save: {error}", "pt": "Não foi possível salvar: {error}"},
     "Restablecer valores": {"en": "Reset to defaults", "pt": "Restaurar padrões"},
     "Cerrar": {"en": "Close", "pt": "Fechar"},
+    "Desinstalar": {"en": "Uninstall", "pt": "Desinstalar"},
+    "Cancelar": {"en": "Cancel", "pt": "Cancelar"},
+    "Sacar WaveMascot de esta computadora": {"en": "Remove WaveMascot from this computer",
+                                             "pt": "Remover o WaveMascot deste computador"},
+    "Borra la app, sus accesos y solo sus hooks. Los tuyos quedan como estaban.": {
+        "en": "Deletes the app, its shortcuts and only its own hooks. Yours stay as they were.",
+        "pt": "Apaga o app, os atalhos e só os hooks dele. Os seus ficam como estavam."},
+    "¿Desinstalar WaveMascot?": {"en": "Uninstall WaveMascot?", "pt": "Desinstalar o WaveMascot?"},
+    "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code y Codex. Antes de tocar esos "
+    "archivos se guarda una copia al lado (.bak).": {
+        "en": "This deletes the app, its shortcuts, /wavemascot and only its own hooks from Claude Code and Codex. "
+              "Before changing those files, a copy is saved next to them (.bak).",
+        "pt": "Isso apaga o app, os atalhos, /wavemascot e só os hooks dele no Claude Code e no Codex. Antes de "
+              "mexer nesses arquivos, uma cópia é salva ao lado (.bak)."},
+    "Borrar también mis ajustes y estadísticas (~/.wavemascot)": {
+        "en": "Also delete my settings and stats (~/.wavemascot)",
+        "pt": "Apagar também minhas configurações e estatísticas (~/.wavemascot)"},
     "Restablecer": {"en": "Reset", "pt": "Restaurar"},
     # estados (vista previa y sonidos)
     "Listo": {"en": "Done", "pt": "Pronto"},

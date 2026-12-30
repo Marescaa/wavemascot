@@ -146,6 +146,7 @@ QPushButton:pressed { background: %(borde)s; }
 QPushButton:disabled { color: #6E605A; border-color: %(borde)s; }
 QPushButton#primario { background: %(acento)s; border-color: %(acento)s; color: %(sobre)s; font-weight: 600; }
 QPushButton#primario:hover { background: %(acento2)s; border-color: %(acento2)s; }
+QPushButton#peligro, QPushButton#peligro:hover { border-color: %(rojo)s; color: %(rojo_texto)s; }
 QSlider { min-height: 22px; }
 QSlider::groove:horizontal { height: 4px; background: %(borde)s; border-radius: 2px; margin: 0 7px; }
 QSlider::sub-page:horizontal { background: %(acento)s; border-radius: 2px; margin-left: 7px; }
@@ -194,6 +195,8 @@ def aplicar_tema(tema: str, estilo: str = "clasico") -> None:
     C.clear()
     C.update(claro if tema == "claro" else oscuro)
     C["apagado"] = mezcla(C["suave"], C["fondo"], 0.45).name()  # textos de opciones desactivadas
+    # Lo que borra algo: el mismo rojo en todos los estilos.
+    C["rojo"], C["rojo_texto"] = ("#CC3238", "#B4232A") if tema == "claro" else ("#E5484D", "#FF8A8D")
     # De vidrio, la ventana no tiene fondo propio: el tinte lo pinta Ajustes sobre el desenfoque de atrás.
     C["raiz"] = "transparent" if paneles.VIDRIO else C["fondo"]
     app = QApplication.instance()
@@ -3326,6 +3329,14 @@ class Ajustes(QWidget):
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)
+
+        caja.addSpacing(22)
+        caja.addWidget(seccion("Desinstalar"))
+        grupo = Grupo()
+        caja.addWidget(grupo)
+        self.boton_desinstalar = QPushButton(t("Desinstalar"), objectName="peligro", clicked=self.desinstalar)
+        grupo.agregar(Fila("Sacar WaveMascot de esta computadora", self.boton_desinstalar, detalle=t(
+            "Borra la app, sus accesos y solo sus hooks. Los tuyos quedan como estaban.")))
         caja.addStretch(1)
         return pagina
 
@@ -3627,6 +3638,30 @@ class Ajustes(QWidget):
         aplicar_tema(self.config["tema"], self.config["aspecto"]["estilo"])
         self.cargar_en_controles()
         self.cambio()
+
+    def desinstalar(self) -> None:
+        """Pregunta, lanza el desinstalador y cierra esta ventana (él espera a que termine para borrar)."""
+        cuadro = QMessageBox(QMessageBox.Icon.Question, t("Desinstalar"), t("¿Desinstalar WaveMascot?"), parent=self)
+        cuadro.setInformativeText(t(
+            "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code y Codex. Antes de tocar esos "
+            "archivos se guarda una copia al lado (.bak)."))
+        borrar = QCheckBox(t("Borrar también mis ajustes y estadísticas (~/.wavemascot)"), cuadro)
+        cuadro.setCheckBox(borrar)
+        si = cuadro.addButton(t("Desinstalar"), QMessageBox.ButtonRole.AcceptRole)
+        no = cuadro.addButton(t("Cancelar"), QMessageBox.ButtonRole.RejectRole)
+        cuadro.setDefaultButton(no)
+        cuadro.setEscapeButton(no)
+        cuadro.exec()
+        if cuadro.clickedButton() is not si:
+            return
+        try:
+            bandeja.lanzar_desinstalador("--confirmado", "--despues-de", str(os.getpid()),
+                                         *(["--borrar-config"] if borrar.isChecked() else []))
+        except OSError as e:
+            m.log(f"[ajustes] no se pudo abrir el desinstalador: {e}")
+            QMessageBox.warning(self, t("Desinstalar"), str(e))
+            return
+        QApplication.quit()
 
     def sincronizar(self) -> None:
         """La mascota, su modo y No molestar también se cambian desde el ícono o el menú de la compañera: se
