@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -714,7 +715,10 @@ def _enviar(objeto, selector: str, *args, tipo=ctypes.c_void_p, tipos=()):
     clave = (tipo, tipos)
     if clave not in b["firmas"]:
         prototipo = ctypes.CFUNCTYPE(tipo, ctypes.c_void_p, ctypes.c_void_p, *tipos)
-        b["firmas"][clave] = prototipo(("objc_msgSend", b["objc"]))
+        # En las Mac con Intel, lo que devuelve una estructura grande (un CGRect) va por otra función.
+        grande = isinstance(tipo, type) and issubclass(tipo, ctypes.Structure) and ctypes.sizeof(tipo) > 16
+        funcion = "objc_msgSend_stret" if grande and platform.machine() == "x86_64" else "objc_msgSend"
+        b["firmas"][clave] = prototipo((funcion, b["objc"]))
     return b["firmas"][clave](objeto, _selector(selector), *args)
 
 
