@@ -52,6 +52,7 @@ CONGELADO = getattr(sys, "frozen", False)
 MAC, LINUX = sys.platform == "darwin", sys.platform.startswith("linux")
 MANIFIESTO = "instalacion.json"   # qué se instaló y qué había antes (para desinstalar)
 MARCA = "wavemascot"          # aparece en el /wavemascot que crea el instalador
+COMPLEMENTO = "wavemascot-limits"  # la carpeta en ~/.claude/skills (ver archivos_complemento)
 EXE = "WaveMascot.exe"
 APP = "WaveMascot.app"
 EXE_MAC = Path("Contents") / "MacOS" / NOMBRE  # el ejecutable dentro de WaveMascot.app
@@ -77,7 +78,7 @@ HOOKS_CODEX = {
 ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "ventanas_linux.py",
                    "ventana_ajustada.py", "instalador.py",
                    "idiomas.py", "actualizacion.py", "marco.py",
-                   "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
+                   "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "limites.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
                    "repos.py", "proyectos.py", "wrapped.py")
 
 
@@ -408,6 +409,64 @@ def crear_comando(claude_dir: Path, tipo: str, destino: Path) -> tuple[Path | No
     return ruta, t("comando /wavemascot: {ruta}", ruta=ruta)
 
 
+def archivos_complemento(claude_dir: Path) -> dict[Path, str]:
+    """El complemento que le pasa a la isla los límites del plan (limites.py): Claude Code carga solo lo que hay en
+    skills. Anota los que ya recibió con cada respuesta: no pide nada, no usa el modelo y no toca la cuenta."""
+    carpeta = claude_dir / "skills" / COMPLEMENTO
+    salida = (Path.home() / ".wavemascot" / "cache" / "limites-claude.json").as_posix()
+    return {
+        carpeta / ".claude-plugin" / "plugin.json": json.dumps({
+            "name": COMPLEMENTO, "version": "1.0.0",
+            "description": "Shows your plan's session and weekly limits on the WaveMascot island. Local only: it saves "
+                           "the figures Claude Code already has."}, indent=2) + "\n",
+        # "hooks" va vacío para las versiones de Claude Code que todavía no conocen "modules".
+        carpeta / "hooks" / "hooks.json": json.dumps({"hooks": {}, "modules": ["./register.js"]}, indent=2) + "\n",
+        carpeta / "hooks" / "register.js": f"""// {MARCA}: created by the installer, removed on uninstall.
+// Saves the plan limits Claude Code already received with its last response. No requests, no model, no account.
+export const register = (on) => {{
+  on('session.measure', async ($, e, next) => {{
+    if (e.rateLimits.length) {{
+      await $.fs.write({json.dumps(salida)}, JSON.stringify({{ hora: await $.clock.now(), limites: e.rateLimits }}))
+    }}
+    return next(e)
+  }})
+}}
+"""}
+
+
+def complemento_ajeno(claude_dir: Path) -> bool:
+    """Si ya hay una carpeta con ese nombre que no hizo el instalador."""
+    carpeta = claude_dir / "skills" / COMPLEMENTO
+    try:
+        return carpeta.exists() and MARCA not in (carpeta / "hooks" / "register.js").read_text(encoding="utf-8",
+                                                                                                errors="replace")
+    except OSError:
+        return any(x.is_file() for x in carpeta.rglob("*"))
+
+
+def crear_complemento(claude_dir: Path) -> str:
+    if complemento_ajeno(claude_dir):
+        return ""
+    for ruta, texto in archivos_complemento(claude_dir).items():
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(texto, encoding="utf-8")
+    return t("límites del plan de Claude en la isla (desde la próxima sesión)")
+
+
+def quitar_complemento(claude_dir: Path) -> None:
+    """Solo lo que creó el instalador, y las carpetas que queden vacías."""
+    if complemento_ajeno(claude_dir):
+        return
+    for ruta in archivos_complemento(claude_dir):
+        ruta.unlink(missing_ok=True)
+    carpeta = claude_dir / "skills" / COMPLEMENTO
+    for vacia in (carpeta / ".claude-plugin", carpeta / "hooks", carpeta, carpeta.parent):
+        try:
+            vacia.rmdir()
+        except OSError:
+            pass
+
+
 def crear_agente_inicio(plist: Path, partes: list[str]) -> None:
     """macOS: LaunchAgent que abre el ícono de la barra de menús al iniciar sesión (se ve en
     Ajustes del Sistema → General → Ítems de inicio)."""
@@ -671,6 +730,10 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
     comando, texto = crear_comando(claude_dir, tipo, destino)
     manifiesto["comando"] = str(comando) if comando else None
     informe.append(texto)
+    try:
+        informe += [x for x in [crear_complemento(claude_dir)] if x]
+    except OSError as e:  # sin él anda igual: la isla muestra los tokens
+        informe.append(t("no se pudieron conectar los límites del plan: {error}", error=e))
     icono = (destino / "_internal" / "assets" / "icono.ico") if tipo == "exe" else destino / "assets" / "icono.ico"
     manifiesto["accesos_previos"] = anterior.get("accesos_previos") or {}
     if not sin_inicio:
@@ -756,6 +819,10 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
         informe += [x for x in [sacar_del_archivo(Path(codex["ruta"]), codex, destino)] if x]
     except (ErrorInstalacion, OSError) as e:
         informe.append(t("no se pudieron quitar los hooks de Codex: {error}", error=e))
+    try:
+        quitar_complemento(claude_dir)
+    except OSError as e:
+        informe.append(t("no se pudo quitar el complemento de los límites: {error}", error=e))
     comando = claude_dir / "commands" / "wavemascot.md"
     if comando.exists() and MARCA in comando.read_text(encoding="utf-8", errors="replace"):
         comando.unlink()

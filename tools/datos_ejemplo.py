@@ -243,6 +243,15 @@ def otros_agentes(casa: Path, ahora: float, idioma: str) -> None:
                                 "prompt": ahora - 700, "fin": ahora - 11 * 60}, ensure_ascii=False), encoding="utf-8")
 
 
+def limites(casa: Path, ahora: float) -> None:
+    """Los límites del plan de Claude, como los anota el complemento de Claude Code (limites.py)."""
+    ruta = casa / ".wavemascot" / "cache" / "limites-claude.json"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps({"hora": ahora * 1000, "limites": [
+        {"kind": "five_hour", "percentUsed": 42, "resetsAt": iso(ahora + 4 * 3600 + 36 * 60)},
+        {"kind": "seven_day", "percentUsed": 13, "resetsAt": iso(ahora + 94 * 3600)}]}), encoding="utf-8")
+
+
 def semana(idioma: str) -> dict:
     """Una semana redonda para "Tu semana con Claude" (lo que devuelve wrapped.resumir)."""
     import wrapped

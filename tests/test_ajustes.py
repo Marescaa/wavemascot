@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
     from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
-    from PyQt6.QtGui import QWheelEvent
+    from PyQt6.QtGui import QFontMetricsF, QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -319,6 +320,27 @@ class Ventana(unittest.TestCase):
         ventana.nav.encima = 4  # el mouse salta de Mascota al enlace: Mascota no queda resaltada
         QApplication.sendEvent(bug, QEvent(QEvent.Type.Enter))
         self.assertEqual(ventana.nav.encima, -1)
+
+    def test_limites_del_plan(self):
+        ventana = self.abrir()
+        self.ir_a(ventana, "uso")
+        tarjeta, ahora = ventana.uso.limites, time.time()
+        self.assertFalse(tarjeta.isVisible())  # hasta que se sepan
+        sesion = {"agente": "claude", "tipo": "sesion", "usado": 95.0, "renueva": ahora + 4000, "hora": ahora}
+        semana = dict(sesion, tipo="semana", usado=0.0, renueva=None, hora=ahora - 7300)
+        tarjeta.poner([sesion, semana])
+        self.assertTrue(tarjeta.isVisible())
+        tarjeta.grab()
+        fm = QFontMetricsF(tarjeta.font())
+        self.assertIn("1 h 07", tarjeta.renueva(sesion, fm, 500))
+        self.assertEqual(tarjeta.renueva(sesion, fm, 1), "1 h 07")
+        self.assertIn("2 h", tarjeta.renueva(semana, fm, 500))  # de cuándo es
+        self.assertNotIn("Claude", tarjeta.nombre(sesion))
+        tarjeta.poner([sesion, dict(sesion, agente="codex")])
+        self.assertEqual([tarjeta.nombre(d).split(" · ")[0] for d in tarjeta.datos], ["Claude", "Codex"])
+        tarjeta.grab()
+        tarjeta.poner([])
+        self.assertFalse(tarjeta.isVisible())
 
     def test_tu_semana(self):
         ventana = self.abrir(uso={"lapso": "hoy", "avisar_semana": False})

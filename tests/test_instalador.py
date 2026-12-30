@@ -231,6 +231,31 @@ class Instalador(unittest.TestCase):
         self.desinstalar()
         self.assertFalse(comando.exists())
 
+    def test_complemento_de_los_limites(self):
+        self.escribir(AJENOS)
+        ajena = self.claude / "skills" / "mia" / "SKILL.md"
+        ajena.parent.mkdir(parents=True)
+        ajena.write_text("hola", encoding="utf-8")
+        self.instalar()
+        self.instalar()  # actualizar
+        carpeta = self.claude / "skills" / instalador.COMPLEMENTO
+        self.assertEqual({x.relative_to(carpeta).as_posix() for x in carpeta.rglob("*") if x.is_file()},
+                         {".claude-plugin/plugin.json", "hooks/hooks.json", "hooks/register.js"})
+        self.assertEqual(json.loads((carpeta / ".claude-plugin" / "plugin.json").read_text())["name"], carpeta.name)
+        codigo = (carpeta / "hooks" / "register.js").read_text(encoding="utf-8")
+        self.assertIn(json.dumps((Path.home() / ".wavemascot" / "cache" / "limites-claude.json").as_posix()), codigo)
+        self.desinstalar()
+        self.assertFalse(carpeta.exists())
+        self.assertTrue(ajena.exists())
+
+    def test_no_pisa_un_complemento_ajeno_con_ese_nombre(self):
+        otro = self.claude / "skills" / instalador.COMPLEMENTO / "hooks" / "register.js"
+        otro.parent.mkdir(parents=True)
+        otro.write_text("// de otra persona", encoding="utf-8")
+        self.instalar()
+        self.desinstalar()
+        self.assertEqual(otro.read_text(encoding="utf-8"), "// de otra persona")
+
     def test_no_pisa_un_comando_mascota_propio(self):
         comando = self.claude / "commands" / "wavemascot.md"
         comando.parent.mkdir(parents=True)

@@ -613,6 +613,7 @@ def qt_capturas():
     for agente in ("codex", "cursor"):
         agentes.marcar_visto(agente)
     datos_ejemplo.historia(PROYECTOS, time.time())
+    datos_ejemplo.limites(casa, time.time())
     for idioma in [ARGS["idioma"]] if "idioma" in ARGS else IDIOMAS:
         print("Idioma", idioma)
         idiomas.usar(idioma)

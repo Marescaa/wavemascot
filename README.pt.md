@@ -55,7 +55,8 @@ líquido.
   <sub>Título, projeto, tokens, andamento da lista de tarefas, a ferramenta em uso e uma barra de progresso. Com um clique você vai para esse chat.</sub>
 </p>
 
-Embaixo, seus tokens das últimas 5 horas e 7 dias. A engrenagem abre as configurações. No Windows o vidro desfoca de
+Embaixo, quanto você usou da sessão e da semana do seu plano e quando se renovam (ou seus tokens das últimas
+5 horas e 7 dias, se não houver limites para mostrar). A engrenagem abre as configurações. No Windows o vidro desfoca de
 verdade o que está atrás.
 
 ## Permitir ou negar pela ilha
@@ -196,7 +197,7 @@ da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 | **Não perturbe** | Silencia todos os avisos até você desligar |
 | Avisos | Quem avisa (mascote, ilha ou os dois), volume e, por evento: tela e som. Em Avançado, quanto espera uma permissão |
 | Dynamic Island | Mostrar, risquinho, abrir com o mouse ou clique, olhos, tempo, sessões, uso, permissões e o vidro |
-| Uso | Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
+| Uso | Os limites de sessão e de semana dos seus planos do Claude e do Codex. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
 | Projetos | Seus repositórios: branches, worktrees e o que falta enviar. Dá para desligar |
 | Mascote | Mostrar ou não, o estilo, a cor e o canto |
 | Geral | Idioma, tema, abrir ao iniciar, a que está conectado, atualizações |
@@ -215,8 +216,11 @@ O **Wave**, dono desses olhos, também pode aparecer pela borda da tela a cada a
 ## Privacidade
 
 **O WaveMascot não envia nada seu a lugar nenhum.** Não há conta, nem servidor, nem telemetria. A ilha, os resumos e o
-Uso são lidos no seu computador dos arquivos que o Claude Code, o Codex e o Cursor já guardam no seu disco; são contas
-feitas com esses arquivos, não os limites oficiais da sua conta.
+Uso são lidos no seu computador dos arquivos que o Claude Code, o Codex e o Cursor já guardam no seu disco. Os tokens são
+contas feitas com esses arquivos. Os limites do seu plano são os oficiais, como o Claude Code e o Codex os receberam pela
+última vez: os do Claude Code são anotados por um pequeno complemento que o instalador adiciona
+(`~/.claude/skills/wavemascot-limits`), sem pedidos e sem gastar tokens. Precisa de um Claude Code recente; o Cursor não
+deixa os limites dele no seu computador.
 
 Ele usa a internet só para duas coisas:
 
