@@ -24,6 +24,7 @@ import limites
 import mascota as m
 import seguimiento
 from animacion import Resorte, mezcla
+import idiomas
 from idiomas import t
 
 from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -104,10 +105,10 @@ def tokens(n: float) -> str:
 def duracion(segundos: float) -> str:
     s = max(0, round(segundos))
     if s < 60:
-        return f"{s} s"
+        return idiomas.unidades(f"{s} s")
     if s < 3600:
-        return f"{s // 60} min"
-    return f"{s // 3600} h {s % 3600 // 60:02d}"
+        return idiomas.unidades(f"{s // 60} min")
+    return idiomas.unidades(f"{s // 3600} h {s % 3600 // 60:02d}")
 
 
 def cambio(ahora: float, antes: float) -> float | None:
@@ -129,7 +130,7 @@ def hace(cuando: float | None) -> str:
         tiempo = t("{n} d", n=int(s // 86400))
     else:
         tiempo = t("{n} meses", n=int(s // (86400 * 30)))
-    return t("hace {tiempo}", tiempo=tiempo)
+    return t("hace {tiempo}", tiempo=idiomas.unidades(tiempo))
 
 
 def tope(x: float) -> float:
@@ -948,7 +949,7 @@ class Uso(QWidget):
             ayudas = self.ayudas(len(valores), paso, valores)
             marcas = self.marcas(len(valores), paso)
             contra = t("contra el lapso anterior")
-        textos = {"titulo": t(TITULO_LAPSO[self.lapso]), "unidad": "tokens", "contra": contra,
+        textos = {"titulo": t(TITULO_LAPSO[self.lapso]), "unidad": t("tokens"), "contra": contra,
                   "cambio": cambio(v["tokens"], v["anterior"]), "marcas": marcas,
                   "detalle": t("{entrada} de entrada · {salida} de salida", entrada=tokens(v["entrada"]),
                                salida=tokens(v["salida"]))}

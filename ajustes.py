@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import os
 import threading
 import re
@@ -297,7 +298,7 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
     for viejo in getattr(app, "traductores", []):
         app.removeTranslator(viejo)
     app.traductores = []
-    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR"}.get(idioma)
+    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR", "tr": "qtbase_tr"}.get(idioma)
     traductor = QTranslator(app)
     if archivo and traductor.load(archivo, QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(traductor)
@@ -305,7 +306,7 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
 
 
 def bandera(idioma: str, dpr: float) -> QPixmap:
-    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es) y Brasil (pt)."""
+    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es), Brasil (pt) y Turquía (tr)."""
     ancho, alto = 22, 15
     lienzo = QPixmap(round(ancho * dpr), round(alto * dpr))
     lienzo.fill(Qt.GlobalColor.transparent)
@@ -332,6 +333,16 @@ def bandera(idioma: str, dpr: float) -> QPixmap:
             p.drawRect(QRectF(0, franja * alto / 3, ancho, alto / 3 + 0.5))
         p.setBrush(QColor("#F6B40E"))
         p.drawEllipse(QPointF(ancho / 2, alto / 2), 1.9, 1.9)
+    elif idioma == "tr":
+        p.setBrush(QColor("#E30A17"))
+        p.drawRect(QRectF(0, 0, ancho, alto))
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawEllipse(QPointF(8.2, alto / 2), 4.1, 4.1)
+        p.setBrush(QColor("#E30A17"))  # la luna: un círculo rojo corrido tapa parte del blanco
+        p.drawEllipse(QPointF(9.4, alto / 2), 3.3, 3.3)
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawPolygon([QPointF(14.2 - (2.2 if k % 2 == 0 else 0.85) * math.cos(k * math.pi / 5),
+                               alto / 2 - (2.2 if k % 2 == 0 else 0.85) * math.sin(k * math.pi / 5)) for k in range(10)])
     else:
         p.setBrush(QColor("#009C3B"))
         p.drawRect(QRectF(0, 0, ancho, alto))
@@ -2863,7 +2874,7 @@ class Ajustes(QWidget):
         self.color_liso.sincronizar()
         self.isla["estilo"].update()  # (dibuja la lisa con el color elegido)
         self.valor_opacidad.setText(f"{isla['opacidad']} %")
-        self.valor_sin_chats.setText(f"{isla['minutos_sin_chats']} min" if isla["esconder_sin_chats"] else t("Nunca"))
+        self.valor_sin_chats.setText(idiomas.unidades(f"{isla['minutos_sin_chats']} min") if isla["esconder_sin_chats"] else t("Nunca"))
         self.fila_opacidad.setEnabled(isla["desenfoque"])
         self.fila_muestra.detalle.setText(explica[isla["muestra"] if isla["tiempo"] else "nada"])
         if hasattr(self, "pastilla"):  # (al armar las páginas todavía no está)
@@ -3450,7 +3461,7 @@ class Ajustes(QWidget):
     def actualizar_etiquetas(self) -> None:
         c = self.config
         self.nombre_esquina.setText(t(NOMBRES_ESQUINA[c["esquina"]]))
-        self.valor_duracion.setText(f"{round(c['duracion'])} s")
+        self.valor_duracion.setText(idiomas.unidades(f"{round(c['duracion'])} s"))
         self.valor_volumen.setText(f"{c['volumen']} %" if c["sonido"] else t("Sin sonido"))
         self.valor_tamano.setText(t(NOMBRES_TAMANO.get(c["tamano"], "")))
         self.nombre_color.setText(f"{t('Color')}: {t(sprites.COLORES[c['aspecto']['color']][0])}")
@@ -3463,7 +3474,7 @@ class Ajustes(QWidget):
         self.reflejar_proyectos()
         self.probar.setText(t("Probar aviso «{estado}»", estado=t(NOMBRES_ESTADO[self.estado_vista])))
         self.valor_umbral.setText(t("Siempre") if not c["umbral_segundos"] else m.formato_duracion(c["umbral_segundos"]))
-        self.valor_espera.setText(f"{c['espera_permiso']} s")
+        self.valor_espera.setText(idiomas.unidades(f"{c['espera_permiso']} s"))
         self.reflejar_destinos()
         for control in (self.desde, self.hasta):
             control.setEnabled(c["no_molestar"]["activo"])
@@ -3494,7 +3505,7 @@ class Ajustes(QWidget):
     def refrescar_vista(self) -> None:
         c, estado = {**self.config, "avisos_en": self.donde_avisa()}, self.estado_vista
         mensaje, chat, proyecto = t(AUTOMATICO[estado]), t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])
-        datos = ["2 min 05 s" if estado == "listo" else "", proyecto, chat]
+        datos = [idiomas.unidades("2 min 05 s") if estado == "listo" else "", proyecto, chat]
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
         if estado != "renovado":  # la renovación no es de ninguna sesión
             botones.append("enfocar")

@@ -1,4 +1,4 @@
-"""Cada texto visible tiene su traducción al inglés y al portugués: python -m unittest discover tests
+"""Cada texto visible tiene su traducción al inglés, al portugués y al turco: python -m unittest discover tests
 
 Recorre el código con ast (sin importar PyQt6): junta los textos que pasan por t(), por los ayudantes
 de la interfaz que traducen solos (seccion, ayuda, opcion, segmentado) y por las tablas de nombres.
@@ -113,7 +113,7 @@ class Traducciones(unittest.TestCase):
     def test_todo_texto_visible_esta_traducido(self):
         textos, problemas = usados()
         self.assertEqual(problemas, [])
-        faltan = sorted(x for x in textos if any(i not in idiomas.TEXTOS.get(x, {}) for i in ("en", "pt")))
+        faltan = sorted(x for x in textos if any(i not in idiomas.TEXTOS.get(x, {}) for i in ("en", "pt", "tr")))
         self.assertEqual(faltan, [], "textos sin traducción")
 
     def test_mismos_campos_en_cada_idioma(self):
@@ -138,6 +138,13 @@ class Traducciones(unittest.TestCase):
             self.assertEqual(idiomas.t("texto que no está"), "texto que no está")
         finally:
             idiomas.usar(idiomas.POR_DEFECTO)
+
+    def test_unidades(self):
+        self.addCleanup(idiomas.usar, idiomas.POR_DEFECTO)
+        for idioma, esperado in (("en", ["45 s", "5 min", "2 h 05", "3 d 4 h"]),
+                                 ("tr", ["45 sn", "5 dk", "2 sa 05", "3 gün 4 sa"])):
+            idiomas.usar(idioma)
+            self.assertEqual([idiomas.unidades(x) for x in ("45 s", "5 min", "2 h 05", "3 d 4 h")], esperado)
 
 
 if __name__ == "__main__":
