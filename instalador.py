@@ -426,7 +426,9 @@ def archivos_complemento(claude_dir: Path) -> dict[Path, str]:
 export const register = (on) => {{
   on('session.measure', async ($, e, next) => {{
     try {{
-      if (e.rateLimits.length) {{
+      // Only after a response: an idle chat whose session just reset would save its old figures over newer ones.
+      const moved = e.changed.includes('rateLimits') && e.rateLimits.length > 1
+      if (e.rateLimits.length && (moved || e.changed.includes('cost'))) {{
         await $.fs.write({json.dumps(salida)}, JSON.stringify({{ hora: await $.clock.now(), limites: e.rateLimits }}))
       }}
     }} catch {{}} // the next response tries again
