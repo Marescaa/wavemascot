@@ -2383,7 +2383,11 @@ class Ajustes(QWidget):
         caja.addWidget(self.uso)
         self.op_semana, fila = opcion("Avisarme los lunes cuando mi semana está lista",
                                       lambda v: self.cambiar_grupo("uso", "avisar_semana", v))
+        self.op_limites, fila_limites = opcion("Mostrar los límites de mi plan de Claude", self.cambiar_limites, info=t(
+            "Cada cinco minutos (o cada minuto, mientras mirás esta sección) se los pregunta a tu Claude Code, que los "
+            "consulta con tu cuenta. No gasta tokens y WaveMascot no ve tus credenciales."))
         grupo = Grupo()
+        grupo.agregar(fila_limites)
         grupo.agregar(fila)
         margen = QHBoxLayout()  # al ras de las tarjetas, que tienen su sombra adentro
         margen.setContentsMargins(paneles.SOMBRA, 8, paneles.SOMBRA, paneles.SOMBRA)
@@ -2400,6 +2404,11 @@ class Ajustes(QWidget):
             return self.uso.width()
         barra = self.paginas.lista[self.paginas.actual].verticalScrollBar()
         return ancho - 14 - (barra.width() if barra.isVisible() else 0)  # 14: el margen derecho de hoja()
+
+    def cambiar_limites(self, activo: bool) -> None:
+        self.cambiar_grupo("uso", "limites", activo)
+        if not activo:
+            self.uso.limites.poner([])  # (al prenderlos llegan con el próximo análisis)
 
     def cambiar_lapso(self, clave: str) -> None:
         self.uso.elegir(clave)
@@ -2867,7 +2876,8 @@ class Ajustes(QWidget):
         self.cargar_isla()
         controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.mascota,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
-                     self.espera, self.resumen, self.seguir_proyectos, self.op_semana, *self.sonidos_evento.values(), self.buscar_versiones,
+                     self.espera, self.resumen, self.seguir_proyectos, self.op_semana, self.op_limites,
+                     *self.sonidos_evento.values(), self.buscar_versiones,
                      *self.pantalla_estado.values()]
         for control in controles:
             control.blockSignals(True)
@@ -2896,6 +2906,7 @@ class Ajustes(QWidget):
         self.seg_modo.elegir(c["modo"], animar=False)
         self.seguir_proyectos.setChecked(c["proyectos"]["activo"])
         self.op_semana.setChecked(c["uso"]["avisar_semana"])
+        self.op_limites.setChecked(c["uso"]["limites"])
         self.seg_tema.elegir(c["tema"], animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
         self.buscar_versiones.setChecked(c["actualizaciones"]["buscar"])

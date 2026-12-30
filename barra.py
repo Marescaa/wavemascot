@@ -31,6 +31,7 @@ import os
 
 import animacion
 import estadisticas
+import limites
 import mascota as m
 import ojos
 import pedidos
@@ -180,6 +181,7 @@ class Lector(threading.Thread):
         self.monitor = monitor
         self.foto: tuple[float, list[dict]] = (time.time(), [])
         self.uso: dict | None = None     # tokens de las últimas 5 horas y 7 días (cada medio minuto)
+        self.limites: list[dict] = []    # lo usado del plan: la sesión de 5 horas y la semana (ver limites.py)
         self.listo = threading.Event()
         self.parar = threading.Event()
         self.analisis = estadisticas.Analisis(monitor.carpeta, m.CONFIG_DIR / "cache" / "uso.json")
@@ -210,6 +212,9 @@ class Lector(threading.Thread):
                                     "serie": lapsos["5h"]["serie"]}
                 except Exception as e:
                     m.log(f"[barra] error leyendo el uso: {e}")
+                limites.pedir()
+            if vuelta % 4 == 0:
+                self.limites = limites.leer()
             vuelta += 1
             self.parar.wait(1.5)
 
@@ -1939,7 +1944,8 @@ class Barra(VentanaAjustada, QWidget):
         p.drawEllipse(centro, 1.7, 1.7)
 
     def pintar_uso(self, p: QPainter, r: QRectF, col: dict) -> None:
-        """Al pie: cuánto se gastó en las últimas 5 horas (con su curvita) y en 7 días. Un clic abre Uso."""
+        """Al pie: lo usado de la sesión y de la semana, y cuánto falta para que se renueven (o, si no se sabe, los
+        tokens de 5 horas y 7 días), con la curvita de las últimas 5 horas. Un clic abre Uso."""
         self.zona_uso = r.adjusted(-8, 0, 8, 2)
         p.setPen(QPen(col["linea"], 1))
         p.drawLine(QPointF(r.left(), r.top()), QPointF(r.right(), r.top()))
@@ -1950,18 +1956,32 @@ class Barra(VentanaAjustada, QWidget):
         uso = self.lector.uso
         cy = r.top() + 6 + (r.height() - 6) / 2
         x = r.left()
-        for etiqueta, clave in ((t("5 h"), "5h"), (t("7 días"), "7d")):
+        del_plan = {x["tipo"]: x for x in self.lector.limites}
+        if "sesion" in del_plan or "semana" in del_plan:
+            datos = [(etiqueta, f"{round(x['usado'])} %", limites.falta(x["renueva"]) if x["renueva"] else "")
+                     for etiqueta, x in ((t("Sesión"), del_plan.get("sesion")), (t("Semana"), del_plan.get("semana")))
+                     if x]
+        else:
+            datos = [(etiqueta, seguimiento.formato_tokens(uso[clave]) if uso else "…", "")
+                     for etiqueta, clave in ((t("5 h"), "5h"), (t("7 días"), "7d"))]
+        for etiqueta, valor, resto in datos:
             p.setFont(m.fuente(8))
             p.setPen(col["tenue"])
             ancho = QFontMetricsF(p.font()).horizontalAdvance(etiqueta)
             p.drawText(QRectF(x, cy - 10, ancho + 2, 20), Qt.AlignmentFlag.AlignVCenter, etiqueta)
             x += ancho + 7
-            valor = seguimiento.formato_tokens(uso[clave]) if uso else "…"
             p.setFont(m.fuente(9, QFont.Weight.DemiBold))
             p.setPen(col["texto"])
             ancho = QFontMetricsF(p.font()).horizontalAdvance(valor)
             p.drawText(QRectF(x, cy - 10, ancho + 2, 20), Qt.AlignmentFlag.AlignVCenter, valor)
-            x += ancho + 22
+            x += ancho
+            if resto:
+                p.setFont(m.fuente(8))
+                p.setPen(col["tenue"])
+                ancho = QFontMetricsF(p.font()).horizontalAdvance(resto)
+                p.drawText(QRectF(x + 6, cy - 10, ancho + 2, 20), Qt.AlignmentFlag.AlignVCenter, resto)
+                x += ancho + 6
+            x += 20
         serie = uso["serie"] if uso else []
         tope = max(serie) if serie else 0
         if tope:  # la curvita de las 5 horas, a la derecha

@@ -165,7 +165,8 @@ CONFIG_DEFECTO = {
               "permisos": True},           # Permitir / Denegar en la pastilla cuando Claude pide permiso
     # La sección Uso de los ajustes: el lapso que se estaba mirando (5h, hoy, 7d, 30d o 180d).
     # avisar_semana: los lunes, "Tu semana con Claude" está lista (wrapped.py).
-    "uso": {"lapso": "hoy", "avisar_semana": True},
+    # limites: lo usado del plan de Claude y cuándo se renueva (limites.py).
+    "uso": {"lapso": "hoy", "avisar_semana": True, "limites": True},
     # La sección Proyectos: apagada no lee tus repos ni les hace git fetch.
     "proyectos": {"activo": True},
 }

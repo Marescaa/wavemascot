@@ -35,6 +35,7 @@ Every push to `main` runs the tests on Windows, macOS and Linux.
 | `sprites.py` | The pixel art, the styles, the icons and the sounds (all generated in code) |
 | `barra.py`, `aviso_isla.py`, `pedidos.py` | The Dynamic Island, its alerts and its permission requests |
 | `seguimiento.py` | The sessions and how long is left, from Claude Code's transcripts |
+| `limites.py` | The Claude plan's session and weekly limits, asked to Claude Code |
 | `agentes.py`, `otras_sesiones.py` | Codex and Cursor: what their hooks send and their sessions |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
 | `idiomas.py` | The texts in English, Spanish and Portuguese |

@@ -77,7 +77,7 @@ HOOKS_CODEX = {
 ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "ventanas_linux.py",
                    "ventana_ajustada.py", "instalador.py",
                    "idiomas.py", "actualizacion.py", "marco.py",
-                   "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
+                   "animacion.py", "seguimiento.py", "agentes.py", "otras_sesiones.py", "barra.py", "estadisticas.py", "limites.py", "paneles.py", "ojos.py", "pedidos.py", "aviso_isla.py",
                    "repos.py", "proyectos.py", "wrapped.py")
 
 

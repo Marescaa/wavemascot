@@ -205,6 +205,19 @@ class Ventana(unittest.TestCase):
         cabecera.girar(1.0)  # abierta: lo de abajo sigue con las filas
         self.assertTrue(cabecera.forma_resaltada().contains(QPointF(1, alto - 1)))
 
+    def test_limites_del_plan(self):
+        ventana = self.abrir()
+        self.assertTrue(ventana.op_limites.isChecked())
+        self.assertFalse(ventana.timer_guardar.isActive())  # abrir la ventana no cambia nada
+        self.ir_a(ventana, "uso")
+        self.assertFalse(ventana.uso.limites.isVisible())  # hasta que se sepan
+        ventana.uso.limites.poner([{"tipo": "sesion", "nombre": "", "usado": 2.0, "renueva": None}])
+        self.assertTrue(ventana.uso.limites.isVisible())
+        ventana.op_limites.setChecked(False)
+        self.assertFalse(ventana.uso.limites.isVisible())
+        ventana.guardar()
+        self.assertFalse(self.m.cargar_config()["uso"]["limites"])
+
     def test_tu_semana(self):
         ventana = self.abrir(uso={"lapso": "hoy", "avisar_semana": False})
         self.assertFalse(ventana.op_semana.isChecked())

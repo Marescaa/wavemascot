@@ -54,7 +54,8 @@ espera. Al lado, cuánto falta y cuántas sesiones hay abiertas. Le pasás el mo
   <sub>Título, proyecto, tokens, avance de la lista de tareas, la herramienta en uso y una barra de progreso. Con un clic vas a ese chat.</sub>
 </p>
 
-Al pie, tus tokens de las últimas 5 horas y 7 días. El engranaje abre los ajustes. En Windows el vidrio desenfoca de
+Al pie, cuánto usaste de la sesión y de la semana de tu plan de Claude y cuándo se renuevan (o tus tokens de las últimas
+5 horas y 7 días, si no hay límites para mostrar). El engranaje abre los ajustes. En Windows el vidrio desenfoca de
 verdad lo que hay atrás.
 
 ## Permitir o denegar desde la isla
@@ -194,7 +195,7 @@ engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guard
 | **No molestar** | Silencia todos los avisos hasta que lo apagues |
 | Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla y sonido. En Avanzado, cuánto espera un permiso |
 | Dynamic Island | Mostrarla, rayita, abrir con el mouse o con clic, ojos, tiempo, sesiones, uso, permisos y el vidrio |
-| Uso | Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
+| Uso | Los límites de sesión y de semana de tu plan (se pueden apagar). Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
 | Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir. Se puede apagar |
 | Mascota | Mostrarla o no, su estilo, color y esquina |
 | General | Idioma, tema, abrir al iniciar, con qué está conectada, actualizaciones |
@@ -213,13 +214,15 @@ Todo se guarda en `~/.wavemascot/config.json`. Hay más pantallas en la [galerí
 ## Privacidad
 
 **WaveMascot no manda nada tuyo a ningún lado.** No hay cuenta, ni servidor, ni telemetría. La isla, los resúmenes y Uso
-se leen en tu compu de los archivos que Claude Code, Codex y Cursor ya guardan en tu disco; son cuentas hechas con esos
-archivos, no los límites oficiales de tu cuenta.
+se leen en tu compu de los archivos que Claude Code, Codex y Cursor ya guardan en tu disco. Los tokens son
+cuentas hechas con esos archivos. Los límites de tu plan son los oficiales: los da Claude Code.
 
-Usa internet solo para dos cosas:
+Usa internet solo para tres cosas:
 
 - **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
 - **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
+- **Los límites de tu plan de Claude**: cada unos minutos corre tu propio Claude Code (`claude -p /usage`), que le pregunta
+  a Anthropic con tu cuenta. No gasta tokens y WaveMascot no ve tus credenciales. Se apaga en **Ajustes → Uso**.
 
 El código está todo acá por si lo querés revisar.
 
