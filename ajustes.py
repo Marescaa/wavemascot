@@ -65,6 +65,12 @@ ESTADOS_ORDEN = ("listo", "permiso", "pensando", "subagente", "limite", "renovad
 # Las secciones de la barra lateral: (clave, nombre, ícono). La última va abajo de todo.
 PAGINAS = {"avisos": ("Avisos", "campana"), "isla": ("Dynamic Island", "isla"), "uso": ("Uso", "medidor"),
            "proyectos": ("Proyectos", "rama"), "mascota": ("Mascota", "cara"), "general": ("General", "engranaje")}
+# Arriba de General, lo que se abre en GitHub: (texto, ícono, qué abre, dirección).
+# El formulario del bug ya va con la versión.
+ENLACES = (("Reportar un bug", "bicho", "Abre un issue nuevo en GitHub",
+            f"https://github.com/{actualizacion.REPO}/issues/new?template=bug.yml&version={m.__version__}"),
+           ("Tengo una idea", "lamparita", "Abre la discusión de ideas en GitHub",
+            f"https://github.com/{actualizacion.REPO}/discussions/40"))
 DE_DATOS = ("uso",)  # las secciones que muestran el análisis de uso (a todo el ancho)
 SIN_VISTA = ("isla", "proyectos", *DE_DATOS)  # donde no va la vista previa del aviso
 VESTUARIO = {"cabeza": "Cabeza", "ropa": "Ropa", "accesorio": "Accesorio"}
@@ -1032,6 +1038,23 @@ def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
         forma.addRoundedRect(QRectF(-7.5, -6.5, 15, 10.5), 3.5, 3.5)
         p.drawPath(forma)
         p.drawPolyline([QPointF(-3.2, 4), QPointF(-4.6, 7.4), QPointF(0, 4)])
+    elif nombre == "bicho":
+        p.drawEllipse(QRectF(-4, -3.4, 8, 10.4))
+        p.drawArc(QRectF(-2.6, -6.4, 5.2, 6), 10 * 16, 160 * 16)  # la cabeza
+        p.drawLine(QPointF(0, -3.4), QPointF(0, 7))
+        for lado in (-1, 1):  # las patitas
+            p.drawPolyline([QPointF(3.8 * lado, -0.6), QPointF(6 * lado, -1.6), QPointF(6.6 * lado, -3.6)])
+            p.drawLine(QPointF(4 * lado, 1.8), QPointF(7.2 * lado, 1.8))
+            p.drawPolyline([QPointF(3.6 * lado, 4.2), QPointF(5.8 * lado, 5.2), QPointF(6.4 * lado, 7.2)])
+    elif nombre == "lamparita":
+        forma = QPainterPath(QPointF(-2.4, 3.4))
+        forma.cubicTo(-2.4, 1.4, -5, 0.6, -5, -2.4)
+        forma.cubicTo(-5, -5.4, -2.8, -7.4, 0, -7.4)
+        forma.cubicTo(2.8, -7.4, 5, -5.4, 5, -2.4)
+        forma.cubicTo(5, 0.6, 2.4, 1.4, 2.4, 3.4)
+        forma.closeSubpath()
+        p.drawPath(forma)
+        p.drawLine(QPointF(-1.6, 6.4), QPointF(1.6, 6.4))
     elif nombre == "medidor":
         p.drawArc(QRectF(-7.5, -6, 15, 15), 0, 180 * 16)
         p.drawLine(QPointF(0, 1.5), QPointF(3.6, -3.2))
@@ -1047,16 +1070,73 @@ def pintar_icono(p: QPainter, nombre: str, centro: QPointF, color) -> None:
     p.restore()
 
 
+class Enlace(QAbstractButton):
+    """Un renglón de la barra lateral que se abre en el navegador. Es más chico y apagado que las secciones, para
+    que no compita con ellas; al pasarle por encima se aclara y asoma la flechita de "sale de la app"."""
+
+    ALTO = 28
+
+    def __init__(self, texto: str, icono: str):
+        super().__init__()
+        self.setText(texto)
+        self.icono = icono
+        self.letra = fuente(12.5)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # con Tab, no al hacer clic
+        self.brillo = Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update())
+
+    def enterEvent(self, evento) -> None:
+        self.brillo.ir_a(1.0)
+
+    def leaveEvent(self, evento) -> None:
+        self.brillo.ir_a(0.0)
+
+    def paintEvent(self, evento) -> None:
+        brillo = min(1.0, max(0.0, self.brillo.x))
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect())
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(con_alfa(C["texto"], (0.10 if self.isDown() else 0.06) * brillo))
+        p.drawRoundedRect(r, 9, 9)
+        color = mezcla(C["suave"], C["texto"], 0.7 * brillo)
+        p.save()
+        p.translate(r.left() + 20, r.center().y())
+        p.scale(0.86, 0.86)
+        pintar_icono(p, self.icono, QPointF(0, 0), color)
+        p.restore()
+        p.setFont(self.letra)
+        p.setPen(QColor(color))
+        p.drawText(r.adjusted(42, 0, -26, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, int(r.width() - 68)))
+        if brillo > 0.01:
+            p.setOpacity(brillo)
+            p.setPen(lapiz(color, 1.4))
+            x, y = r.right() - 15, r.center().y()
+            p.drawLine(QPointF(x - 3, y + 3), QPointF(x + 3, y - 3))
+            p.drawPolyline([QPointF(x - 1.6, y - 3), QPointF(x + 3, y - 3), QPointF(x + 3, y + 1.6)])
+            p.setOpacity(1)
+        if self.hasFocus():
+            p.setPen(QPen(con_alfa(C["acento"], 0.5), 1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 9, 9)
+
+
 class Navegacion(QWidget):
     """Las secciones de la barra lateral. La marca de la elegida se desliza hasta la nueva (y el ícono de
-    cada una se enciende a medida que la marca le pasa por encima); la última sección va abajo de todo."""
+    cada una se enciende a medida que la marca le pasa por encima); la última sección va abajo de todo, con los
+    enlaces a GitHub justo arriba."""
 
     elegido = pyqtSignal(int)
     ALTO, ALTO_MIN, SEPARACION = 36, 30, 2
 
-    def __init__(self, items: list[tuple[str, str]], abajo: int = 1):
+    def __init__(self, items: list[tuple[str, str]], abajo: int = 1, enlaces: tuple[Enlace, ...] = ()):
         super().__init__()
         self.items, self.abajo = items, abajo  # (texto, ícono)
+        self.enlaces = enlaces
+        for enlace in enlaces:
+            enlace.setParent(self)
+            enlace.installEventFilter(self)
         self.actual, self.encima = 0, -1
         self.letra = fuente(13.5, QFont.Weight.Medium)
         self.setMouseTracking(True)
@@ -1067,9 +1147,16 @@ class Navegacion(QWidget):
         self.brillo = [Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update()) for _ in items]
 
     @property
+    def alto_enlaces(self) -> int:
+        """Lo que ocupan los enlaces, con el aire que los separa de abajo. 0 si no entran: en una ventana muy bajita
+        se esconden, para que no obliguen a hacerla más alta."""
+        alto = len(self.enlaces) * Enlace.ALTO + 8
+        return alto if self.enlaces and self.height() >= self.minimumHeight() + alto else 0
+
+    @property
     def alto(self) -> float:
         """El alto de cada sección: ALTO si hay lugar; si no, lo que entre (nunca menos de ALTO_MIN)."""
-        libre = self.height() - 24
+        libre = self.height() - 24 - self.alto_enlaces
         return max(self.ALTO_MIN, min(self.ALTO, libre / max(1, len(self.items)) - self.SEPARACION))
 
     def rect_item(self, i: int) -> QRectF:
@@ -1108,6 +1195,11 @@ class Navegacion(QWidget):
         for brillo in self.brillo:
             brillo.ir_a(0.0)
 
+    def eventFilter(self, objeto, evento) -> bool:
+        if evento.type() == QEvent.Type.Enter:  # al pasar a un enlace, Qt no avisa que el mouse dejó la sección
+            self.leaveEvent(evento)
+        return super().eventFilter(objeto, evento)
+
     def keyPressEvent(self, evento) -> None:
         paso = {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1}.get(evento.key())
         if paso is None:
@@ -1117,6 +1209,11 @@ class Navegacion(QWidget):
     def resizeEvent(self, evento) -> None:
         if not self.marca.moviendose:
             self.marca.fijar(self.rect_item(self.actual).top())
+        alto = self.alto_enlaces
+        y = round(self.rect_item(len(self.items) - self.abajo).top()) - alto
+        for i, enlace in enumerate(self.enlaces):
+            enlace.setVisible(alto > 0)
+            enlace.setGeometry(0, y + i * Enlace.ALTO, self.width(), Enlace.ALTO)
 
     def paintEvent(self, evento) -> None:
         p = QPainter(self)
@@ -2198,7 +2295,13 @@ class Ajustes(QWidget):
         self.boton_nm.marcar(m.no_molestar_ahora(self.config))
         caja.addWidget(self.boton_nm)
         caja.addSpacing(14)
-        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()])
+        enlaces = []
+        for texto, icono, ayuda, url in ENLACES:
+            enlace = Enlace(t(texto), icono)
+            enlace.setToolTip(t(ayuda))
+            enlace.clicked.connect(lambda _, url=url: self.abrir_enlace(url))
+            enlaces.append(enlace)
+        self.nav = Navegacion([(t(texto), icono) for texto, icono in PAGINAS.values()], enlaces=tuple(enlaces))
         self.nav.elegido.connect(self.ir_a)
         caja.addWidget(self.nav, 1)
         caja.addSpacing(10)

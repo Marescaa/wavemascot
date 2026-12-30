@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from PyQt6.QtCore import QPointF, Qt
+    from PyQt6.QtCore import QEvent, QPointF, Qt
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -204,6 +204,33 @@ class Ventana(unittest.TestCase):
             self.assertFalse(forma.contains(QPointF(x, y)), (x, y))
         cabecera.girar(1.0)  # abierta: lo de abajo sigue con las filas
         self.assertTrue(cabecera.forma_resaltada().contains(QPointF(1, alto - 1)))
+
+    def test_reportar_un_bug_y_tengo_una_idea(self):
+        ventana = self.abrir()
+        bug, idea = ventana.nav.enlaces
+        minimo = ventana.nav.minimumHeight()
+        ventana.nav.resize(ventana.nav.width(), minimo)
+        self.assertFalse(bug.isVisible() or idea.isVisible())  # no entran: no obligan a agrandar la ventana
+        for alto in (600, minimo + 2 * self.ajustes.Enlace.ALTO + 8):
+            ventana.nav.resize(ventana.nav.width(), alto)
+            self.assertTrue(bug.isVisible() and idea.isVisible())
+            general = ventana.nav.rect_item(len(self.ajustes.PAGINAS) - 1)
+            anterior = ventana.nav.rect_item(len(self.ajustes.PAGINAS) - 2)
+            self.assertGreaterEqual(bug.y(), anterior.bottom())
+            self.assertGreaterEqual(idea.y(), bug.geometry().bottom())
+            self.assertLess(idea.geometry().bottom(), general.top())
+        pagina = ventana.pagina
+        with mock.patch.object(self.ajustes.QDesktopServices, "openUrl") as abrir:
+            bug.click()
+            idea.click()
+        direcciones = [c.args[0].toString() for c in abrir.call_args_list]
+        self.assertEqual(direcciones, [
+            f"https://github.com/Marescaa/wavemascot/issues/new?template=bug.yml&version={self.m.__version__}",
+            "https://github.com/Marescaa/wavemascot/discussions/40"])
+        self.assertEqual(ventana.pagina, pagina)  # no cambian de sección
+        ventana.nav.encima = 4  # el mouse salta de Mascota al enlace: Mascota no queda resaltada
+        QApplication.sendEvent(bug, QEvent(QEvent.Type.Enter))
+        self.assertEqual(ventana.nav.encima, -1)
 
     def test_tu_semana(self):
         ventana = self.abrir(uso={"lapso": "hoy", "avisar_semana": False})
