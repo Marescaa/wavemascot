@@ -175,11 +175,13 @@ class OpcionesDeLaIsla(unittest.TestCase):
         """macOS no deja que la ventana pase por encima de la barra de menús: aunque la empuje para abajo, el cuerpo
         sigue centrado en el mouse, y al soltarla sale de donde se veía."""
         from unittest import mock
+        import animacion
         import ventanas
         from PyQt6.QtCore import QPointF
         b, techo = self.barra, 34
         b.ubicar()
         with mock.patch.object(b, "isVisible", return_value=True), mock.patch.object(b, "guardar_lugar"), \
+                mock.patch.object(animacion, "_reducir", False), \
                 mock.patch.object(ventanas, "techo_real", side_effect=lambda v: max(techo, v.pos().y())):
             b.empezar_arrastre(QPointF(400, 300))
             b.r_dx.fijar(0.0)
