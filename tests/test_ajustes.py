@@ -450,6 +450,29 @@ class Ventana(unittest.TestCase):
         ventana.boton_semana.click()
         self.assertTrue(self.m.lanzar_desacoplado.call_args[0][0][0].endswith("wrapped.py"))
 
+    def test_el_cartel_de_version_nueva(self):
+        ventana = self.abrir()
+        info = {"version": "99.0.0", "novedades": ["A flat island, asked for by @alguien (#44)", "Dos", "Tres", "Cuatro"]}
+        botones = ventana.boton_actualizar, ventana.boton_novedades, ventana.boton_ahora_no
+        ventana.franja.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        with mock.patch.object(self.ajustes.actualizacion, "se_instala_sola", return_value=True):
+            ventana.mostrar_franja(info)
+        ventana.abrir_franja()
+        self.addCleanup(ventana.franja.hide)
+        self.app.processEvents()
+        self.assertEqual([r.text() for r in ventana.franja_puntos.renglones], ["A flat island", "Dos", "Tres"])
+        for boton in botones:  # «Actualizar ahora» salía cortado
+            self.assertGreaterEqual(boton.width(), boton.sizeHint().width(), boton.text())
+        alto = ventana.franja.height()
+        ventana.al_responder_version("bajando", info)
+        ventana.al_responder_version("progreso", 0.46)
+        self.assertTrue(ventana.franja_avance.isVisible())
+        self.assertFalse(any(b.isVisible() for b in botones))
+        self.assertLess(ventana.franja.height(), alto)
+        ventana.al_responder_version("actualizar_error", "sin conexión")
+        self.assertFalse(ventana.franja_avance.isVisible())
+        self.assertTrue(all(b.isVisible() and b.isEnabled() for b in botones))
+
 
 if __name__ == "__main__":
     unittest.main()

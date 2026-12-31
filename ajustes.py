@@ -45,7 +45,7 @@ from PyQt6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QFontMetrics, 
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
 from PyQt6.QtCore import QFileSystemWatcher, QTime  # noqa: E402
 from PyQt6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QButtonGroup, QCheckBox, QComboBox,  # noqa: E402
-                             QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
+                             QFrame, QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QHBoxLayout, QLabel,
                              QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSizePolicy,
                              QSlider, QTimeEdit, QToolTip, QVBoxLayout, QWidget)
 
@@ -138,8 +138,8 @@ QLabel#seccion { color: %(suave)s; font-size: 9pt; font-weight: 600; padding: 0 
 QPushButton#enlace { background: transparent; border: none; color: %(acento)s; padding: 2px 0; font-weight: 600; }
 QPushButton#enlace:hover { color: %(acento2)s; }
 
-QFrame#franja { background: %(panel)s; border: 1px solid %(acento)s; border-radius: 12px; }
-QLabel#franja_titulo { font-size: 11pt; font-weight: 600; }
+QFrame#franja { background: %(panel)s; border: 1px solid %(borde)s; border-radius: 20px; }
+QLabel#franja_titulo { font-size: 12pt; font-weight: 600; }
 QPushButton { background: %(campo)s; border: 1px solid %(borde)s; border-radius: 16px; padding: 7px 16px; }
 QPushButton:hover { border-color: %(acento)s; }
 QPushButton:pressed { background: %(borde)s; }
@@ -556,9 +556,9 @@ class BotonNovedad(QAbstractButton):
         caja = QRectF(0.5, 4.5, self.width() - 5, self.ALTO - 1)  # el puntito sobresale arriba a la derecha
         fondo = QColor(acento)
         fondo.setAlpha(70 if self.underMouse() or self.isDown() else 34)
-        p.setPen(QPen(acento, 1))
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(fondo)
-        p.drawRoundedRect(caja, 8, 8)
+        p.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
         # Flecha de descarga: palito, punta y la bandejita de abajo.
         x, y = caja.left() + 12, caja.center().y()
         lapiz = QPen(QColor(C["texto"]), 1.8)
@@ -599,6 +599,66 @@ class BotonNovedad(QAbstractButton):
 
     def leaveEvent(self, evento) -> None:
         self.update()
+
+
+class Novedades(QWidget):
+    """Lo que trae la versión nueva: un renglón por cosa, con un puntito de color."""
+
+    def __init__(self):
+        super().__init__()
+        self.caja = QVBoxLayout(self)
+        self.caja.setContentsMargins(0, 14, 0, 0)
+        self.caja.setSpacing(9)
+        self.renglones: list[QLabel] = []
+
+    def poner(self, textos: list[str]) -> None:
+        for renglon in self.renglones:
+            self.caja.removeWidget(renglon)
+            renglon.hide()
+            renglon.deleteLater()
+        self.renglones = []
+        for texto in textos:
+            renglon = QLabel(texto, wordWrap=True)
+            renglon.setTextFormat(Qt.TextFormat.PlainText)
+            renglon.setContentsMargins(16, 0, 0, 0)
+            self.caja.addWidget(renglon)
+            renglon.ensurePolished()  # con su letra de verdad: si no, la medida sale chica y se corta
+            renglon.setFixedHeight(renglon.heightForWidth(300))
+            self.renglones.append(renglon)
+        self.setVisible(bool(textos))
+
+    def paintEvent(self, evento) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(C["acento"]))
+        for renglon in self.renglones:  # a la altura del primer renglón
+            p.drawEllipse(QPointF(5, renglon.y() + QFontMetrics(renglon.font()).height() / 2 + 0.5), 3, 3)
+
+
+class Avance(QWidget):
+    """La barrita de la descarga, como las de Uso."""
+
+    def __init__(self):
+        super().__init__()
+        self.parte = 0.0
+        self.setFixedHeight(20)
+
+    def poner(self, parte: float | None) -> None:
+        self.parte = parte or 0.0
+        self.setVisible(parte is not None)
+        self.update()
+
+    def paintEvent(self, evento) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        r = QRectF(0, self.height() - 6, self.width(), 6)
+        p.setBrush(con_alfa(C["texto"], 0.10))
+        p.drawRoundedRect(r, 3, 3)
+        if self.parte > 0:
+            p.setBrush(QColor(C["acento"]))
+            p.drawRoundedRect(QRectF(r.left(), r.top(), max(6.0, r.width() * min(1.0, self.parte)), 6), 3, 3)
 
 
 class MuestraColor(QAbstractButton):
@@ -3045,38 +3105,79 @@ class Ajustes(QWidget):
 
     def franja_version(self) -> QFrame:
         """El cartelito que se abre al tocar la píldora de la versión: qué trae y el botón para actualizar."""
-        # Ventana emergente transparente (para las esquinas redondeadas) con el marco dibujado adentro.
+        # Ventana emergente transparente (para las esquinas redondeadas y la sombra) con el marco dibujado adentro.
         self.franja = QWidget(self)
-        self.franja.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        self.franja.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
+                                   | Qt.WindowType.NoDropShadowWindowHint)
         self.franja.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.franja.setFixedWidth(380)
+        self.franja.setFixedWidth(340 + 2 * self.SOMBRA)
         exterior = QVBoxLayout(self.franja)
-        exterior.setContentsMargins(0, 0, 0, 0)
-        marco_franja = QFrame(objectName="franja")
+        exterior.setContentsMargins(self.SOMBRA, self.SOMBRA, self.SOMBRA, self.SOMBRA)
+        self.franja_marco = marco_franja = QFrame(objectName="franja")
+        sombra = QGraphicsDropShadowEffect(marco_franja, blurRadius=26, xOffset=0, yOffset=6)
+        sombra.setColor(QColor(0, 0, 0, 90))
+        marco_franja.setGraphicsEffect(sombra)
         exterior.addWidget(marco_franja)
         caja = QVBoxLayout(marco_franja)
-        caja.setContentsMargins(18, 16, 18, 16)
-        caja.setSpacing(6)
+        caja.setContentsMargins(20, 18, 20, 16)
+        caja.setSpacing(0)
         self.franja_titulo = QLabel(objectName="franja_titulo", wordWrap=True)
         self.franja_texto = QLabel(objectName="ayuda", wordWrap=True)
-        caja.addWidget(self.franja_titulo)
-        caja.addWidget(self.franja_texto)
-        caja.addSpacing(6)
+        self.franja_puntos = Novedades()
+        self.franja_avance = Avance()
         self.boton_actualizar = QPushButton(t("Actualizar ahora"), objectName="primario",
                                             clicked=self.empezar_actualizacion)
-        self.boton_novedades = QPushButton(t("Ver novedades"), clicked=lambda: self.abrir_enlace(
+        self.boton_novedades = QPushButton(t("Ver novedades"), objectName="enlace", clicked=lambda: self.abrir_enlace(
             (self.version or {}).get("pagina") or actualizacion.PAGINA))
-        self.boton_ahora_no = QPushButton(t("Ahora no"), clicked=self.ignorar_version)
-        botones = fila(self.boton_actualizar, self.boton_novedades, self.boton_ahora_no, espacio=6)
-        botones.addStretch(1)
-        caja.addLayout(botones)
+        self.boton_ahora_no = QPushButton(t("Ahora no"), objectName="enlace", clicked=self.ignorar_version)
+        for boton in (self.boton_actualizar, self.boton_novedades, self.boton_ahora_no):
+            boton.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.boton_actualizar.setMinimumHeight(38)  # a todo el ancho: no se corta en ningún idioma
+        caja.addWidget(self.franja_titulo)
+        caja.addSpacing(2)
+        caja.addWidget(self.franja_texto)
+        caja.addWidget(self.franja_puntos)
+        caja.addWidget(self.franja_avance)
+        self.franja_botones = QWidget()  # mientras se actualiza no están: no hay nada que elegir
+        caja.addWidget(self.franja_botones)
+        botones = QVBoxLayout(self.franja_botones)
+        botones.setContentsMargins(0, 16, 0, 0)
+        botones.setSpacing(8)
+        botones.addWidget(self.boton_actualizar)
+        abajo = QHBoxLayout()
+        abajo.setContentsMargins(4, 0, 4, 0)
+        abajo.addWidget(self.boton_novedades)
+        abajo.addStretch(1)
+        abajo.addWidget(self.boton_ahora_no)
+        botones.addLayout(abajo)
         return self.franja
 
-    def abrir_franja(self) -> None:
-        """Abre el cartelito debajo de la píldora de la versión, alineado a su borde derecho."""
-        self.franja.adjustSize()
+    SOMBRA = 28  # lugar para la sombra del cartelito, a cada lado
+
+    def acomodar_franja(self) -> None:
+        """A la medida de lo que dice, debajo de la píldora de la versión y alineado a su borde derecho."""
+        for x in (self.franja_titulo, self.franja_texto):  # (con renglones que se cortan, Qt no la calcula solo)
+            x.ensurePolished()
+            x.setFixedHeight(x.heightForWidth(300))
+        for x in (self.franja_puntos, self.franja_botones, self.franja_marco):
+            x.layout().invalidate()
+            x.layout().activate()
+        self.franja.setFixedHeight(self.franja_marco.layout().sizeHint().height() + 2 * self.SOMBRA)
         abajo_derecha = self.boton_novedad.mapToGlobal(self.boton_novedad.rect().bottomRight())
-        self.franja.move(abajo_derecha.x() - self.franja.width() + 4, abajo_derecha.y() + 6)
+        self.franja.move(abajo_derecha.x() - self.franja.width() + self.SOMBRA - 4, abajo_derecha.y() + 8 - self.SOMBRA)
+
+    def decir_en_franja(self, titulo: str, texto: str = "", puntos: list[str] = (), avance: float | None = None) -> None:
+        """Lo que dice el cartelito: la versión nueva con lo que trae, o cómo va la actualización."""
+        self.franja_titulo.setText(titulo)
+        self.franja_texto.setText(texto)
+        self.franja_texto.setVisible(bool(texto))
+        self.franja_puntos.poner(puntos)
+        self.franja_avance.poner(avance)
+        self.franja_botones.setVisible(avance is None)
+        self.acomodar_franja()
+
+    def abrir_franja(self) -> None:
+        self.acomodar_franja()
         self.franja.show()
         self.franja.raise_()
 
@@ -3759,10 +3860,11 @@ class Ajustes(QWidget):
 
     def mostrar_franja(self, info: dict) -> None:
         self.version = info
-        self.franja_titulo.setText(t("Hay una versión nueva: {version}", version=info["version"]))
-        novedades = info.get("novedades") or []
-        self.franja_texto.setText("\n".join(f"• {n}" for n in novedades) if novedades else
-                                  t("Tenés la {version}. Mirá qué trae en «Ver novedades».", version=m.__version__))
+        # Sin quién lo hizo ni el número del pedido: eso está en «Ver novedades».
+        novedades = [re.sub(r"(,? (asked for )?by @[\w-]+)?( \(#\d+\))?$", "", n) for n in info.get("novedades") or []][:3]
+        self.decir_en_franja(t("Hay una versión nueva: {version}", version=info["version"]),
+                             t("Tenés la {version}", version=m.__version__) if novedades else
+                             t("Tenés la {version}. Mirá qué trae en «Ver novedades».", version=m.__version__), novedades)
         self.boton_actualizar.setText(t("Actualizar ahora") if actualizacion.se_instala_sola(info) else t("Descargar"))
         self.boton_novedad.setToolTip(t("Hay una versión nueva: {version}", version=info["version"]))
         self.boton_novedad.poner_version(info["version"])
@@ -3775,8 +3877,7 @@ class Ajustes(QWidget):
         self.actualizando = True
         self.boton_novedad.setVisible(True)
         QTimer.singleShot(0, self.abrir_franja)  # recién armada la ventana, el botón ya tiene su lugar
-        self.franja_titulo.setText(t("Buscando la versión nueva…"))
-        self.franja_texto.setText("")
+        self.decir_en_franja(t("Buscando la versión nueva…"), avance=0.0)
         for boton in (self.boton_actualizar, self.boton_novedades, self.boton_ahora_no):
             boton.setEnabled(False)
         info = self.version
@@ -3816,14 +3917,15 @@ class Ajustes(QWidget):
                                           version=m.__version__, error=resultado))
         elif tipo == "bajando":
             self.version = resultado
-            self.franja_titulo.setText(t("Bajando la versión {version}…", version=resultado["version"]))
+            self.decir_en_franja(t("Bajando la versión {version}…", version=resultado["version"]), avance=0.0)
         elif tipo == "progreso":
-            self.franja_texto.setText(t("{porcentaje} % · cuando termine, WaveMascot se cierra y vuelve a abrir sola.",
-                                        porcentaje=round(resultado * 100)))
+            self.decir_en_franja(self.franja_titulo.text(), t(
+                "{porcentaje} % · cuando termine, WaveMascot se cierra y vuelve a abrir sola.",
+                porcentaje=round(resultado * 100)), avance=resultado)
             self.boton_novedad.setToolTip(self.franja_texto.text())
         elif tipo == "bajado":
-            self.franja_titulo.setText(t("Instalando la versión {version}…", version=self.version["version"]))
-            self.franja_texto.setText(t("WaveMascot se cierra y vuelve a abrir sola en unos segundos."))
+            self.decir_en_franja(t("Instalando la versión {version}…", version=self.version["version"]),
+                                 t("WaveMascot se cierra y vuelve a abrir sola en unos segundos."), avance=1.0)
             self.guardar()
             actualizacion.instalar(resultado)
             QTimer.singleShot(1500, QApplication.quit)  # el instalador reemplaza también esta ventana
@@ -3837,8 +3939,8 @@ class Ajustes(QWidget):
             self.estado_version.setText(t("Tenés la versión {version}: es la última.", version=m.__version__))
         elif tipo == "actualizar_error":
             self.terminar_actualizacion(self.version)
-            self.franja_titulo.setText(t("No se pudo actualizar"))
-            self.franja_texto.setText(t("{error}. Probá de nuevo o bajala desde «Ver novedades».", error=resultado))
+            self.decir_en_franja(t("No se pudo actualizar"),
+                                 t("{error}. Probá de nuevo o bajala desde «Ver novedades».", error=resultado))
 
     def terminar_actualizacion(self, info) -> None:
         self.actualizando = False

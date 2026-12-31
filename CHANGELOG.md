@@ -11,6 +11,15 @@ and the project uses [semantic versioning](https://semver.org/).
   alert when it finishes, fails or waits for your permission. The installer connects it if you have it; if you install it later, **Settings → General → Connect**.
   Permissions are still answered in the terminal.
 
+### Changed
+
+- **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
+  downloads.
+
+### Fixed
+
+- "Update now" no longer gets cut off on that card.
+
 ## [1.5.1] - 2026-12-30
 
 Your plan's limits on the island, a flat style if you don't want the glass, and, on Mac, clicks that go through around it.
