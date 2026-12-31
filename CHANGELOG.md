@@ -3,6 +3,17 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
+  downloads.
+
+### Fixed
+
+- "Update now" no longer gets cut off on that card.
+
 ## [1.5.1] - 2026-12-30
 
 Your plan's limits on the island, a flat style if you don't want the glass, and, on Mac, clicks that go through around it.
