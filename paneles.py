@@ -175,7 +175,9 @@ class Tarjeta(QWidget):
             p.setFont(letra(12.5, QFont.Weight.DemiBold))
             p.setPen(QColor(C["suave"]))
             p.drawText(QRectF(self.MARGEN, 14, self.width() - 2 * self.MARGEN, 18),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.titulo)
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                       QFontMetricsF(p.font()).elidedText(self.titulo, Qt.TextElideMode.ElideRight,
+                                                          self.width() - 2 * self.MARGEN))
         self.pintar(p, self.area())
 
     def pintar(self, p: QPainter, r: QRectF) -> None:
@@ -915,7 +917,8 @@ class Uso(QWidget):
     def ayudas(cuantas: int, paso: int, serie: list[float]) -> list[tuple[str, str]]:
         """Lo que dice la burbuja de cada punto: (cuándo, cuánto)."""
         ahora = datetime.now()
-        formato = "%H:%M" if paso < 3600 else "%d/%m %H h" if paso < 86400 else "%d/%m"
+        en_punto = "%H:00" if idiomas.actual() == "tr" else "%H h"  # (como wrapped.en_punto)
+        formato = "%H:%M" if paso < 3600 else f"%d/%m {en_punto}" if paso < 86400 else "%d/%m"
         return [(f"{ahora - timedelta(seconds=(cuantas - i) * paso):{formato}}", tokens(valor))
                 for i, valor in enumerate(serie)]
 

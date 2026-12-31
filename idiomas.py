@@ -128,7 +128,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Los cambios se guardan solos": {"en": "Changes are saved automatically", "pt": "As alterações são salvas sozinhas",
         "tr": "Otomatik kaydedilir"},
     "Guardando…": {"en": "Saving…", "pt": "Salvando…", "tr": "Kaydediliyor…"},
-    "✓ Guardado en {archivo}": {"en": "✓ Saved to {archivo}", "pt": "✓ Salvo em {archivo}", "tr": "✓ {archivo} dosyasına kaydedildi"},
+    "✓ Guardado": {"en": "✓ Saved", "pt": "✓ Salvo", "tr": "✓ Kaydedildi"},
     "No se pudo guardar: {error}": {"en": "Couldn't save: {error}", "pt": "Não foi possível salvar: {error}", "tr": "Kaydedilemedi: {error}"},
     "Restablecer valores": {"en": "Reset to defaults", "pt": "Restaurar padrões", "tr": "Varsayılanlara dön"},
     "Cerrar": {"en": "Close", "pt": "Fechar", "tr": "Kapat"},

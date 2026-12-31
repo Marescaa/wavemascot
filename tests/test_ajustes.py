@@ -86,6 +86,96 @@ class Ventana(unittest.TestCase):
         ventana.ir_a(list(self.ajustes.PAGINAS).index(clave), animar=False)
         self.app.processEvents()
 
+    def test_general_entra_a_lo_ancho_en_todos_los_idiomas(self):
+        """La lista de idiomas crece: si ensancha la página, se cortan los controles de la derecha."""
+        import idiomas
+        self.addCleanup(idiomas.usar, idiomas.actual())
+        for idioma in idiomas.IDIOMAS:
+            with self.subTest(idioma=idioma):
+                idiomas.usar(idioma)
+                ventana = self.abrir(idioma=idioma)
+                self.ir_a(ventana, "general")
+                area = ventana.paginas.lista[list(self.ajustes.PAGINAS).index("general")]
+                self.assertLessEqual(area.widget().minimumSizeHint().width(), area.viewport().width())
+                idiomas_, vistos = ventana.seg_idioma, set()
+                comodo = idiomas_.sizeHint().width()
+                sin_aire = comodo - len(idiomas_.claves) * (idiomas_.RELLENO + 28)  # solo los nombres
+                for ancho in range(sin_aire + 1, comodo + 80, 10):  # de lo más angosto a lo cómodo: nada se pisa
+                    idiomas_.resize(ancho, idiomas_.ALTO)
+                    con = idiomas_.con_iconos()
+                    vistos.add(con)
+                    for rect, pide in zip(idiomas_.rects(), idiomas_.anchos()):
+                        self.assertGreaterEqual(rect.width(), pide - idiomas_.RELLENO - (0 if con else 28), ancho)
+                    self.assertLessEqual(idiomas_.rects()[-1].right(), ancho)
+                self.assertEqual(vistos, {True, False})  # sin lugar, se van las banderitas y queda el nombre
+
+    def test_el_texto_de_la_barra_lateral_se_acomoda_al_ancho(self):
+        texto = self.ajustes.TextoSuave(11.5, renglones=2)
+        texto.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        texto.show()
+        self.addCleanup(texto.hide)
+        un_renglon = texto.height()
+        largo = "Un mensaje bastante largo, que en la barra lateral no entra"
+        ancho = texto.fontMetrics().horizontalAdvance(largo) * 3
+        texto.resize(ancho, texto.height())
+        texto.setText(largo)
+        self.assertEqual((texto.height(), texto.toolTip()), (un_renglon, ""))
+        texto.resize(60, texto.height())
+        self.assertGreater(texto.height(), un_renglon)
+        self.assertEqual(texto.toolTip(), largo)
+        texto.resize(ancho, texto.height())
+        self.assertEqual((texto.height(), texto.toolTip()), (un_renglon, ""))
+        texto.setToolTip("a mano")
+        texto.resize(60, texto.height())
+        self.assertEqual(texto.toolTip(), "a mano")
+
+    def test_la_hora_en_los_graficos_de_uso(self):
+        """"16 h" en turco serían dieciséis horas: ahí va "16:00". Por día, solo la fecha."""
+        import idiomas
+        import paneles
+        self.addCleanup(idiomas.usar, idiomas.actual())
+        for idioma, por_hora in (("en", r"\d\d/\d\d \d\d h"), ("tr", r"\d\d/\d\d \d\d:00")):
+            idiomas.usar(idioma)
+            for paso, forma in ((1800, r"\d\d:\d\d"), (21600, por_hora), (86400, r"\d\d/\d\d")):
+                self.assertRegex(paneles.Uso.ayudas(1, paso, [1])[0][0], f"^{forma}$")
+
+    def test_los_mensajes_de_la_barra_lateral_se_leen_enteros(self):
+        import idiomas
+        self.addCleanup(idiomas.usar, idiomas.actual())
+        for idioma in idiomas.IDIOMAS:
+            idiomas.usar(idioma)
+            ventana = self.abrir(idioma=idioma)
+            mensaje = ventana.estado_guardado
+            ventana.guardar()
+            un_renglon = mensaje.height()
+            self.assertLess(mensaje.sizeHint().width(), mensaje.width(), idioma)
+            self.assertIn("config.json", mensaje.toolTip())
+            mensaje.setText(idiomas.t("Prendé la Dynamic Island o la mascota para ver el aviso"))
+            self.assertGreater(mensaje.height(), un_renglon)  # no entra en uno: dos
+            ventana.guardar()
+            self.assertEqual(mensaje.height(), un_renglon)
+
+    def test_las_listas_del_vestuario_miden_lo_mismo(self):
+        import idiomas
+        self.addCleanup(idiomas.usar, idiomas.actual())
+        for idioma in idiomas.IDIOMAS:
+            idiomas.usar(idioma)
+            ventana = self.abrir(idioma=idioma, mascota=True)
+            self.ir_a(ventana, "mascota")
+            anchos = {max(x.minimumWidth(), x.sizeHint().width()) for x in ventana.vestuario.values()}
+            self.assertEqual(len(anchos), 1, idioma)
+
+    def test_el_cartel_de_version_no_se_corta_si_cambia_abierto(self):
+        ventana = self.abrir()
+        ventana.franja.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        info = {"version": "9.0.0", "novedades": ["Una cosa", "Otra bastante más larga, que ocupa dos renglones enteros"]}
+        ventana.mostrar_franja(info)
+        ventana.abrir_franja()
+        self.addCleanup(ventana.franja.hide)
+        alto = ventana.franja.height()
+        ventana.mostrar_franja(info)  # terminó otra búsqueda con el cartel a la vista
+        self.assertEqual(ventana.franja.height(), alto)
+
     def test_solo_la_isla_apaga_la_mascota(self):
         ventana = self.abrir(mascota=True, avisos_en="ambas")
         self.assertTrue(ventana.mascota.isChecked())
