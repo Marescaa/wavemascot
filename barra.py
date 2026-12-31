@@ -501,6 +501,8 @@ class Barra(VentanaAjustada, QWidget):
         # Escondida con el botón apretado no le llega el soltar: se olvida el clic (y el arrastre, si había;
         # vuelve a donde estaba).
         self.soltar_boton()
+        if self.gota is not None:  # al fundirse, el alto lo lleva la gota (ver subir_gota): sin ella, ya llegó
+            self.r_alto.fijar(self.r_alto.objetivo, avisar=False)
         self.volando = self.gota = self.cerca = None
         self.soltar_brote()
         for resorte in (self.r_vuelo, self.r_gota, self.r_iman, self.r_union, self.r_nombre, self.r_tiron,
@@ -587,8 +589,9 @@ class Barra(VentanaAjustada, QWidget):
         self.colocar()
 
     def poner_en_muesca(self, muesca: QRectF | None) -> None:
+        if muesca != self.muesca:  # (si no cambió, lo que esté saliendo o escondiéndose sigue)
+            self.soltar_brote()
         self.muesca = muesca
-        self.soltar_brote()
         if muesca is None and self.gota is not None:  # se cerró la MacBook mientras se fundía
             self.gota = None
             self.r_iman.fijar(0.0, avisar=False)
@@ -1473,7 +1476,7 @@ class Barra(VentanaAjustada, QWidget):
         if alto > 0:
             escondida = se_ve < 2 and self.r_alto.objetivo <= self.tope + 0.5
             distinto = self.trae_aviso != (self.r_lleva.objetivo > 0.5)
-            apurada = self.abierta or bool(self.pedido or self.hecho)  # (los botones de un permiso no esperan)
+            apurada = self.abierta or bool(self.pedido or self.hecho)  # (ya a la vista, un permiso no espera)
             if self.abierta or (self.brote == "cambia" and (apurada or not distinto)):
                 self.r_lleva.ir_a(1.0 if self.trae_aviso else 0.0)
                 if self.brote:
@@ -1584,7 +1587,11 @@ class Barra(VentanaAjustada, QWidget):
             p.translate(centro)
             p.scale(0.6 + 0.4 * fuerza, 0.6 + 0.4 * fuerza)
             p.translate(-centro)
-            if que == "ojos":
+            if que == "ojos" and self.pedido and not self.isla["ojos"]:  # sin ojos, el punto de los permisos
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(AMARILLO)
+                p.drawEllipse(centro, 4, 4)
+            elif que == "ojos":
                 self.pintar_ojos(p, centro, col)
             else:
                 pintar_icono(p, centro, self.aviso_visto, 1 - 0.2 * k)
@@ -2139,6 +2146,8 @@ class Barra(VentanaAjustada, QWidget):
         if pedido > 0.01 and self.mostrado:
             p.setOpacity(pedido)
             self.pintar_pedido(p, contenido, col)
+            if brota > 0.01:  # corridos, todavía no están donde se los va a tocar: que nadie permita sin querer
+                self.zonas_pedido = {}
             if self.mostrado[0] == "hecho":  # completado: un borde verde (permitido) o rojo (denegado)
                 p.restore()
                 p.save()

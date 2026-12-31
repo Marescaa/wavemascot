@@ -448,6 +448,41 @@ class Arrastre(unittest.TestCase):
             b.r_pedido.ir_a(0.0)
             b.medir()
 
+    def test_mientras_se_abre_un_permiso_no_hay_nada_que_tocar(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        b.mostrar_pedido({"clave": "x", "pid": 1, "etiqueta": "npm", "herramienta": "Bash", "detalle": "npm i", "sonido": "",
+                          "proyecto": "p", "chat": "c", "vence": 9e9, "creado": 0})
+        b.r_pedido.ir_a(1.0)
+        b.medir()
+        for _ in range(90):
+            self.avanzar(1)
+            b.grab()
+            if b.r_brote.x > 0.01:  # los botones todavía viajan: "Denegar" se ve donde va a ir "Permitir"
+                self.assertEqual(b.zonas_pedido, {})
+        self.assertIn("deny", b.zonas_pedido)
+
+    def test_otra_opcion_tocada_mientras_sale_no_la_corta(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        self.avisar(b)
+        self.avanzar(6)
+        antes = (b.brote, b.r_brote.x)
+        self.assertEqual(antes[0], "cae")
+        b.ubicar()
+        self.assertEqual((b.brote, b.r_brote.x), antes)
+
+    def test_esconderla_mientras_se_funde_no_la_deja_baja(self):
+        for cuadros in (0, 3, 9):
+            b = self.isla()
+            self.llevar(b, QPointF(b.pos()) + b.rect_cuerpo().center(), QPointF(393, 300), QPointF(393, 66))
+            self.avanzar(cuadros)
+            b.esconder()
+            b.show()
+            b.medir()
+            self.avanzar()
+            self.assertEqual(b.r_alto.x, 32 + barra.ASOMA)
+
     def test_levantarla_mientras_sale_no_la_deja_a_medias(self):
         for cuadros in (4, 14, 24):
             b = self.isla("muesca", trabajando=False)
