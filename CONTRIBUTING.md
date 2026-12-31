@@ -38,7 +38,7 @@ Every push to `main` runs the tests on Windows, macOS and Linux.
 | `limites.py` | The plan's session and weekly limits, from what Claude Code and Codex leave on disk |
 | `agentes.py`, `otras_sesiones.py` | Codex and Cursor: what their hooks send and their sessions |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
-| `idiomas.py` | The texts in English, Spanish and Portuguese |
+| `idiomas.py` | The texts in English, Spanish, Portuguese and Turkish |
 | `ventanas.py` | Windows, macOS and Linux windows: host terminal, focus, full screen, monitors |
 | `ventanas_linux.py`, `gnome/` | The same on each Linux desktop: X11, Sway, Hyprland, KDE Plasma and the GNOME extension |
 | `ventana_ajustada.py` | A window that shrinks to what's drawn, for desktops that don't let clicks through |

@@ -38,6 +38,7 @@ import pedidos
 import seguimiento
 import ventanas
 from ventana_ajustada import VentanaAjustada
+import idiomas
 from idiomas import t
 from agentes import NOMBRES
 from aviso_isla import (ALCANCE, ALTO_AVISO, ALTO_CHICA, RADIO, unir, ancho_aviso, centro_icono, color_aviso, colores_isla, con_alfa,
@@ -102,10 +103,10 @@ def corto(segundos: float) -> str:
     """1:20, 45 s, 1 h 05: lo que entra en la pastilla."""
     s = max(0, round(segundos))
     if s < 60:
-        return f"{s} s"
+        return idiomas.unidades(f"{s} s")
     if s < 3600:
         return f"{s // 60}:{s % 60:02d}"
-    return f"{s // 3600} h {s % 3600 // 60:02d}"
+    return idiomas.unidades(f"{s // 3600} h {s % 3600 // 60:02d}")
 
 
 def mezcla(a: QColor, b: QColor, k: float) -> QColor:

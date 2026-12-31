@@ -200,7 +200,12 @@ def corto(tokens: float) -> str:
 
 def lapso(segundos: float) -> str:
     minutos = round(segundos / 60)
-    return f"{minutos // 60} h {minutos % 60:02d}" if minutos >= 60 else f"{max(1, minutos)} min"
+    return idiomas.unidades(f"{minutos // 60} h {minutos % 60:02d}" if minutos >= 60 else f"{max(1, minutos)} min")
+
+
+def en_punto(hora: int) -> str:
+    """Una hora del día: "16 h" (en turco "16:00", porque "16 sa" serían dieciséis horas)."""
+    return f"{hora}:00" if idiomas.actual() == "tr" else f"{hora} h"
 
 
 def comparar(d: dict) -> str:
@@ -676,7 +681,7 @@ class Historias:
                      TEXTO if i == mejor else SUAVE, CENTRO)
         self.aparecer(p, e, .9)
         escribir(p, MARGEN + mejor * paso_x - 20, base - alto - 28, paso_x + 40,
-                 decimal(maximo / 3600) + " h" if maximo >= 3600 else lapso(maximo), 18, SEMI, lado=CENTRO)
+                 idiomas.unidades(decimal(maximo / 3600) + " h") if maximo >= 3600 else lapso(maximo), 18, SEMI, lado=CENTRO)
         p.restore()
         self.abajo(p, e, reloj, "subagente", str(d["sesiones"]), t("chat") if d["sesiones"] == 1 else t("chats"))
 
@@ -754,7 +759,7 @@ class Historias:
             p.setBrush(QColor(TEXTO))
             p.drawEllipse(cima, 11 * k, 11 * k)
         for hora in (6, 12, 18):
-            escribir(p, ANCHO * (hora - .5) / 23 - 40, abajo + 10, 80, f"{hora} h", 16, color=SUAVE, lado=CENTRO)
+            escribir(p, ANCHO * (hora - .5) / 23 - 40, abajo + 10, 80, en_punto(hora), 16, color=SUAVE, lado=CENTRO)
         self.abajo(p, e, reloj, "idle_mirar", lapso(d["horas"][d["pico"]]), t("a esa hora"))
 
     def modelo(self, p, e, reloj):
@@ -922,7 +927,7 @@ class Historias:
         escribir(p, x, y + 6, ancho, fechas(d["lunes"]), 18, color=SUAVE)
         celdas = [(lapso(d["trabajo"]), t("de trabajo")), (corto(d["tokens"]), t("tokens")),
                   (str(d["pedidos"]), t("pedidos")), (str(d["sesiones"]), t("chat") if d["sesiones"] == 1 else t("chats")),
-                  (f"{d['pico']} h", t("hora pico")),
+                  (en_punto(d['pico']), t("hora pico")),
                   (lapso(d["largo"]["segundos"]), t("el más largo")) if d["largo"]["segundos"] else
                   (str(sum(x > 0 for x in d["dias"])), t("días activos"))]
         cada, alto = (ancho - 16) / 2, 90

@@ -298,7 +298,7 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
     for viejo in getattr(app, "traductores", []):
         app.removeTranslator(viejo)
     app.traductores = []
-    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR"}.get(idioma)
+    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR", "tr": "qtbase_tr"}.get(idioma)
     traductor = QTranslator(app)
     if archivo and traductor.load(archivo, QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(traductor)
@@ -306,7 +306,7 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
 
 
 def bandera(idioma: str, dpr: float) -> QPixmap:
-    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es) y Brasil (pt)."""
+    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es), Brasil (pt) y Turquía (tr)."""
     ancho, alto = 22, 15
     lienzo = QPixmap(round(ancho * dpr), round(alto * dpr))
     lienzo.fill(Qt.GlobalColor.transparent)
@@ -333,6 +333,16 @@ def bandera(idioma: str, dpr: float) -> QPixmap:
             p.drawRect(QRectF(0, franja * alto / 3, ancho, alto / 3 + 0.5))
         p.setBrush(QColor("#F6B40E"))
         p.drawEllipse(QPointF(ancho / 2, alto / 2), 1.9, 1.9)
+    elif idioma == "tr":
+        p.setBrush(QColor("#E30A17"))
+        p.drawRect(QRectF(0, 0, ancho, alto))
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawEllipse(QPointF(8.2, alto / 2), 4.1, 4.1)
+        p.setBrush(QColor("#E30A17"))  # la luna: un círculo rojo corrido tapa parte del blanco
+        p.drawEllipse(QPointF(9.4, alto / 2), 3.3, 3.3)
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawPolygon([QPointF(14.2 - (2.2 if k % 2 == 0 else 0.85) * math.cos(k * math.pi / 5),
+                               alto / 2 - (2.2 if k % 2 == 0 else 0.85) * math.sin(k * math.pi / 5)) for k in range(10)])
     else:
         p.setBrush(QColor("#009C3B"))
         p.drawRect(QRectF(0, 0, ancho, alto))
@@ -625,6 +635,7 @@ class Novedades(QWidget):
             self.caja.addWidget(renglon)
             renglon.ensurePolished()  # con su letra de verdad: si no, la medida sale chica y se corta
             renglon.setFixedHeight(renglon.heightForWidth(300))
+            renglon.show()  # con el cartelito ya abierto nace oculto, y no contaba para la altura
             self.renglones.append(renglon)
         self.setVisible(bool(textos))
 
@@ -890,6 +901,11 @@ class Segmentos(QWidget):
         return [fm.horizontalAdvance(texto) + self.RELLENO + (28 if clave in self.iconos else 0)
                 for clave, texto in zip(self.claves, self.textos)]
 
+    def con_iconos(self) -> bool:
+        """Estirado y sin lugar para el dibujito y el texto (con 10 px de aire), queda solo el texto."""
+        falta = (self.sizeHint().width() - self.width()) / len(self.claves)
+        return not self.a_lo_ancho or self.RELLENO - falta >= 10
+
     def sizeHint(self) -> QSize:
         return QSize(round(sum(self.anchos())) + 6, self.ALTO)
 
@@ -898,6 +914,11 @@ class Segmentos(QWidget):
         anchos = self.anchos()
         if self.a_lo_ancho and self.width() > sum(anchos) + 6:
             anchos = [(self.width() - 6) / len(anchos)] * len(anchos)
+        elif self.a_lo_ancho:  # no entran cómodas (los idiomas, en la ventana más justa): menos aire, parejo
+            if not self.con_iconos():
+                anchos = [ancho - (28 if clave in self.iconos else 0) for clave, ancho in zip(self.claves, anchos)]
+            falta = (sum(anchos) + 6 - self.width()) / len(anchos)
+            anchos = [max(1.0, ancho - falta) for ancho in anchos]
         for ancho in anchos:
             salida.append(QRectF(x, 2.5, ancho, self.height() - 5))
             x += ancho
@@ -1041,12 +1062,13 @@ class Segmentos(QWidget):
         elegida = QColor(C["texto"] if self.suave else C["acento"])
         p.setFont(self.letra)
         metricas = QFontMetrics(self.letra)
+        con_iconos = self.con_iconos()
         for clave, texto, rect in zip(self.claves, self.textos, rects):
             tapado = max(0.0, min(marca.right(), rect.right()) - max(marca.left(), rect.left())) / rect.width()
             k = tapado * tapado * (3 - 2 * tapado)  # suavizado en los extremos
             base = QColor(C["apagado"] if clave in self.desactivadas else C["suave"])
             p.setPen(mezcla(base, elegida, k))
-            icono = self.iconos.get(clave)
+            icono = self.iconos.get(clave) if con_iconos else None
             ancho_texto = metricas.horizontalAdvance(texto)
             x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
             if icono:
@@ -1469,10 +1491,12 @@ class Lateral(QWidget):
 
 
 class TextoSuave(QWidget):
-    """Un texto que, al cambiar, se funde con el anterior y se corre apenas hacia arriba o hacia abajo."""
+    """Un texto que, al cambiar, se funde con el anterior y se corre apenas hacia arriba o hacia abajo. Con
+    renglones=2, el que no entra en uno sigue abajo (y crece solo mientras hace falta)."""
 
-    def __init__(self, px: float, peso: QFont.Weight = QFont.Weight.Normal, color: str = "texto"):
+    def __init__(self, px: float, peso: QFont.Weight = QFont.Weight.Normal, color: str = "texto", renglones: int = 1):
         super().__init__()
+        self.renglones = renglones
         self.texto = self.viejo = ""
         self.direccion, self.color = 0, color
         self.letra = fuente(px, peso)
@@ -1484,11 +1508,29 @@ class TextoSuave(QWidget):
         if texto == self.texto:
             return
         self.viejo, self.texto, self.direccion = self.texto, texto, direccion
-        self.setToolTip(texto if QFontMetrics(self.letra).horizontalAdvance(texto) > self.width() else "")
-        if animar and self.isVisible() and self.viejo:
+        animar = animar and self.isVisible() and bool(self.viejo)
+        alto = self.height()
+        self.setToolTip("")
+        self.medir()
+        if self.height() < alto:  # el de antes ocupaba dos renglones: en uno se vería cortado mientras se funde
+            self.viejo = ""
+        if animar:
             self.cambio.ir_a(1.0, desde=0.0)
         else:
             self.cambio.fijar(1.0)
+
+    def medir(self) -> None:
+        """Si no entra a lo ancho: el texto entero en el globo y, si puede, otro renglón."""
+        fm = QFontMetrics(self.letra)
+        largo = fm.horizontalAdvance(self.texto) > self.width()
+        if self.toolTip() in ("", self.texto):  # (sin pisar uno puesto a mano)
+            self.setToolTip(self.texto if largo else "")
+        if self.renglones > 1:
+            self.setFixedHeight(fm.height() * (self.renglones if largo else 1) + 6)
+
+    def resizeEvent(self, evento) -> None:
+        if evento.size().width() != evento.oldSize().width():
+            self.medir()
 
     def text(self) -> str:
         return self.texto
@@ -1508,8 +1550,12 @@ class TextoSuave(QWidget):
                                 (self.texto, k, self.direccion * 9 * (1 - k))):
             if texto and alfa > 0:
                 p.setOpacity(alfa)
-                p.drawText(QRectF(0, dy, self.width(), self.height()), alineado,
-                           fm.elidedText(texto, Qt.TextElideMode.ElideRight, self.width()))
+                if self.renglones > 1 and self.height() >= 2 * fm.height():  # (corta entre palabras: se pierde un poco)
+                    p.drawText(QRectF(0, dy, self.width(), self.height()), alineado | int(Qt.TextFlag.TextWordWrap),
+                               fm.elidedText(texto, Qt.TextElideMode.ElideRight, int(self.width() * 1.7)))
+                else:
+                    p.drawText(QRectF(0, dy, self.width(), self.height()), alineado,
+                               fm.elidedText(texto, Qt.TextElideMode.ElideRight, self.width()))
 
 
 class BotonInfo(QAbstractButton):
@@ -2780,7 +2826,7 @@ class Ajustes(QWidget):
         self.nav.elegido.connect(self.ir_a)
         caja.addWidget(self.nav, 1)
         caja.addSpacing(10)
-        self.estado_guardado = TextoSuave(11.5, color="suave")
+        self.estado_guardado = TextoSuave(11.5, color="suave", renglones=2)
         caja.addWidget(self.estado_guardado)
         return barra
 
@@ -3006,7 +3052,7 @@ class Ajustes(QWidget):
         self.color_liso.sincronizar()
         self.isla["estilo"].update()  # (dibuja la lisa con el color elegido)
         self.valor_opacidad.setText(f"{isla['opacidad']} %")
-        self.valor_sin_chats.setText(f"{isla['minutos_sin_chats']} min" if isla["esconder_sin_chats"] else t("Nunca"))
+        self.valor_sin_chats.setText(idiomas.unidades(f"{isla['minutos_sin_chats']} min") if isla["esconder_sin_chats"] else t("Nunca"))
         self.fila_opacidad.setEnabled(isla["desenfoque"])
         self.fila_muestra.detalle.setText(explica[isla["muestra"] if isla["tiempo"] else "nada"])
         if any(fila.isHidden() != metida for fila in self.sin_muesca):
@@ -3436,6 +3482,9 @@ class Ajustes(QWidget):
                 combo.addItem(t(nombre), clave)
             combo.currentIndexChanged.connect(lambda _, p=parte, cb=combo: self.cambiar_aspecto(p, cb.currentData()))
             avanzado.agregar_fila(Fila(texto, combo))
+        ancho = max(combo.sizeHint().width() for combo in self.vestuario.values())
+        for combo in self.vestuario.values():  # las tres iguales, según lo más largo en este idioma
+            combo.setMinimumWidth(max(150, ancho))
         self.resumen, fila_resumen = opcion("Mostrar el último mensaje de Claude",
                                             lambda v: self.cambiar_grupo("contenido", "resumen", v))
         avanzado.agregar_fila(fila_resumen)
@@ -3463,14 +3512,16 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         dpr = self.devicePixelRatioF()
-        self.seg_idioma = Segmentos(dict(idiomas.IDIOMAS), {c: bandera(c, dpr) for c in idiomas.IDIOMAS}, suave=True)
+        self.seg_idioma = Segmentos(dict(idiomas.IDIOMAS), {c: bandera(c, dpr) for c in idiomas.IDIOMAS},
+                                    suave=True).estirar()
         self.seg_idioma.elegir(idiomas.actual(), animar=False)
         # un momento para que se vea la marca llegar: después la ventana se rearma con los textos nuevos
         # (un solo temporizador: si se tocan dos idiomas seguidos, vale el último)
         self.timer_idioma = QTimer(self, singleShot=True, interval=280,
                                    timeout=lambda: self.cambiar_idioma(self.seg_idioma.actual))
         self.seg_idioma.elegido.connect(lambda _: self.timer_idioma.start())
-        grupo.agregar(Fila("Idioma", self.seg_idioma))
+        # En su propio renglón: con cuatro idiomas, al lado del texto ensanchaba la página y se cortaba a la derecha.
+        grupo.agregar(Fila("Idioma", self.seg_idioma, debajo=True))
         self.seg_tema = segmentado({"oscuro": "Oscuro", "claro": "Claro", "acento": "Acento"}, self.cambiar_tema)
         grupo.agregar(Fila("Tema", self.seg_tema, info=t(
             "El cartel del aviso y esta ventana. Acento pinta el cartel con el color de cada estado.")))
@@ -3646,7 +3697,7 @@ class Ajustes(QWidget):
     def actualizar_etiquetas(self) -> None:
         c = self.config
         self.nombre_esquina.setText(t(NOMBRES_ESQUINA[c["esquina"]]))
-        self.valor_duracion.setText(f"{round(c['duracion'])} s")
+        self.valor_duracion.setText(idiomas.unidades(f"{round(c['duracion'])} s"))
         self.valor_volumen.setText(f"{c['volumen']} %" if c["sonido"] else t("Sin sonido"))
         self.valor_tamano.setText(t(NOMBRES_TAMANO.get(c["tamano"], "")))
         self.nombre_color.setText(f"{t('Color')}: {t(sprites.COLORES[c['aspecto']['color']][0])}")
@@ -3659,7 +3710,7 @@ class Ajustes(QWidget):
         self.reflejar_proyectos()
         self.probar.setText(t("Probar aviso «{estado}»", estado=t(NOMBRES_ESTADO[self.estado_vista])))
         self.valor_umbral.setText(t("Siempre") if not c["umbral_segundos"] else m.formato_duracion(c["umbral_segundos"]))
-        self.valor_espera.setText(f"{c['espera_permiso']} s")
+        self.valor_espera.setText(idiomas.unidades(f"{c['espera_permiso']} s"))
         self.reflejar_destinos()
         for control in (self.desde, self.hasta):
             control.setEnabled(c["no_molestar"]["activo"])
@@ -3690,7 +3741,7 @@ class Ajustes(QWidget):
     def refrescar_vista(self) -> None:
         c, estado = {**self.config, "avisos_en": self.donde_avisa()}, self.estado_vista
         mensaje, chat, proyecto = t(AUTOMATICO[estado]), t(EJEMPLO["chat"]), t(EJEMPLO["proyecto"])
-        datos = ["2 min 05 s" if estado == "listo" else "", proyecto, chat]
+        datos = [idiomas.unidades("2 min 05 s") if estado == "listo" else "", proyecto, chat]
         botones = ["permitir", "denegar"] if estado == "permiso" and c["permisos_desde_mascota"] else []
         if estado != "renovado":  # la renovación no es de ninguna sesión
             botones.append("enfocar")
@@ -3907,7 +3958,8 @@ class Ajustes(QWidget):
             self.estado_guardado.setText(t("No se pudo guardar: {error}", error=e))
             m.log(f"[ajustes] no se pudo guardar: {e}")
             return
-        self.estado_guardado.setText(t("✓ Guardado en {archivo}", archivo=f"{m.CONFIG.parent.name}/{m.CONFIG.name}"))
+        self.estado_guardado.setText(t("✓ Guardado"))
+        self.estado_guardado.setToolTip(f"~/{m.CONFIG.parent.name}/{m.CONFIG.name}")  # (al lado no entraba)
 
     def probar_aviso(self) -> None:
         self.guardar()  # el aviso de prueba lee config.json, igual que uno real

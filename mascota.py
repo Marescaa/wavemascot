@@ -676,10 +676,10 @@ def duracion_tarea(evento: dict) -> float | None:
 def formato_duracion(segundos: float) -> str:
     s = round(segundos)
     if s < 60:
-        return f"{s} s"
+        return idiomas.unidades(f"{s} s")
     if s < 3600:
-        return f"{s // 60} min {s % 60:02d} s"
-    return f"{s // 3600} h {s % 3600 // 60:02d} min"
+        return idiomas.unidades(f"{s // 60} min {s % 60:02d} s")
+    return idiomas.unidades(f"{s // 3600} h {s % 3600 // 60:02d} min")
 
 
 # --- reglas de cuándo avisar ----------------------------------------------------
