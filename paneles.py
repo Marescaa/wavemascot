@@ -24,6 +24,7 @@ import limites
 import mascota as m
 import seguimiento
 from animacion import Resorte, mezcla
+import idiomas
 from idiomas import t
 
 from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -104,10 +105,10 @@ def tokens(n: float) -> str:
 def duracion(segundos: float) -> str:
     s = max(0, round(segundos))
     if s < 60:
-        return f"{s} s"
+        return idiomas.unidades(f"{s} s")
     if s < 3600:
-        return f"{s // 60} min"
-    return f"{s // 3600} h {s % 3600 // 60:02d}"
+        return idiomas.unidades(f"{s // 60} min")
+    return idiomas.unidades(f"{s // 3600} h {s % 3600 // 60:02d}")
 
 
 def cambio(ahora: float, antes: float) -> float | None:
@@ -129,7 +130,7 @@ def hace(cuando: float | None) -> str:
         tiempo = t("{n} d", n=int(s // 86400))
     else:
         tiempo = t("{n} meses", n=int(s // (86400 * 30)))
-    return t("hace {tiempo}", tiempo=tiempo)
+    return t("hace {tiempo}", tiempo=idiomas.unidades(tiempo))
 
 
 def tope(x: float) -> float:
@@ -174,7 +175,9 @@ class Tarjeta(QWidget):
             p.setFont(letra(12.5, QFont.Weight.DemiBold))
             p.setPen(QColor(C["suave"]))
             p.drawText(QRectF(self.MARGEN, 14, self.width() - 2 * self.MARGEN, 18),
-                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), self.titulo)
+                       int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                       QFontMetricsF(p.font()).elidedText(self.titulo, Qt.TextElideMode.ElideRight,
+                                                          self.width() - 2 * self.MARGEN))
         self.pintar(p, self.area())
 
     def pintar(self, p: QPainter, r: QRectF) -> None:
@@ -914,7 +917,8 @@ class Uso(QWidget):
     def ayudas(cuantas: int, paso: int, serie: list[float]) -> list[tuple[str, str]]:
         """Lo que dice la burbuja de cada punto: (cuándo, cuánto)."""
         ahora = datetime.now()
-        formato = "%H:%M" if paso < 3600 else "%d/%m %H h" if paso < 86400 else "%d/%m"
+        en_punto = "%H:00" if idiomas.actual() == "tr" else "%H h"  # (como wrapped.en_punto)
+        formato = "%H:%M" if paso < 3600 else f"%d/%m {en_punto}" if paso < 86400 else "%d/%m"
         return [(f"{ahora - timedelta(seconds=(cuantas - i) * paso):{formato}}", tokens(valor))
                 for i, valor in enumerate(serie)]
 
@@ -948,7 +952,7 @@ class Uso(QWidget):
             ayudas = self.ayudas(len(valores), paso, valores)
             marcas = self.marcas(len(valores), paso)
             contra = t("contra el lapso anterior")
-        textos = {"titulo": t(TITULO_LAPSO[self.lapso]), "unidad": "tokens", "contra": contra,
+        textos = {"titulo": t(TITULO_LAPSO[self.lapso]), "unidad": t("tokens"), "contra": contra,
                   "cambio": cambio(v["tokens"], v["anterior"]), "marcas": marcas,
                   "detalle": t("{entrada} de entrada · {salida} de salida", entrada=tokens(v["entrada"]),
                                salida=tokens(v["salida"]))}

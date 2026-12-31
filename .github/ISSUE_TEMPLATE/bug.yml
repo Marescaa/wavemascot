@@ -55,6 +55,7 @@ body:
         - English
         - Español
         - Português
+        - Türkçe
   - type: input
     id: windows
     attributes:

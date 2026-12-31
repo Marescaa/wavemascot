@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import agentes
+import idiomas
 import mascota as m
 import seguimiento
 
@@ -162,8 +163,8 @@ def falta(renueva: float, ahora: float | None = None) -> str:
     """"3 d 22 h", "4 h 39" o "12 min"."""
     minutos = max(0, round((renueva - (ahora or time.time())) / 60))
     if minutos >= 1440:
-        return f"{minutos // 1440} d {minutos % 1440 // 60} h"
-    return f"{minutos // 60} h {minutos % 60:02d}" if minutos >= 60 else f"{minutos} min"
+        return idiomas.unidades(f"{minutos // 1440} d {minutos % 1440 // 60} h")
+    return idiomas.unidades(f"{minutos // 60} h {minutos % 60:02d}" if minutos >= 60 else f"{minutos} min")
 
 
 def hora(renueva: float, ahora: float | None = None) -> str:

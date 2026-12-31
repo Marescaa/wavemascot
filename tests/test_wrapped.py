@@ -122,12 +122,12 @@ class Dibujo(Base):
                 h.imagen()
             self.assertEqual((wave.call_count > 0, isla.call_count > 0), (va, not va))
 
-    def test_todas_las_historias_en_los_tres_idiomas(self):
+    def test_todas_las_historias_en_todos_los_idiomas(self):
         raras = (self.semana(), self.semana(anterior=0, tokens=84_000), self.semana(proyectos=[], modelos=[], sesiones=1),
                  self.semana(tokens=950_400_000, anterior=1, pico=0,
                              proyectos=[("un-nombre-de-proyecto-larguisimo-que-no-entra", 9000.0)],
                              largo={"segundos": 10_799, "titulo": "palabra " * 60}))
-        for idioma in ("es", "en", "pt"):
+        for idioma in ("es", "en", "pt", "tr"):
             self.idiomas.usar(idioma)
             for d, config in [(d, config) for d in raras for config in self.VERSIONES]:
                 h = self.w.Historias(d, config)
@@ -150,7 +150,7 @@ class Dibujo(Base):
                 cortados.append((self.idiomas.actual(), texto))
             return real(fm, texto, modo, ancho)
         with mock.patch.object(self.w.QFontMetricsF, "elidedText", elidir):
-            for idioma in ("es", "en", "pt"):
+            for idioma in ("es", "en", "pt", "tr"):
                 self.idiomas.usar(idioma)
                 foto = QImage(540, 960, QImage.Format.Format_RGB32)
                 for config in self.VERSIONES:
@@ -246,7 +246,8 @@ class LaVentana(Base):
         self.assertTrue(v.h.con_proyecto)
 
     def test_compartir_en_las_redes(self):
-        for idioma, frase in (("es", "Mi semana con Claude"), ("en", "My week with Claude"), ("pt", "Minha semana com o Claude")):
+        for idioma, frase in (("es", "Mi semana con Claude"), ("en", "My week with Claude"), ("pt", "Minha semana com o Claude"),
+                              ("tr", "Claude ile haftam")):
             self.idiomas.usar(idioma)
             v = self.abrir(self.semana())
             v.ir_a(len(v.h.lista) - 1)
