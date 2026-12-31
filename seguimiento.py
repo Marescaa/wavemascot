@@ -1,5 +1,5 @@
-"""Lo que muestra la barra de sesiones: qué sesiones de Claude Code están vivas y qué hacen. (Las de Codex y
-Cursor salen de otras_sesiones.py; Monitor las junta todas.)
+"""Lo que muestra la barra de sesiones: qué sesiones de Claude Code están vivas y qué hacen. (Las de Codex,
+Antigravity y Cursor salen de otras_sesiones.py; Monitor las junta todas.)
 
 Todo sale de los transcripts que Claude Code escribe en ~/.claude/projects (o en CLAUDE_CONFIG_DIR): no
 hace falta que los hooks hayan corrido. Se leen de a pedazos (solo lo nuevo desde la última vez), así un
@@ -581,12 +581,13 @@ class Monitor:
     """Junta todo: qué sesiones hay y cómo van. actualizar() se llama desde un hilo aparte."""
 
     def __init__(self, historial: Path | None = None, carpeta: Path | None = None, codex: Path | None = None,
-                 cursor: Path | None = None):
+                 cursor: Path | None = None, agy: Path | None = None):
         """Sin carpetas, las de siempre de cada agente. Con la de Claude Code sola (las pruebas), nada más esa."""
         import otras_sesiones
 
         self.carpeta = carpeta or carpeta_claude() / "projects"
         self.codex = otras_sesiones.SesionesCodex(codex) if codex or not carpeta else None
+        self.agy = otras_sesiones.SesionesAgy(agy) if agy or not carpeta else None
         self.leer_cursor = ((lambda ahora: otras_sesiones.sesiones_cursor(ahora, cursor)) if cursor or not carpeta
                             else lambda ahora: [])
         self.transcripts: dict[Path, Transcript] = {}
@@ -625,6 +626,9 @@ class Monitor:
         if self.codex:
             archivos += [(mtime, archivo, otras_sesiones.TranscriptCodex)
                          for mtime, archivo in self.codex.archivos(ahora, ventana, todos=True)]
+        if self.agy:
+            archivos += [(mtime, archivo, otras_sesiones.TranscriptAgy)
+                         for mtime, archivo in self.agy.para_aprender(ahora, ventana)]
         archivos.sort(key=lambda a: a[0], reverse=True)
         for _, archivo, clase in archivos[:maximo_archivos]:
             if self.cancelado():
@@ -697,11 +701,17 @@ class Monitor:
         for viejo in set(self.transcripts) - vivos:  # las que ya no están activas se olvidan
             self.transcripts.pop(viejo, None)
             self.agentes.pop(viejo, None)
-        for t, activos, tokens in self.codex.leer(ahora) if self.codex else ():
-            proy = Path(t.cwd).name if t.cwd else "Codex"
-            self.aprender(t, proy)
-            if t.ultima is not None and ahora - t.ultima <= ACTIVA:
-                sesiones.append(self.fila(t, proy, ahora, "codex", activos, tokens))
+        for fuente, agente, nombre in ((self.codex, "codex", "Codex"), (self.agy, "agy", "Antigravity")):
+            for t, activos, tokens in fuente.leer(ahora) if fuente else ():
+                proy = Path(t.cwd).name if t.cwd else nombre
+                self.aprender(t, proy)
+                if t.ultima is not None and ahora - t.ultima <= ACTIVA:
+                    sesiones.append(self.fila(t, proy, ahora, agente, activos, tokens))
+                    if agente == "agy":  # para AvisosAgy
+                        sesiones[-1]["agy"] = {
+                            "cwd": t.cwd, "mensaje": t.mensaje, "texto": t.ultimo_texto,
+                            "espera": [(x.sesion, x.respuestas) for x in t.esperan],
+                            "pedido": t.esperan[0].pedido if t.esperan else ("", "")}
         sesiones += [self.fila_cursor(s, ahora) for s in self.leer_cursor(ahora)]
         self.estimador.guardar()
         sesiones.sort(key=lambda s: (not s["trabajando"], -s["ultima"]))

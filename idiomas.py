@@ -119,11 +119,11 @@ TEXTOS: dict[str, dict[str, str]] = {
         "en": "Deletes the app, its shortcuts and only its own hooks. Yours stay as they were.",
         "pt": "Apaga o app, os atalhos e só os hooks dele. Os seus ficam como estavam."},
     "¿Desinstalar WaveMascot?": {"en": "Uninstall WaveMascot?", "pt": "Desinstalar o WaveMascot?"},
-    "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code y Codex. Antes de tocar esos "
+    "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code, Codex y Antigravity. Antes de tocar esos "
     "archivos se guarda una copia al lado (.bak).": {
-        "en": "This deletes the app, its shortcuts, /wavemascot and only its own hooks from Claude Code and Codex. "
+        "en": "This deletes the app, its shortcuts, /wavemascot and only its own hooks from Claude Code, Codex and Antigravity. "
               "Before changing those files, a copy is saved next to them (.bak).",
-        "pt": "Isso apaga o app, os atalhos, /wavemascot e só os hooks dele no Claude Code e no Codex. Antes de "
+        "pt": "Isso apaga o app, os atalhos, /wavemascot e só os hooks dele no Claude Code, no Codex e no Antigravity. Antes de "
               "mexer nesses arquivos, uma cópia é salva ao lado (.bak)."},
     "Borrar también mis ajustes y estadísticas (~/.wavemascot)": {
         "en": "Also delete my settings and stats (~/.wavemascot)",
@@ -796,6 +796,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Anda solo: usa los hooks de Claude Code": {"en": "Works on its own: it uses Claude Code's hooks", "pt": "Funciona sozinho: usa os hooks do Claude Code"},
     "Claude Code": {"en": "Claude Code", "pt": "Claude Code"},
     "Codex": {"en": "Codex", "pt": "Codex"},
+    "Antigravity CLI": {"en": "Antigravity CLI", "pt": "Antigravity CLI"},
+    "Antigravity conectado ({ruta})": {"en": "Antigravity connected ({ruta})", "pt": "Antigravity conectado ({ruta})"},
+    "Antigravity ya estaba conectado": {"en": "Antigravity was already connected", "pt": "O Antigravity já estava conectado"},
+    "no se pudo conectar con Antigravity: {error}": {"en": "couldn't connect to Antigravity: {error}", "pt": "não foi possível conectar com o Antigravity: {error}"},
+    "no se pudieron quitar los hooks de Antigravity: {error}": {"en": "couldn't remove Antigravity's hooks: {error}", "pt": "não foi possível remover os hooks do Antigravity: {error}"},
+    "Conectado. Los permisos se contestan en la terminal.": {"en": "Connected. Permissions are answered in the terminal.", "pt": "Conectado. As permissões são respondidas no terminal."},
     "Cursor": {"en": "Cursor", "pt": "Cursor"},
     "Codex conectado ({ruta}): la próxima vez que lo abras escribí /hooks y aprobá los de WaveMascot": {"en": "Codex connected ({ruta}): next time you open it, type /hooks and approve WaveMascot's", "pt": "Codex conectado ({ruta}): na próxima vez que abrir, digite /hooks e aprove os do WaveMascot"},
     "Codex ya estaba conectado": {"en": "Codex was already connected", "pt": "O Codex já estava conectado"},
@@ -805,7 +811,7 @@ TEXTOS: dict[str, dict[str, str]] = {
     "Conectar": {"en": "Connect", "pt": "Conectar"},
     "Cuando Claude Code o Codex piden permiso para usar una herramienta, podés contestar sin ir a la terminal. Si no elegís a tiempo, decide la terminal. Las preguntas se contestan en la terminal. Cursor no deja contestar sus permisos desde afuera.": {"en": "When Claude Code or Codex ask for permission to use a tool, you can answer without going to the terminal. If you don't choose in time, the terminal decides. Questions are answered in the terminal. Cursor doesn't let other apps answer its permissions.", "pt": "Quando o Claude Code ou o Codex pedem permissão para usar uma ferramenta, você pode responder sem ir ao terminal. Se não escolher a tempo, o terminal decide. As perguntas são respondidas no terminal. O Cursor não deixa responder as permissões dele de fora."},
     "El de Claude Code, al pie: con un clic se abre la sección Uso.": {"en": "Claude Code's, at the bottom: click it to open the Usage section.", "pt": "O do Claude Code, no rodapé: com um clique abre a seção Uso."},
-    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí).": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there).", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá)."},
+    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí). Si usás Antigravity, cada tanto le pide sus límites a agy, que se los pregunta a Google.": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there). If you use Antigravity, now and then it asks agy for your limits, and agy asks Google.", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá). Se você usa o Antigravity, de vez em quando pede os limites ao agy, que pergunta ao Google."},
     "Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot": {"en": "One step left: open Codex, type /hooks and approve WaveMascot's", "pt": "Falta um passo: abra o Codex, digite /hooks e aprove os do WaveMascot"},
     "No está instalado en esta computadora": {"en": "Not installed on this computer", "pt": "Não está instalado neste computador"},
     "No hay sesiones en la última media hora": {"en": "No sessions in the last half hour", "pt": "Nenhuma sessão na última meia hora"},

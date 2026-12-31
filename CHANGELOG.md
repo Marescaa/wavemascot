@@ -3,6 +3,14 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Antigravity CLI (`agy`, not the Antigravity IDE)**: its sessions on the island, with tokens, time left and sub-agents, your plan's limits, and an
+  alert when it finishes, fails or waits for your permission. The installer connects it if you have it; if you install it later, **Settings → General → Connect**.
+  Permissions are still answered in the terminal.
+
 ## [1.5.1] - 2026-12-30
 
 Your plan's limits on the island, a flat style if you don't want the glass, and, on Mac, clicks that go through around it.

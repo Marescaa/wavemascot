@@ -379,12 +379,13 @@ def parsear(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--estado", type=normalizar_estado, default="listo", help="listo | permiso | error")
     p.add_argument("--mensaje", help="texto principal (por defecto se arma con el evento)")
     p.add_argument("--detalle", help="línea secundaria (por defecto, el título del chat o el proyecto)")
-    p.add_argument("--agente", default="", help="de quién es el hook: codex (Cursor se reconoce solo)")
+    p.add_argument("--agente", default="", help="de quién es el hook: codex o agy (Cursor se reconoce solo)")
     p.add_argument("--duracion", type=float, help="segundos en pantalla (por defecto, el de la config)")
     p.add_argument("--esquina", choices=ESQUINAS, help="por defecto, la de la config")
     p.add_argument("--config", type=Path, default=CONFIG, help=f"archivo de ajustes (default {CONFIG})")
     p.add_argument("--forzar", action="store_true", help="mostrar aunque los avisos estén silenciados")
     p.add_argument("--compania", action="store_true", help="abrir la mascota en modo compañera")
+    p.add_argument("--evento", help=argparse.SUPPRESS)  # el evento en JSON, si no viene por stdin (AvisosAgy)
     p.add_argument("--ui", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--aviso", help=argparse.SUPPRESS)  # JSON que el lanzador le pasa a la ventana
     return p.parse_args(argv)
@@ -445,7 +446,7 @@ def mensaje_para(estado: str, evento: dict) -> str:
         return t("¡Listo! Terminé")
     if nombre == "SubagentStop" and evento.get("agent_type"):
         return t("Terminó el subagente {nombre}", nombre=evento["agent_type"])
-    if nombre == "StopFailure" and estado == "error" and evento.get("agente") != "cursor":  # (Cursor no dice cuál)
+    if nombre == "StopFailure" and estado == "error" and evento.get("agente") not in ("cursor", "agy"):  # (no dicen cuál)
         return t("Error de la API ({error})", error=evento.get("error") or t("desconocido"))
     if nombre == "PermissionRequest":
         return t("¿Permitir {herramienta}?", herramienta=evento.get("tool_name") or t("esta acción"))
@@ -605,7 +606,7 @@ def archivo_sesion(evento: dict) -> Path | None:
     return SESIONES / f"{sesion}.json" if sesion else None
 
 
-def registrar_inicio(evento: dict, ventana: int = 0, chat: str = "") -> None:
+def registrar_inicio(evento: dict, ventana: int = 0, chat: str = "", inicio: float | None = None) -> None:
     """UserPromptSubmit: anota cuándo empezó la tarea (y en qué ventana y en qué chat corre la sesión, para que la
     barra de sesiones pueda saltar a ella) y limpia sesiones viejas."""
     archivo = archivo_sesion(evento)
@@ -614,7 +615,7 @@ def registrar_inicio(evento: dict, ventana: int = 0, chat: str = "") -> None:
     try:
         SESIONES.mkdir(parents=True, exist_ok=True)
         proceso = ventanas.pid_de_ventana(ventana) if ventana and ventanas.ES_WINDOWS else 0
-        archivo.write_text(json.dumps({"inicio": time.time(), "ventana": int(ventana or 0), "proceso": proceso,
+        archivo.write_text(json.dumps({"inicio": inicio or time.time(), "ventana": int(ventana or 0), "proceso": proceso,
                                        "chat": chat}),
                            encoding="utf-8")
         for viejo in SESIONES.glob("*.json"):
@@ -2367,7 +2368,7 @@ def main() -> int:
             log("error en la ventana:\n" + traceback.format_exc())
             return 1
     try:
-        evento = agentes.normalizar(leer_evento(), args.agente)
+        evento = agentes.normalizar(json.loads(args.evento) if args.evento else leer_evento(), args.agente)
         agente = evento.get("agente") or "claude"
         config = cargar_config(args.config)  # en cada aviso, así los cambios de ajustes.py valen ya
         idiomas.usar(config["idioma"])
@@ -2375,8 +2376,15 @@ def main() -> int:
         estado = args.estado
         if nombre == "StopFailure":
             estado = "limite" if evento.get("error") == "rate_limit" else "error"
-        anfitriona = ventanas.ventana_anfitriona() if evento else 0
-        chat_abierto = ventanas.chat_anfitrion(str(evento.get("session_id") or "")) if evento else ""
+        if agente == "agy":
+            if nombre == "SubagentStop":  # tiene un solo hook para todo
+                estado = "subagente"
+            if sys.stdout and not args.evento:  # agy espera una decisión: cualquiera menos "continue" lo deja terminar
+                sys.stdout.write('{"decision": "stop"}')
+                sys.stdout.flush()
+        # Los que arma la isla no corren adentro de la terminal: traen la ventana que anotó el hook.
+        anfitriona = int(evento.get("ventana") or 0) if args.evento else ventanas.ventana_anfitriona() if evento else 0
+        chat_abierto = "" if args.evento else ventanas.chat_anfitrion(str(evento.get("session_id") or "")) if evento else ""
         reinicio = None
         if estado == "limite":  # se anota antes de decidir si se avisa: la renovación se avisa igual
             texto = " ".join(str(evento.get(c) or "") for c in ("last_assistant_message", "error_details"))
@@ -2388,14 +2396,21 @@ def main() -> int:
             if reinicio and nombre == "StopFailure":
                 anotar_renovacion(reinicio)
                 log(f"límite de uso: se renueva {datetime.fromtimestamp(reinicio):%d/%m %H:%M}")
-        if nombre == "UserPromptSubmit":
+        if args.evento:
+            pass  # la sesión la anota el hook
+        elif nombre == "UserPromptSubmit":
             registrar_inicio(evento, anfitriona, chat_abierto)
+        elif agente == "agy" and nombre in ("Stop", "StopFailure"):  # no tiene hook de tu mensaje: se anota acá
+            hora = agentes.inicio_agy(evento.get("transcript_path"))
+            if hora:
+                registrar_inicio(evento, anfitriona, chat_abierto, hora)
         else:
             anotar_chat(evento, chat_abierto)
-        agentes.marcar_visto(agente)
+        if not args.evento:
+            agentes.marcar_visto(agente)
         agentes.anotar_cursor(evento)
-        if agente == "cursor" and evento.get("status") == "aborted":
-            log(f"evento={nombre}: lo cortaste vos en Cursor, no se avisa")
+        if agente in ("cursor", "agy") and evento.get("status") == "aborted":
+            log(f"evento={nombre}: lo cortaste vos en {agentes.NOMBRES[agente]}, no se avisa")
             return 0
         if args.compania:
             if not config["mascota"]:

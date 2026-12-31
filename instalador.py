@@ -75,6 +75,9 @@ HOOKS_CODEX = {
     "SubagentStop": ("subagente", 10, False),
     "PermissionRequest": ("permiso", 180, False),
 }
+# Antigravity (~/.gemini/config/hooks.json) agrupa los hooks por nombre: el nuestro es "wavemascot". Solo Stop:
+# los demás frenan cada llamada al modelo o a una herramienta hasta que terminan.
+HOOKS_AGY = {"Stop": ("listo", 10)}
 ARCHIVOS_FUENTE = ("mascota.py", "ajustes.py", "bandeja.py", "sprites.py", "ventanas.py", "ventanas_linux.py",
                    "ventana_ajustada.py", "instalador.py",
                    "idiomas.py", "actualizacion.py", "marco.py",
@@ -111,6 +114,14 @@ def entrada_menu() -> Path:
 
 def carpeta_codex() -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def carpeta_agy() -> Path:
+    return Path.home() / ".gemini" / "antigravity-cli"
+
+
+def hooks_agy() -> Path:
+    return Path.home() / ".gemini" / "config" / "hooks.json"
 
 
 def ruta_manifiesto(destino: Path) -> Path:
@@ -389,6 +400,65 @@ def conectar_codex_despues() -> str:
     return texto
 
 
+# --- Antigravity -----------------------------------------------------------------------
+
+def grupo_agy(tipo: str, destino: Path) -> dict:
+    return {evento: [{"type": "command", "command": comando_hook(tipo, destino, estado, "agy"), "timeout": timeout}]
+            for evento, (estado, timeout) in HOOKS_AGY.items()}
+
+
+def agy_conectado(tipo: str, destino: Path) -> bool:
+    """¿Está el hook de esta instalación en Antigravity, tal cual lo pondríamos ahora?"""
+    try:
+        actual = (leer_json(hooks_agy()) or {}).get(MARCA)
+    except (ErrorInstalacion, OSError):
+        return False
+    return isinstance(actual, dict) and all(actual.get(e) == h for e, h in grupo_agy(tipo, destino).items())
+
+
+def conectar_agy(tipo: str, destino: Path, anterior: dict | None = None) -> tuple[dict | None, str]:
+    """Pone el hook en Antigravity, si está instalado. Devuelve (qué anotar en el manifiesto, qué contar)."""
+    ruta = hooks_agy()
+    if not carpeta_agy().is_dir():
+        return anterior, ""
+    if agy_conectado(tipo, destino):
+        return anterior or {"ruta": str(ruta)}, t("Antigravity ya estaba conectado")
+    previo = leer_json(ruta)
+    datos = previo or {}
+    nuestro = datos.get(MARCA) if isinstance(datos.get(MARCA), dict) else {}  # conserva "enabled" si lo cambiaste
+    escribir_json(ruta, {**datos, MARCA: {**nuestro, **grupo_agy(tipo, destino)}})
+    return ({"ruta": str(ruta), "creado_settings": (anterior or {}).get("creado_settings", previo is None)},
+            t("Antigravity conectado ({ruta})", ruta=ruta))
+
+
+def sacar_de_agy(anotado: dict, destino: Path) -> str:
+    """Quita el hook de esta instalación (y el archivo, si lo había creado el instalador y no quedó nada)."""
+    ruta = Path(anotado.get("ruta") or hooks_agy())
+    datos = leer_json(ruta) or {}
+    nuestro, propio = datos.get(MARCA), de_esta_instalacion(destino)
+    if not isinstance(nuestro, dict) or not any(propio(h) for hooks in nuestro.values() if isinstance(hooks, list)
+                                                for h in hooks):
+        return ""
+    del datos[MARCA]
+    if not datos and anotado.get("creado_settings"):
+        copia = backup(ruta)
+        ruta.unlink()
+        return t("{ruta} borrado (lo había creado el instalador; backup: {copia})", ruta=ruta, copia=copia.name)
+    copia = escribir_json(ruta, datos)
+    return t("hooks de la mascota quitados de {ruta} (backup: {copia})", ruta=ruta, copia=copia.name)
+
+
+def conectar_agy_despues() -> str:
+    """El botón de los ajustes: Antigravity se instaló después que WaveMascot."""
+    tipo, destino = esta_instalacion()
+    ruta = ruta_manifiesto(destino)
+    manifiesto = leer_json(ruta)
+    agy, texto = conectar_agy(tipo, destino, (manifiesto or {}).get("agy"))
+    if manifiesto is not None and agy:
+        ruta.write_text(json.dumps({**manifiesto, "agy": agy}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return texto
+
+
 # --- comando /wavemascot y accesos directos -------------------------------------------
 
 def texto_comando(tipo: str, destino: Path) -> str:
@@ -503,7 +573,7 @@ def crear_desktop(ruta: Path, tipo: str, destino: Path) -> None:
 
     menu = ruta == entrada_menu()
     icono = (destino / "_internal" if tipo == "exe" else destino) / "assets" / "icono.png"
-    lineas = ["[Desktop Entry]", "Type=Application", f"Name={NOMBRE}", "Comment=Claude Code, Codex, Cursor",
+    lineas = ["[Desktop Entry]", "Type=Application", f"Name={NOMBRE}", "Comment=Claude Code, Codex, Cursor, Antigravity",
               f"Exec={comando(lanzador(tipo, destino, 'bandeja') + (['--ajustes'] if menu else []))}",
               f"Icon={icono}", "Terminal=false", "Categories=Development;Utility;", f"StartupWMClass={NOMBRE}"]
     if menu:
@@ -762,6 +832,13 @@ def configurar(tipo: str, destino: Path, claude_dir: Path, sin_inicio: bool = Fa
         texto = t("no se pudo conectar con Codex: {error}", error=e)
     if texto:
         informe.append(texto)
+    manifiesto["agy"] = anterior.get("agy")
+    try:
+        manifiesto["agy"], texto = conectar_agy(tipo, destino, anterior.get("agy"))
+    except (ErrorInstalacion, OSError, ValueError, RecursionError) as e:
+        texto = t("no se pudo conectar con Antigravity: {error}", error=e)
+    if texto:
+        informe.append(texto)
     comando, texto = crear_comando(claude_dir, tipo, destino)
     manifiesto["comando"] = str(comando) if comando else None
     informe.append(texto)
@@ -854,6 +931,10 @@ def desinstalar(destino: Path, claude_dir: Path | None = None, borrar_config: bo
         informe += [x for x in [sacar_del_archivo(Path(codex["ruta"]), codex, destino)] if x]
     except (ErrorInstalacion, OSError) as e:
         informe.append(t("no se pudieron quitar los hooks de Codex: {error}", error=e))
+    try:
+        informe += [x for x in [sacar_de_agy(manifiesto.get("agy") or {}, destino)] if x]
+    except (ErrorInstalacion, OSError) as e:
+        informe.append(t("no se pudieron quitar los hooks de Antigravity: {error}", error=e))
     try:
         quitar_complemento(claude_dir)
     except OSError as e:

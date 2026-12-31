@@ -3307,9 +3307,11 @@ class Ajustes(QWidget):
         grupo = Grupo()
         caja.addWidget(grupo)
         self.boton_codex = QPushButton(t("Conectar"), clicked=self.conectar_codex)
+        self.boton_agy = QPushButton(t("Conectar"), clicked=self.conectar_agy)
         self.filas_agentes = {"claude": grupo.agregar(Fila("Claude Code", detalle=" ")),
                               "codex": grupo.agregar(Fila("Codex", self.boton_codex, detalle=" ")),
-                              "cursor": grupo.agregar(Fila("Cursor", detalle=" "))}
+                              "cursor": grupo.agregar(Fila("Cursor", detalle=" ")),
+                              "agy": grupo.agregar(Fila("Antigravity CLI", self.boton_agy, detalle=" "))}
         self.reflejar_agentes()
 
         caja.addSpacing(16)
@@ -3325,7 +3327,8 @@ class Ajustes(QWidget):
         self.estado_version.show()
         caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle "
                              "a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un "
-                             "git fetch de tus repos (se apaga ahí)."))
+                             "git fetch de tus repos (se apaga ahí). Si usás Antigravity, cada tanto le pide sus límites a agy, "
+                             "que se los pregunta a Google."))
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)
@@ -3351,6 +3354,8 @@ class Ajustes(QWidget):
             claude = False
         hay_codex = agentes.carpeta_codex().is_dir()
         codex = hay_codex and instalador.codex_conectado(*instalador.esta_instalacion())
+        hay_agy = agentes.carpeta_agy().is_dir()
+        agy = hay_agy and instalador.agy_conectado(*instalador.esta_instalacion())
         textos = {
             "claude": t("Conectado") if claude else t("Sin conectar: volvé a instalar WaveMascot"),
             "codex": (t("No está instalado en esta computadora") if not hay_codex else t("Sin conectar") if not codex
@@ -3358,10 +3363,13 @@ class Ajustes(QWidget):
                       else t("Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot")),
             "cursor": (t("Conectado. Los permisos se contestan en Cursor.") if agentes.visto("cursor")
                        else t("Anda solo: usa los hooks de Claude Code") if (Path.home() / ".cursor").is_dir()
-                       else t("No está instalado en esta computadora"))}
+                       else t("No está instalado en esta computadora")),
+            "agy": (t("No está instalado en esta computadora") if not hay_agy else t("Sin conectar") if not agy
+                    else t("Conectado. Los permisos se contestan en la terminal."))}
         for agente, texto in textos.items():
             self.filas_agentes[agente].detalle.setText(texto)
         self.boton_codex.setVisible(hay_codex and not codex)
+        self.boton_agy.setVisible(hay_agy and not agy)
 
     def conectar_codex(self) -> None:
         import instalador
@@ -3371,6 +3379,16 @@ class Ajustes(QWidget):
         except (instalador.ErrorInstalacion, OSError) as e:
             m.log(f"[ajustes] no se pudo conectar con Codex: {e}")
             QMessageBox.warning(self, "Codex", str(e))
+        self.reflejar_agentes()
+
+    def conectar_agy(self) -> None:
+        import instalador
+
+        try:
+            m.log("[ajustes] " + instalador.conectar_agy_despues())
+        except (instalador.ErrorInstalacion, OSError) as e:
+            m.log(f"[ajustes] no se pudo conectar con Antigravity: {e}")
+            QMessageBox.warning(self, "Antigravity CLI", str(e))
         self.reflejar_agentes()
 
     def panel_vista(self) -> QWidget:
@@ -3643,7 +3661,7 @@ class Ajustes(QWidget):
         """Pregunta, lanza el desinstalador y cierra esta ventana (él espera a que termine para borrar)."""
         cuadro = QMessageBox(QMessageBox.Icon.Question, t("Desinstalar"), t("¿Desinstalar WaveMascot?"), parent=self)
         cuadro.setInformativeText(t(
-            "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code y Codex. Antes de tocar esos "
+            "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code, Codex y Antigravity. Antes de tocar esos "
             "archivos se guarda una copia al lado (.bak)."))
         borrar = QCheckBox(t("Borrar también mis ajustes y estadísticas (~/.wavemascot)"), cuadro)
         cuadro.setCheckBox(borrar)
