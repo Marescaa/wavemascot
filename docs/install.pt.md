@@ -127,7 +127,7 @@ X11 (no Debian e no Ubuntu, `sudo apt install libxcb-cursor0`; o pacote da opç�
 
 A ilha precisa escolher seu lugar na tela e o Wayland não deixa as janelas fazerem isso, então ali ela roda pelo XWayland, que
 quase todos os ambientes trazem. O Wayland também não deixa um app saber qual janela está em foco, nem trazer uma para a frente.
-[Robin Madsen (@superrob)](https://github.com/superrob) encontrou como fazer isso em cada ambiente:
+O WaveMascot resolve isso de um jeito em cada ambiente:
 
 | Ambiente no Wayland | Como | Foco, tela cheia e "ir para esse chat" |
 |---|---|:---:|
@@ -163,8 +163,28 @@ menu de aplicativos, pela engrenagem da ilha ou com `/wavemascot`.
 
 Não pede permissões de administrador e, se você desinstalar, tudo volta a ficar como estava.
 
+## Avisos de outro programa
+
+Qualquer programa do seu computador pode fazer o Wave mostrar um aviso: rode o WaveMascot com `--estado` e passe um JSON
+pelo stdin, em UTF-8. No Windows:
+
+```powershell
+'{"hook_event_name":"Stop","last_assistant_message":"Build finished","cwd":"/home/me/shop"}' |
+  & "$env:LOCALAPPDATA\Programs\WaveMascot\WaveMascot.exe" --estado listo
+```
+
+| `--estado` | `hook_event_name` | O texto vai em |
+|---|---|---|
+| `listo` (pronto) | `Stop` | `last_assistant_message` |
+| `permiso` (precisa de você) | `Notification` | `message` |
+| `error` (erro) | `StopFailure` | `last_assistant_message`, e o tipo de erro em `error` |
+
+Dois dados opcionais servem com os três: `session_title` (o nome do chat) e `cwd` (a pasta do projeto; só o nome dela
+aparece). Suas configurações continuam valendo, como o Não perturbe. O que não está aqui pode mudar sem aviso.
+
 ## Desinstalação
 
+- **Em qualquer sistema**: Configurações → Geral → **Desinstalar**, no final. Lá você também pode apagar suas configurações.
 - **Windows, instalado com o `.exe`**: menu Iniciar → *WaveMascot* → **Desinstalar WaveMascot**.
 - **Windows, instalado com o `install.ps1`** (ou de qualquer forma):
 

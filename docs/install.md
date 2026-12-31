@@ -120,7 +120,7 @@ Debian and Ubuntu, `sudo apt install libxcb-cursor0`; the package from option A 
 
 The island has to choose its place on the screen and Wayland doesn't let windows do that, so there it runs through XWayland,
 which most desktops include. Wayland doesn't let an app know which window has the focus either, or bring one to the front.
-[Robin Madsen (@superrob)](https://github.com/superrob) worked out how to do it on each desktop:
+WaveMascot does it in a different way on each desktop:
 
 | Desktop on Wayland | How | Focus, full screen and "take me to that chat" |
 |---|---|:---:|
@@ -155,8 +155,28 @@ applications menu, the gear on the island or `/wavemascot`.
 
 It doesn't need administrator rights, and if you uninstall it, everything goes back to how it was.
 
+## Notices from another program
+
+Any program on your computer can make Wave show a notice: run WaveMascot with `--estado` and pass it a JSON through
+stdin, in UTF-8. On Windows:
+
+```powershell
+'{"hook_event_name":"Stop","last_assistant_message":"Build finished","cwd":"/home/me/shop"}' |
+  & "$env:LOCALAPPDATA\Programs\WaveMascot\WaveMascot.exe" --estado listo
+```
+
+| `--estado` | `hook_event_name` | The text goes in |
+|---|---|---|
+| `listo` (done) | `Stop` | `last_assistant_message` |
+| `permiso` (needs you) | `Notification` | `message` |
+| `error` | `StopFailure` | `last_assistant_message`, and the type of error in `error` |
+
+Two optional fields work with all three: `session_title` (the chat's name) and `cwd` (the project's folder; only its name
+is shown). Your settings still apply, such as do not disturb. Anything not listed here can change without notice.
+
 ## Uninstall
 
+- **Any system**: Settings → General → **Uninstall**, at the bottom. It lets you delete your settings too.
 - **Windows, installed with the `.exe`**: Start menu → *WaveMascot* → **Uninstall WaveMascot**.
 - **Windows, installed with `install.ps1`** (or either way):
 

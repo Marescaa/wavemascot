@@ -379,6 +379,28 @@ def isla(app, idioma, carpeta, esperar):
 
     quieto(1.5)
     guardar_png(foto().crop((0, 0, ancho_escena * escala, 96 * escala)), carpeta / "isla-chica.png")
+
+    # La lisa, en todos sus colores: los del tema oscuro a la izquierda y los del claro a la derecha.
+    import mascota
+    antes, isla_antes = barra.config["tema"], dict(barra.config["barra"])
+    muestras = pil_a_qimagen(escritorio(ancho_escena * escala, 270 * escala))
+    p = QPainter(muestras)
+    p.scale(escala, escala)
+    for columna, (tema, colores) in enumerate(mascota.COLORES_LISOS.items()):
+        for fila, color in enumerate(colores):
+            barra.config["tema"] = tema
+            barra.config["barra"].update({"estilo": "liso", f"color_{tema}": color})
+            barra.clave_quieto = None
+            cuerpo = barra.rect_cuerpo()
+            p.drawPixmap(QPointF(ancho_escena * (1 + 2 * columna) / 4 - cuerpo.center().x(),
+                                 39 + 48 * fila - cuerpo.center().y()), barra.grab())
+    p.end()
+    guardar_png(qimagen_a_pil(muestras), carpeta / "isla-lisa.png")
+    barra.config["tema"] = antes
+    barra.config["barra"].update(isla_antes)
+    barra.clave_quieto = None
+    if SOLO == {"lisa"}:
+        return
     barra.encima = True
     barra.r_brillo.ir_a(1.0)
     barra.abrir(True)
@@ -620,7 +642,7 @@ def qt_capturas():
         carpeta = DOCS / "capturas" / idioma
         carpeta.mkdir(parents=True, exist_ok=True)
 
-        if toca("isla"):
+        if toca("isla") or toca("lisa"):
             (casa / ".wavemascot" / "config.json").write_text(json.dumps(
                 {"sonido": False, "volumen": 0, "idioma": idioma, "aspecto": {"estilo": "clasico"}}))
             isla(app, idioma, carpeta, esperar)

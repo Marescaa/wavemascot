@@ -33,8 +33,8 @@ terminou. Nada sai do seu computador.
 </div>
 
 > [!NOTE]
-> **Novo na 1.5:** Linux (também no Wayland, graças a [@superrob](https://github.com/superrob)), Codex e Cursor, um clique que leva ao chat, e a sua
-> semana com o Claude em oito histórias.
+> **Novo na 1.5.1:** os limites do seu plano na ilha, um estilo liso com dez cores, você escolhe o que a pílula mostra
+> enquanto o Claude trabalha, e no Mac os cliques passam ao redor da ilha.
 > [Ver todas as mudanças →](CHANGELOG.md)
 
 ## Dynamic Island
@@ -50,14 +50,14 @@ líquido.
 </p>
 
 <p align="center">
-  <img src="docs/capturas/pt/isla-abierta.png" alt="A ilha aberta: quatro sessões, do Claude Code, do Codex e do Cursor, com barras de progresso e o uso" width="760"><br>
+  <img src="docs/capturas/pt/isla-abierta.png" alt="A ilha aberta: quatro sessões, do Claude Code, do Codex e do Cursor, com barras de progresso e os limites do plano" width="760"><br>
   <b>Cada sessão</b><br>
   <sub>Título, projeto, tokens, andamento da lista de tarefas, a ferramenta em uso e uma barra de progresso. Com um clique você vai para esse chat.</sub>
 </p>
 
-Embaixo, quanto você usou da sessão e da semana do seu plano e quando se renovam (ou seus tokens das últimas
-5 horas e 7 dias, se não houver limites para mostrar). A engrenagem abre as configurações. No Windows o vidro desfoca de
-verdade o que está atrás.
+**Embaixo ficam os limites do seu plano**: quanto você usou da sessão e da semana, e quando se renovam. São os números
+oficiais, do Claude ou do Codex, lidos no seu computador. Se não houver limites para mostrar, aparecem seus tokens das últimas
+5 horas e 7 dias. A engrenagem abre as configurações.
 
 ## Permitir ou negar pela ilha
 
@@ -89,11 +89,23 @@ ao terminal dele. Cada evento tem seu interruptor e seu som em **Configurações
 - **Risquinho**: se quiser, ela vira uma linha fina quando não há nada para ver (abaixo).
 - **Se esconde sozinha** quando há algo em tela cheia, ou quando faz tempo que nenhum chat se mexe.
 - **Lista limpa**: tire com o × as sessões em espera.
-- **Mostra o que você quiser**: quanto falta, o tempo decorrido, as tarefas, a ferramenta ou os tokens enquanto o Claude trabalha.
 
 <p align="center">
   <img src="docs/capturas/pt/isla-raya.png" alt="A ilha reduzida a um risquinho no topo da tela" width="760">
 </p>
+
+## Deixe com a sua cara
+
+- **De vidro ou lisa**: um vidro que no Windows desfoca de verdade o que está atrás, ou uma cor uniforme, sem brilhos. São cinco
+  cores escuras, e cinco claras para o tema claro.
+- **O que a pílula mostra enquanto o Claude trabalha**: quanto falta, o tempo decorrido, as tarefas feitas, a ferramenta em uso ou
+  os tokens. Ou nada, só os olhos.
+
+<p align="center">
+  <img src="docs/capturas/pt/isla-lisa.png" alt="A ilha lisa em suas dez cores: cinco para o tema escuro e cinco para o claro" width="640">
+</p>
+
+Tudo se escolhe em **Configurações → Dynamic Island**, com uma pré-visualização que muda na hora.
 
 ## Sua semana com o Claude
 
@@ -116,15 +128,15 @@ essa publicação, sem guardar o que lê. No Mac e no Linux ela fica copiada e v
 
 ## Funciona com
 
-| | Sessões na ilha | Aviso de que terminou | Permitir / Negar | Tokens e quanto falta | Avisos de erro e limite |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Codex** | ✓ | ✓ | ✓ | ✓ | – |
-| **Cursor** | ✓ | ✓ | no Cursor | – | só erros |
+| | Sessões na ilha | Aviso de que terminou | Permitir / Negar | Tokens e quanto falta | Limites do plano | Avisos de erro e limite |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| **Cursor** | ✓ | ✓ | no Cursor | – | – | só erros |
 
 O que falta é o que esses programas não contam a outros apps. O Codex pede para aprovar o WaveMascot uma vez, com
-`/hooks`; o Cursor roda sozinho os hooks do Claude Code, então não há nada para configurar. A seção Uso conta só o
-Claude Code.
+`/hooks`; o Cursor roda sozinho os hooks do Claude Code, então não há nada para configurar. Em Uso, os tokens são só os
+do Claude Code.
 
 ## Instalação
 
@@ -171,12 +183,12 @@ Clique no **ícone do Wave** (ao lado do relógio no Windows e no Linux, na barr
 da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 
 <p align="center">
-  <img src="docs/capturas/pt/ajustes-isla.png" alt="Configurações da Dynamic Island com suas opções" width="820"><br>
+  <img src="docs/capturas/pt/ajustes-isla.png" alt="Configurações da Dynamic Island, com a pré-visualização e três abas: Aparência, O que mostra e Comportamento" width="820"><br>
   <b>Dynamic Island</b>
 </p>
 
 <p align="center">
-  <img src="docs/capturas/pt/ajustes-uso.png" alt="Seção Uso: curva de tokens, modelos, sessões, tempo trabalhado, cache e projetos" width="820"><br>
+  <img src="docs/capturas/pt/ajustes-uso.png" alt="Seção Uso: os limites do plano, curva de tokens, modelos, sessões, tempo trabalhado, cache e projetos" width="820"><br>
   <b>Uso</b>
 </p>
 
@@ -200,7 +212,7 @@ da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 | Uso | Os limites de sessão e de semana dos seus planos do Claude e do Codex. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
 | Projetos | Seus repositórios: branches, worktrees e o que falta enviar. Dá para desligar |
 | Mascote | Mostrar ou não, o estilo, a cor e o canto |
-| Geral | Idioma, tema, abrir ao iniciar, a que está conectado, atualizações |
+| Geral | Idioma, tema, abrir ao iniciar, a que está conectado, atualizações, desinstalar |
 
 Tudo fica em `~/.wavemascot/config.json`. Há mais telas na [galeria](docs/README.pt.md#configurações).
 
@@ -273,6 +285,10 @@ Notificações**), assim só o Wave avisa.
 Sim: os hooks são os mesmos na CLI, nas extensões dos editores e no app de desktop. No app de desktop o diálogo de
 permissão dele continua aparecendo; vale a primeira resposta.
 
+A exceção é quando o Claude Code roda em um sistema diferente do WaveMascot: Remote-SSH, Dev Containers, Codespaces ou
+WSL. Lá os hooks e as sessões ficam desse lado, e o Wave não fica sabendo. Estamos trabalhando nisso
+([#47](../../issues/47)); enquanto isso, você pode [mandar os avisos por conta própria](docs/install.pt.md#avisos-de-outro-programa).
+
 </details>
 
 <details>
@@ -286,21 +302,43 @@ foco, evento desligado…). Ícone do Wave → **Testar aviso** força um. Mais 
 
 </details>
 
+<details>
+<summary><b>Não vejo os limites do meu plano</b></summary>
+
+<br>
+
+Eles aparecem depois da primeira resposta do Claude em um chat **novo**: os que já estavam abertos ao instalar ou atualizar não
+contam. Também é preciso um Claude Code recente. Os do Codex vêm dos seus chats da última semana. O Cursor não os guarda no seu
+computador.
+
+</details>
+
+<details>
+<summary><b>Como desinstalo?</b></summary>
+
+<br>
+
+**Configurações → Geral → Desinstalar**, no final. Remove o app e só os hooks dele, deixa os seus como estavam e pergunta se você
+também quer apagar suas configurações e estatísticas. [Outras formas →](docs/install.pt.md#desinstalação)
+
+</details>
+
 ## Contribuir
 
 **Tem uma ideia?** Conte em [What should WaveMascot do next?](../../discussions/40) (pode escrever em português) e vote
-nas que você gostar. **Encontrou um erro?** [Abra uma issue](../../issues/new/choose). As perguntas vão para as
+nas que você gostar. **Encontrou um erro?** [Abra uma issue](../../issues/new/choose). Nas configurações há um atalho para cada coisa, acima de Geral. As perguntas vão para as
 [Discussions](../../discussions).
 Pull requests são bem-vindos, em português, inglês ou espanhol: veja o [CONTRIBUTING.md](CONTRIBUTING.md). As imagens
 do README são desenhadas pelo próprio app com [`tools/capturas.py`](tools/capturas.py), com sessões inventadas no
 lugar das suas.
 
-## Obrigado
+## Obrigado a
 
-A **[Robin Madsen (@superrob)](https://github.com/superrob)**, que fez o WaveMascot funcionar direito no Wayland. O Wayland não deixa um app saber qual
-janela você está olhando nem trazer uma para a frente, e Robin encontrou o caminho em cada ambiente: **uma extensão pequena no
-GNOME**, um script do KWin no KDE Plasma, e os sockets do Sway e do Hyprland. Também são de Robin os testes em sete ambientes de
-verdade ([#33](https://github.com/Marescaa/wavemascot/pull/33)).
+Quem ajudou até agora:
+
+- [@superrob](https://github.com/superrob): o funcionamento no Wayland, com GNOME, KDE Plasma, Sway e Hyprland, e os testes em sete ambientes ([#33](https://github.com/Marescaa/wavemascot/pull/33)).
+- [@rantagada](https://github.com/rantagada): no Mac, os cliques ao redor da ilha, arrastá-la e o ícone da barra de menus; escolher o que a pílula mostra; e a primeira versão dos limites do plano ([#35](https://github.com/Marescaa/wavemascot/pull/35), [#36](https://github.com/Marescaa/wavemascot/pull/36), [#37](https://github.com/Marescaa/wavemascot/pull/37), [#39](https://github.com/Marescaa/wavemascot/pull/39)).
+- [@Tharkis](https://github.com/Tharkis): a ideia da ilha lisa ([#44](https://github.com/Marescaa/wavemascot/issues/44)).
 
 ## Licença
 

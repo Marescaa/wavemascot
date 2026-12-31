@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -156,6 +157,28 @@ class Instalador(unittest.TestCase):
         self.desinstalar()
         self.assertEqual(self.leer(), AJENOS)
         self.assertFalse(self.destino.exists())
+
+    def test_desde_los_ajustes_espera_y_no_vuelve_a_preguntar(self):
+        orden = []
+        with mock.patch.object(instalador, "mensaje", lambda *a, pregunta=False, **k: orden.append(
+                "pregunta" if pregunta else "listo") or True), \
+                mock.patch.object(instalador, "esperar_proceso", lambda pid: orden.append(pid)), \
+                mock.patch.object(instalador, "desinstalar", lambda *a: orden.append(a[2]) or ["ok"]):
+            instalador.main(["desinstalar", "--dialogos", "--destino", str(self.destino), "--confirmado",
+                             "--despues-de", "1234", "--borrar-config"])
+        self.assertEqual(orden, [1234, True, "listo"])
+
+    def test_esperar_proceso(self):
+        with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"]) as p:
+            antes = time.monotonic()
+            instalador.esperar_proceso(p.pid, 0.2)  # sigue vivo: no espera más que eso
+            self.assertLess(time.monotonic() - antes, 0.9)
+            if os.name == "nt":  # (en los demás, un hijo sin recoger sigue figurando)
+                instalador.esperar_proceso(p.pid)
+                self.assertIsNotNone(p.poll())
+        antes = time.monotonic()
+        instalador.esperar_proceso(p.pid)  # ya no existe: sigue de largo
+        self.assertLess(time.monotonic() - antes, 1)
 
     def test_respeta_saltos_de_linea_y_formato(self):
         for salto in ("\n", "\r\n"):

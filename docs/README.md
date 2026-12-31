@@ -19,6 +19,10 @@ Cursor session.
 |:---:|:---:|
 | <img src="capturas/en/isla-chica.png" width="380" alt="The Dynamic Island closed"><br>**Closed**: eyes, time left, sessions and agents | <img src="capturas/en/isla-abierta.png" width="380" alt="The Dynamic Island open"><br>**Open**: each session, its progress and your usage |
 
+**Flat, if you don't want the glass**
+
+<img src="capturas/en/isla-lisa.png" width="640" alt="The flat island in its ten colors: five for the dark theme and five for the light one">
+
 **Allow or deny**
 
 <img src="capturas/en/isla-permiso.png" width="640" alt="The island asking for permission for npm install, with Deny and Allow buttons">

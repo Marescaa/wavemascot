@@ -428,10 +428,14 @@ class Bandeja(QSystemTrayIcon):
 
     def desinstalar(self) -> None:
         """macOS y Linux: el desinstalador pregunta antes; si se confirma, cierra también este ícono."""
-        if m.CONGELADO:
-            m.lanzar_desacoplado(["desinstalar"], suelto=True)
-        else:
-            m.lanzar_desacoplado([str(DIR / "instalador.py"), "desinstalar", "--dialogos"], suelto=True)
+        lanzar_desinstalador()
+
+
+def lanzar_desinstalador(*opciones: str) -> None:
+    if m.CONGELADO:
+        m.lanzar_desacoplado(["desinstalar", *opciones], suelto=True)
+    else:
+        m.lanzar_desacoplado([str(DIR / "instalador.py"), "desinstalar", "--dialogos", *opciones], suelto=True)
 
 
 def main() -> int:

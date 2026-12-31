@@ -7,23 +7,45 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Added
 
-- **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
-  WaveMascot version filled in, the second the ideas discussion.
-- **A preview of the small island in Settings**, at the top of the Dynamic Island section: it changes, with a short
-  animation, as you pick what the pill shows.
 - **The island can live in the MacBook's notch**, by [@rantagada](https://github.com/rantagada)
   ([#38](https://github.com/Marescaa/wavemascot/pull/38)): hidden behind it while nothing runs, with the eyes and the
   chat's name peeking out while Claude works, and the list, permissions and notifications opening below. Drag the island to
-  the notch and they merge like two drops of water; pull from the notch to take it out. Or pick it in Settings, under
-  **Position**. Only on Macs with a notch.
+  the notch and they merge like two drops of water; pull from the notch to take it out. Alerts drip out of it the same way,
+  and it swallows them when they are done. Or pick it in Settings, under **Position**. Only on Macs with a notch.
+
+### Changed
+
+- **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
+  downloads.
+
+### Fixed
+
+- "Update now" no longer gets cut off on that card.
+- **Updates on Windows are only installed if their checksum is there and matches**: a release without `SHA256SUMS.txt`, or
+  without a line for the installer, used to be installed unchecked.
+
+## [1.5.1] - 2026-12-30
+
+Your plan's limits on the island, a flat style if you don't want the glass, and, on Mac, clicks that go through around it.
+
+### Added
+
+- **Your plan's limits on the island and in Usage**: how much of the session and the week you've used and when they reset.
+  For Claude and Codex, read from your computer: no requests, no tokens, nothing to turn on. For Claude, the installer adds
+  a small plugin; it starts with your next session and needs a recent Claude Code. Without limits to show, the island keeps
+  showing tokens. With help from [@rantagada](https://github.com/rantagada)
+  ([#36](https://github.com/Marescaa/wavemascot/pull/36)).
 - **A flat island**, asked for by [@Tharkis](https://github.com/Tharkis)
   ([#44](https://github.com/Marescaa/wavemascot/issues/44)): one solid color, without the glass, the shine or the light that
   follows the mouse. Five dark colors, and five light ones for the light theme.
-- **Your plan's limits**, with help from [@rantagada](https://github.com/rantagada)
-  ([#36](https://github.com/Marescaa/wavemascot/pull/36)): how much of the session and the week you've used and when they
-  reset, at the bottom of the island and at the top of Usage. For Claude and Codex, read from your computer: no requests, no
-  tokens, nothing to turn on. For Claude, the installer adds a small plugin; it starts with your next session and needs a
-  recent Claude Code. Without limits to show, the island keeps showing tokens.
+- **Choose what the small island shows while Claude works**, by [@rantagada](https://github.com/rantagada)
+  ([#39](https://github.com/Marescaa/wavemascot/pull/39)): the time left (as before), the time so far, the tasks done, the
+  tool in use or the tokens spent on your request.
+- **A preview of the small island in Settings**, at the top of the Dynamic Island section: it changes, with a short
+  animation, as you pick what the pill shows.
+- **"Report a bug" and "I have an idea" in Settings**, above General: the first opens a new issue on GitHub with your
+  WaveMascot version filled in, the second the ideas discussion.
+- **An uninstall button in Settings → General**: it asks first and lets you delete your settings and stats too.
 
 ### Changed
 
@@ -33,6 +55,16 @@ and the project uses [semantic versioning](https://semver.org/).
   what you picked are hidden. Hiding the island with no active chats is now a single slider, from 1 to 60 minutes or never.
 - With **While working** on None, the small island shows no main text (it used to say "Working" or "Waiting"):
   the eyes or the dot already tell, and the pill shrinks to fit.
+- **On Mac, the menu bar icon is now a single color**, like the rest of the menu bar, by
+  [@rantagada](https://github.com/rantagada) ([#37](https://github.com/Marescaa/wavemascot/pull/37)).
+
+### Fixed
+
+- **On Mac, the empty space around the island no longer blocks your clicks**, and while you drag the island it stays under
+  the mouse, also near the menu bar. Both by [@rantagada](https://github.com/rantagada)
+  ([#35](https://github.com/Marescaa/wavemascot/pull/35)).
+- **On Windows, the selected option in some settings** no longer looks like it's written twice.
+- **On Windows, uninstalling** waits for WaveMascot to close before deleting its folder, so no files are left behind.
 
 ## [1.5.0] - 2026-12-29
 
