@@ -84,7 +84,7 @@ you to its terminal. Each event has its own switch and sound in **Settings → A
 
 ## There when you need it
 
-- **Drag it anywhere**: any edge of any monitor. It snaps to the corners and the middle, and remembers the spot.
+- **Drag it anywhere**: any edge of any monitor. It snaps to the corners and the middle, and remembers the spot. On a MacBook, drop it on the notch and they merge; pull from there to take it out.
 - **Thin line**: optionally it shrinks to a sliver when there's nothing to look at (below).
 - **Hides by itself** when something is full screen, or when no chat has moved for a while.
 - **Clean list**: remove waiting sessions with the ×.

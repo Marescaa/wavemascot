@@ -556,6 +556,22 @@ TEXTOS: dict[str, dict[str, str]] = {
         "en": 'On hover',
         "pt": 'Ao passar o mouse',
         "tr": "Üzerine gelince"},
+    'Dónde va': {
+        "en": 'Position',
+        "pt": 'Posição',
+        "tr": 'Konum'},
+    'En la muesca': {
+        "en": 'Notch',
+        "pt": 'No notch',
+        "tr": 'Çentikte'},
+    'También arrastrándola: soltala en la muesca para meterla y tirá de ahí para sacarla.': {
+        "en": 'Or drag it: drop it on the notch to dock it, and pull from there to take it out.',
+        "pt": 'Também arrastando: solte no notch para encaixar e puxe dali para tirar.',
+        "tr": 'Sürükleyerek de olur: yerleştirmek için çentiğe bırak, çıkarmak için oradan çek.'},
+    'Flotando': {
+        "en": 'Floating',
+        "pt": 'Flutuante',
+        "tr": 'Serbest'},
     'Cantidad de sesiones': {
         "en": 'Number of sessions',
         "pt": 'Quantidade de sessões',

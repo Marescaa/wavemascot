@@ -5,6 +5,14 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **The island can live in the MacBook's notch**, by [@rantagada](https://github.com/rantagada)
+  ([#38](https://github.com/Marescaa/wavemascot/pull/38)): hidden behind it while nothing runs, with the eyes and the
+  chat's name peeking out while Claude works, and the list, permissions and notifications opening below. Drag the island to
+  the notch and they merge like two drops of water; pull from the notch to take it out. Alerts drip out of it the same way,
+  and it swallows them when they are done. Or pick it in Settings, under **Position**. Only on Macs with a notch.
+
 ### Changed
 
 - **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it

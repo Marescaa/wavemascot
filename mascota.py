@@ -154,6 +154,8 @@ CONFIG_DEFECTO = {
               "esconder_sin_chats": True,  # irse si ningún chat se movió en un rato (vuelve con el próximo)
               "minutos_sin_chats": 10,     # ese rato, en minutos (1 a 60)
               "abrir": "mouse",            # se estira al pasarle el mouse ("mouse") o recién al tocarla ("clic")
+              # "flotante" (en cualquier borde) o "muesca": metida en la de la cámara de una MacBook
+              "donde": "flotante",
               "posicion": "centro",        # de antes de poder arrastrarla: arriba al centro, izquierda o derecha
               # Dónde la dejaste al arrastrarla, por monitor: {nombre: {"borde": arriba/abajo/izquierda/derecha,
               # "k": 0 a 1 a lo largo de ese borde}} (una fracción: sobrevive a un cambio de resolución).
@@ -236,7 +238,8 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
                 if type(datos[grupo].get(clave)) is type(defecto):
                     config[grupo][clave] = datos[grupo][clave]
     isla, isla_defecto = config["barra"], CONFIG_DEFECTO["barra"]
-    for clave, validos in (("abrir", ("mouse", "clic")), ("posicion", ("centro", "izquierda", "derecha")),
+    for clave, validos in (("abrir", ("mouse", "clic")), ("donde", ("flotante", "muesca")),
+                           ("posicion", ("centro", "izquierda", "derecha")),
                            ("filas", (3, 5, 8)), ("estilo", ("vidrio", "liso")),
                            *((f"color_{tema}", tuple(colores)) for tema, colores in COLORES_LISOS.items())):
         if isla[clave] not in validos:

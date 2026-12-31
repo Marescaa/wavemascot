@@ -85,7 +85,7 @@ ao terminal dele. Cada evento tem seu interruptor e seu som em **Configurações
 
 ## Está lá quando você precisa
 
-- **Arraste para onde quiser**: qualquer borda de qualquer monitor. Ela gruda nos cantos e no meio, e lembra o lugar.
+- **Arraste para onde quiser**: qualquer borda de qualquer monitor. Ela gruda nos cantos e no meio, e lembra o lugar. Em um MacBook, solte-a no notch e eles se fundem; puxe dali para tirar.
 - **Risquinho**: se quiser, ela vira uma linha fina quando não há nada para ver (abaixo).
 - **Se esconde sozinha** quando há algo em tela cheia, ou quando faz tempo que nenhum chat se mexe.
 - **Lista limpa**: tire com o × as sessões em espera.

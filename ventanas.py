@@ -10,6 +10,7 @@ En Windows es su HWND; en macOS, el pid de la app dueña de la ventana; en Linux
 from __future__ import annotations
 
 import ctypes
+import math
 import os
 import platform
 import re
@@ -590,6 +591,75 @@ def techo_real(ventana) -> int | None:
     return _seguro(medir, None)
 
 
+def muesca(pantalla):
+    """La muesca de la cámara de esa pantalla (QRectF, en las coordenadas de Qt), o None si no tiene."""
+    if not ES_MAC or not pantalla:
+        return None
+    from PyQt6.QtCore import QRectF
+    from PyQt6.QtGui import QGuiApplication
+
+    if QGuiApplication.platformName() != "cocoa":
+        return None
+    todo, alto_principal = pantalla.geometry(), QGuiApplication.primaryScreen().geometry().height()
+
+    def medir():
+        with _Pileta():
+            pantallas = _enviar(_clase("NSScreen"), "screens")
+            for i in range(_enviar(pantallas, "count", tipo=ctypes.c_ulong)):
+                s = _enviar(pantallas, "objectAtIndex:", i, tipos=(ctypes.c_ulong,))
+                r = _enviar(s, "frame", tipo=_CGRect)
+                suya = (r.origin.x, alto_principal - r.origin.y - r.size.height, r.size.width, r.size.height)
+                if any(abs(a - b) > 1 for a, b in zip(suya, (todo.x(), todo.y(), todo.width(), todo.height()))):
+                    continue
+                if not _enviar(s, "respondsToSelector:", _selector("auxiliaryTopLeftArea"), tipo=ctypes.c_bool,
+                               tipos=(ctypes.c_void_p,)):
+                    return None  # antes de macOS 12
+                alto = _enviar(s, "safeAreaInsets", tipo=_NSEdgeInsets).top
+                izquierda = _enviar(s, "auxiliaryTopLeftArea", tipo=_CGRect).size.width
+                derecha = _enviar(s, "auxiliaryTopRightArea", tipo=_CGRect).size.width
+                if alto <= 0 or izquierda <= 0 or derecha <= 0:
+                    return None
+                # (el ancho, exacto: chica tiene que coincidir con ella; el alto, el de la barra de menús)
+                return QRectF(todo.x() + izquierda, todo.y(), todo.width() - derecha - izquierda, math.ceil(alto))
+        return None
+
+    return _seguro(medir, None)
+
+
+def alguna_muesca():
+    """La de la primera pantalla que tenga, o None."""
+    if not ES_MAC:
+        return None
+    from PyQt6.QtGui import QGuiApplication
+
+    return next((n for n in map(muesca, QGuiApplication.screens()) if n is not None), None)
+
+
+def sobre_la_barra_de_menus(ventana, encima: bool) -> None:
+    """macOS: con encima=True la ventana se dibuja sobre la barra de menús (y así puede llegar al borde de arriba de
+    la pantalla, al lado de la muesca); con False vuelve a su nivel de siempre."""
+    if not ES_MAC:
+        return
+    from PyQt6.QtGui import QGuiApplication
+
+    if QGuiApplication.platformName() != "cocoa" or not (encima or hasattr(ventana, "_nivel_normal")):
+        return
+
+    def ajustar():
+        with _Pileta():
+            nativa = _enviar(ctypes.c_void_p(int(ventana.winId())), "window")
+            if not nativa:
+                return
+            actual = _enviar(nativa, "level", tipo=ctypes.c_long)
+            if actual != NIVEL_MUESCA:
+                ventana._nivel_normal = actual
+            nivel = NIVEL_MUESCA if encima else ventana._nivel_normal
+            if actual != nivel:
+                _enviar(nativa, "setLevel:", nivel, tipo=None, tipos=(ctypes.c_long,))
+
+    _seguro(ajustar, None)
+
+
 def preparar_icono(atender) -> None:
     """Linux: lo que hace el ícono al arrancar: en KDE, vigilar las ventanas; y esperar su lugar en la barra."""
     _seguro(linux.vigilar_kwin, False)
@@ -650,6 +720,7 @@ def sin_transparencia() -> bool:
 # Ninguna de estas llamadas pide permisos (no se leen títulos ni contenido de ventanas ajenas).
 
 BUNDLE_ID = "io.github.marescaa.wavemascot"
+NIVEL_MUESCA = 25  # NSStatusWindowLevel: justo encima de la barra de menús
 _mac: dict = {}
 
 
@@ -663,6 +734,11 @@ class _CGSize(ctypes.Structure):
 
 class _CGRect(ctypes.Structure):
     _fields_ = [("origin", _CGPoint), ("size", _CGSize)]
+
+
+class _NSEdgeInsets(ctypes.Structure):
+    _fields_ = [("top", ctypes.c_double), ("left", ctypes.c_double), ("bottom", ctypes.c_double),
+                ("right", ctypes.c_double)]
 
 
 def _bibliotecas() -> dict:
