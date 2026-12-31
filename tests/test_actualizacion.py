@@ -138,6 +138,19 @@ class Descargar(unittest.TestCase):
                 self.assertRaises(a.ErrorActualizacion):
             a.descargar(info)
 
+    def test_sin_suma_no_se_instala(self):
+        origen = Path(tempfile.mkdtemp()) / "WaveMascot-Setup.exe"
+        origen.write_bytes(b"instalador de prueba")
+        bien = hashlib.sha256(b"instalador de prueba").hexdigest()
+        info = {"instalador": origen.name, "url": origen.as_uri(), "sumas": "https://d/SHA256SUMS.txt"}
+        for sumas in ("", "\n", f"{bien}  Otro.dmg\n", f"{bien}  Otro-WaveMascot-Setup.exe\n"):
+            with self.subTest(sumas=sumas), mock.patch.object(a, "bajar", return_value=sumas.encode()), \
+                    self.assertRaises(a.ErrorActualizacion):
+                a.descargar(info)
+        with mock.patch("urllib.request.urlopen") as red, self.assertRaises(a.ErrorActualizacion):
+            a.descargar({**info, "sumas": ""})
+        red.assert_not_called()  # sin SHA256SUMS.txt en el release, ni se baja
+
 
 class Interruptor(unittest.TestCase):
     def test_apagado_los_ajustes_no_consultan_a_github(self):
