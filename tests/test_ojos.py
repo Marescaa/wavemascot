@@ -323,9 +323,11 @@ class OpcionesDeLaIsla(unittest.TestCase):
 
     def quieta(self):
         b = self.barra
-        b.medir()
-        for resorte in (b.r_ancho, b.r_alto):
-            resorte.fijar(resorte.objetivo)
+        for _ in range(5):  # (en la muesca pasa por la gota: varios pasos hasta quedarse quieta)
+            b.medir()
+            for resorte in (b.r_ancho, b.r_alto, b.r_brote):
+                resorte.fijar(resorte.objetivo)
+        self.assertEqual(b.brote, "")
         return b.rect_cuerpo()
 
     def test_en_la_muesca_nada_queda_atras_de_ella(self):

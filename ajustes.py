@@ -2443,13 +2443,15 @@ class VistaPastilla(QWidget):
         centro = self.height() // 2
         if self.muesca is not None:  # flotando va debajo de la muesca; al meterla, sube hasta quedar adentro
             centro = round(self.muesca.bottom() + (self.height() - self.muesca.bottom()) / 2)
-            self.pintar_metida(p, metida, QRectF(self.width() / 2 - cuerpo.width() / 2,
-                               centro - metida * (centro - 16) - isla_dibujo.ALTO_CHICA / 2, cuerpo.width(),
-                               isla_dibujo.ALTO_CHICA))
-            centro -= metida * (centro - 16)
-        a_la_vista = max(0.0, 1.0 - metida * 2.2)
-        p.setOpacity(a_la_vista)
-        p.translate(self.width() // 2, centro)
+            gota = self.pintar_metida(p, metida, QRectF(self.width() / 2 - cuerpo.width() / 2,
+                                      centro - isla_dibujo.ALTO_CHICA / 2, cuerpo.width(), isla_dibujo.ALTO_CHICA))
+            corrido = QPointF(gota.x() - (self.width() - cuerpo.width()) / 2 + 2 * metida,
+                              gota.bottom() - isla_dibujo.ALTO_CHICA / 2 + 2 * metida - centro)
+        else:
+            corrido = QPointF()
+        a_la_vista, vidrio = max(0.0, 1.0 - metida * 2.2), 1.0 - metida  # lo escrito se va antes que el color
+        p.setOpacity(vidrio)
+        p.translate(self.width() // 2, centro + corrido.y())
         p.scale(escala, escala)
         p.translate(-cuerpo.center())
         liso = max(0.0, min(1.0, self.liso.x))
@@ -2457,44 +2459,47 @@ class VistaPastilla(QWidget):
             isla.pintar_vidrio(p, forma, cuerpo, dict(col, liso=False), bool(isla.vidrio))
             isla.pintar_luces(p, forma, cuerpo, dict(col, liso=False), isla.trabajando)
         if liso > 0.0:  # lisa, encima: aparece de a poco
-            p.setOpacity(liso * a_la_vista)
+            p.setOpacity(liso * vidrio)
             isla.pintar_vidrio(p, forma, cuerpo, dict(col, liso=True, fondo=self.tono_liso()), False)
-            p.setOpacity(a_la_vista)
+        p.setOpacity(a_la_vista)
         p.setClipPath(forma)
         dpr = self.devicePixelRatioF()  # a píxeles enteros: a mitad de camino los ojos no se emborronan
         esquina = QPointF(round(cuerpo.x() * dpr) / dpr, cuerpo.y())
-        for capa in self.mezclado():
-            p.drawPixmap(esquina, capa)
+        ojos_vista, texto = self.mezclado()
+        p.drawPixmap(esquina, texto)
+        p.setClipping(False)
+        p.setOpacity(1.0)  # (los ojos no se apagan: van de un lugar al otro)
+        p.drawPixmap(esquina + QPointF(corrido.x(), 0), ojos_vista)
 
-    def pintar_metida(self, p: QPainter, metida: float, gota: QRectF | None = None) -> None:
-        """La muesca y, a medida que la pastilla sube y se funde con ella (gota: por dónde va), lo que asoma."""
+    def pintar_metida(self, p: QPainter, metida: float, gota: QRectF | None = None) -> QRectF:
+        """La muesca y, a medida que la pastilla (gota) sube y se funde con ella, lo que asoma. Devuelve por dónde va la
+        pastilla."""
         import barra
 
-        isla, negro = self.isla, QColor(0, 0, 0)
+        isla = self.isla
         muesca = self.muesca.translated((self.width() - self.muesca.width()) / 2, 0)
-        adentro = max(0.0, (metida - 0.45) / 0.55)  # recién cuando la gota llegó
-        boca = barra.labio(muesca, barra.LABIO * math.sin(math.pi * min(1.0, metida * 1.25)) if gota else 0.0)
-        boca.setBottom(max(boca.bottom(), muesca.bottom() + barra.ASOMA * adentro))
-        p.fillPath(barra.contorno_muesca(boca, muesca.width(), muesca.height()), negro)
-        if gota is not None and metida > 0.01:
-            p.fillPath(barra.cuello(boca, gota, min(1.0, metida * 3)), negro)
-            p.save()
-            p.setOpacity(min(1.0, metida * 2.2))
-            forma = QPainterPath()
-            forma.addRoundedRect(gota, gota.height() / 2, gota.height() / 2)
-            p.fillPath(forma, negro)
-            p.restore()
+        cuerpo = QRectF(muesca.x(), 0, muesca.width(), muesca.height() + barra.ASOMA)
+        if gota is None:
+            gota = cuerpo
+            p.fillPath(barra.contorno_muesca(cuerpo, muesca.width(), muesca.height()), QColor(0, 0, 0))
+        else:
+            hasta = cuerpo.adjusted(0, muesca.height() - 27, 0, 0)
+            gota = QRectF(*(a + (b - a) * metida for a, b in zip(gota.getRect(), hasta.getRect())))
+            fuerza = min(1.0, metida * 6, (1 - metida) * 6)
+            camino = barra.unir(muesca, barra.RADIO_MUESCA, gota, min(gota.height() / 2, barra.RADIO), fuerza)
+            isla.pintar_union(p, camino, muesca, gota, isla.colores(), metida, fuerza)
+        adentro = max(0.0, (metida - 0.45) / 0.55)
         if adentro > 0.01:
             isla.borde, isla.muesca = "muesca", self.muesca
             try:
-                cuerpo = QRectF(muesca.x(), 0, muesca.width(), muesca.height() + barra.ASOMA * adentro)
                 p.save()
                 p.setClipRect(cuerpo)
                 p.setOpacity(adentro)
-                isla.pintar_asomada(p, cuerpo, isla.colores())
+                isla.pintar_asomada(p, cuerpo, isla.colores(), None if metida >= 1.0 else cuerpo.bottom() - barra.ASOMA / 2)
                 p.restore()
             finally:
                 isla.borde, isla.muesca = "arriba", None
+        return gota
 
 
 # --- ventana principal -------------------------------------------------------------

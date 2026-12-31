@@ -268,7 +268,7 @@ class Arrastre(unittest.TestCase):
         b.esconder()
         self.assertEqual((b.borde, b.arrastrando, b.volando, b.gota), ("muesca", False, None, None))
         self.avanzar()
-        self.assertEqual(b.r_labio.x, 0.0)
+        self.assertEqual(b.r_union.x, 0.0)
 
     def test_el_comando_de_un_permiso_se_lee_con_el_tema_claro(self):
         b = self.isla("muesca")
@@ -283,7 +283,7 @@ class Arrastre(unittest.TestCase):
     def test_al_terminar_los_ojos_se_van_suave(self):
         b = self.isla("muesca")
         fuerzas = []
-        with mock.patch.object(b, "pintar_asomada", lambda p, _r, _c: fuerzas.append(p.opacity())):
+        with mock.patch.object(b, "pintar_asomada", lambda p, _r, _c, _v=None: fuerzas.append(p.opacity())):
             b.trabajando = False
             b.medir()
             for _ in range(30):
@@ -291,11 +291,192 @@ class Arrastre(unittest.TestCase):
                 self.avanzar(1)
         self.assertTrue(fuerzas and min(fuerzas) > 0.99, fuerzas)  # se esconden subiendo, no se apagan
 
-    def test_el_cuello_se_corta_al_estirarse(self):
-        boca = barra.labio(MUESCA, barra.LABIO)
-        cerca, lejos = (QRectF(320, boca.bottom() + d, 146, 30) for d in (20, barra.ALCANCE + 5))
-        self.assertFalse(barra.cuello(boca, cerca).isEmpty())
-        self.assertTrue(barra.cuello(boca, lejos).isEmpty())
+    def test_se_unen_como_gotas_y_se_cortan_al_estirarse(self):
+        def partes(hueco, fuerza=1.0, x=310):
+            gota = QRectF(x, MUESCA.bottom() + hueco, 168, 30)
+            return len(barra.unir(MUESCA, 10, gota, 15, fuerza).toSubpathPolygons())
+        for hueco in range(-40, 74, 3):
+            self.assertEqual(partes(hueco), 1, hueco)
+        for hueco in range(82, 140, 3):
+            self.assertEqual(partes(hueco), 2, hueco)
+        self.assertEqual(partes(30, 0.0), 2)   # sin fuerza, cada una por su lado
+        self.assertEqual(partes(10, x=560), 2)  # al costado no se buscan
+
+    def test_si_se_arrepiente_vuelve_a_asomar(self):
+        b = self.isla("muesca")
+        self.llevar(b, QPointF(393, 40), QPointF(393, 90), QPointF(393, 95))
+        self.avanzar()
+        self.assertEqual((b.borde, b.gota, b.r_alto.x), ("muesca", None, 32 + barra.ASOMA))
+
+    def test_se_vuelve_negra_de_a_poco(self):
+        b = self.isla()
+        desde = QPointF(b.pos()) + b.rect_cuerpo().center()
+        self.mouse(b, QEvent.Type.MouseButtonPress, desde)
+        for y in (120, 40, 24):
+            self.mouse(b, QEvent.Type.MouseMove, QPointF(393, y))
+        self.avanzar(12)
+        self.assertTrue(0.1 < b.r_iman.x < 0.7, b.r_iman.x)      # ya se unieron, y todavía tiene su color
+        self.assertGreater(b.r_union.x, 0.9)
+        self.avanzar(80)
+        self.assertGreater(b.r_iman.x, 0.99)
+        self.mouse(b, QEvent.Type.MouseMove, QPointF(393, 300))
+        self.avanzar(12)
+        self.assertTrue(0.3 < b.r_iman.x < 0.9, b.r_iman.x)      # se cortó, y sigue oscura un rato
+
+    def test_los_ojos_no_se_apagan_al_entrar(self):
+        b = self.isla()
+        vistos = []
+        self.llevar(b, QPointF(b.pos()) + b.rect_cuerpo().center(), QPointF(393, 40), QPointF(393, 24))
+        with mock.patch.object(b, "pintar_ojos", lambda p, c, _col: vistos.append((p.opacity(), c.y() + b.pos().y()))):
+            for _ in range(60):
+                b.grab()
+                self.avanzar(1)
+        self.assertTrue(vistos and min(o for o, _ in vistos) > 0.99)
+        self.assertLess(max(abs(y - z) for (_, y), (_, z) in zip(vistos, vistos[1:])), 8)  # viajan: no saltan
+
+    # --- salir de la muesca con un aviso y esconderse
+
+    def avisar(self, b, **otros):
+        b.mostrar_aviso({"estado": "listo", "titulo": "Una sesión", "mensaje": "Terminó", "detalle": "", "sesion": "a",
+                         "sonido": "", "segundos": 5.0, "ventana": 0, "chat_abierto": "", "abrir": "", "_clave": "1", **otros})
+        b.r_aviso.ir_a(1.0)
+        b.medir()
+
+    def callar(self, b):
+        b.aviso = None
+        b.r_aviso.ir_a(0.0)
+        b.medir()
+
+    def pasos(self, b, veces=240):
+        """Los pasos por los que va y, en cada cuadro, cuántos pedazos tiene y si sigue abajo de la muesca."""
+        vistos = []
+        for _ in range(veces):
+            self.avanzar(1)
+            b.medir()  # (en la app pasa todo el tiempo: no tiene que frenar nada)
+            self.assertFalse(b.grab().isNull())
+            forma = b.forma()
+            self.assertEqual(len(forma.toSubpathPolygons()), 1)
+            self.assertTrue(forma.contains(QPointF(b.width() / 2, 16)))  # nunca deja de tapar la muesca
+            if not vistos or vistos[-1] != b.brote:
+                vistos.append(b.brote)
+        return vistos
+
+    def test_un_aviso_sale_como_una_gota_y_se_esconde_igual(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        self.assertEqual((b.brote, b.r_alto.x), ("", 32))
+        self.avisar(b)
+        self.assertEqual(self.pasos(b), ["cae", ""])
+        self.assertEqual((b.r_alto.x, b.r_brote.x, b.r_lleva.x), (32 + barra.ALTO_AVISO, 0.0, 1.0))
+        self.callar(b)
+        self.assertEqual(self.pasos(b), ["junta", "sube", ""])
+        self.assertEqual((b.r_alto.x, b.r_ancho.x, b.r_brote.x), (32, 186, 0.0))
+
+    def test_al_empezar_y_terminar_claude_tambien(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        b.trabajando = b.sesiones[0]["trabajando"] = True
+        b.medir()
+        self.assertEqual(self.pasos(b), ["cae", ""])
+        self.assertEqual((b.r_alto.x, b.r_ancho.x), (32 + barra.ASOMA, 186))
+        b.trabajando = b.sesiones[0]["trabajando"] = False
+        b.medir()
+        self.assertEqual(self.pasos(b), ["junta", "sube", ""])
+
+    def test_con_claude_trabajando_los_ojos_se_cambian_por_el_aviso(self):
+        b = self.isla("muesca")
+        self.avanzar()
+        self.avisar(b)
+        self.assertEqual(self.pasos(b), ["cambia", ""])
+        self.assertEqual((b.r_alto.x, b.r_lleva.x), (32 + barra.ALTO_AVISO, 1.0))
+        self.callar(b)
+        self.assertEqual(self.pasos(b), ["cambia", ""])
+        self.assertEqual((b.r_alto.x, b.r_lleva.x), (32 + barra.ASOMA, 0.0))
+
+    def test_se_puede_arrepentir_en_cualquier_momento(self):
+        for trabajando in (False, True):
+            for cuadros in range(0, 60, 4):
+                with self.subTest(trabajando=trabajando, cuadros=cuadros):
+                    b = self.isla("muesca", trabajando)
+                    self.avanzar()
+                    alto = b.r_alto.x
+                    self.avisar(b)
+                    self.avanzar(cuadros)
+                    self.callar(b)          # se va antes de terminar de salir
+                    self.avanzar(cuadros)
+                    self.avisar(b)          # y llega otro antes de que se esconda
+                    self.avanzar()
+                    self.assertEqual((b.brote, b.r_brote.x, b.r_alto.x), ("", 0.0, 32 + barra.ALTO_AVISO))
+                    self.callar(b)
+                    self.avanzar()
+                    self.assertEqual((b.brote, b.r_brote.x, b.r_alto.x), ("", 0.0, alto))
+
+    def test_un_permiso_no_espera_a_la_gota(self):
+        b = self.isla("muesca")
+        self.avanzar()
+        self.avisar(b)
+        self.avanzar(6)
+        b.aviso = None
+        b.mostrar_pedido({"clave": "x", "pid": 1, "etiqueta": "npm", "herramienta": "Bash", "detalle": "npm i", "sonido": "",
+                          "proyecto": "p", "chat": "c", "vence": 9e9, "creado": 0})
+        b.r_pedido.ir_a(1.0)
+        b.medir()
+        self.assertEqual((b.brote, b.r_brote.objetivo), ("", 0.0))
+        self.avanzar()
+        b.grab()
+        self.assertIn("allow", b.zonas_pedido)
+        self.assertEqual(b.r_alto.x, 32 + barra.ALTO_PEDIDO)
+
+    def test_los_ojos_nunca_se_salen_de_la_gota(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        b.hecho, b.hecho_desde = ("Permitido", 9e9, "allow"), 0.0
+        b.mostrado = ("hecho", ("Permitido", "allow"))
+        b.r_pedido.ir_a(1.0)
+        b.medir()
+        for cuadros in (240, 60):  # sale y se esconde
+            for _ in range(cuadros):
+                self.avanzar(1)
+                donde = []
+                with mock.patch.object(b, "pintar_ojos", lambda p, c, _col: donde.append(p.transform().map(c).x())):
+                    b.grab()
+                if donde:
+                    escala, gota = b.devicePixelRatioF(), b.rect_brote()
+                    self.assertGreater(donde[-1] / escala, gota.left() + 14)
+                    self.assertLess(donde[-1] / escala, gota.right() - 14)
+            b.hecho = None
+            b.r_pedido.ir_a(0.0)
+            b.medir()
+
+    def test_levantarla_mientras_sale_no_la_deja_a_medias(self):
+        for cuadros in (4, 14, 24):
+            b = self.isla("muesca", trabajando=False)
+            self.avanzar()
+            self.avisar(b)
+            self.avanzar(cuadros)
+            self.llevar(b, QPointF(393, 20), QPointF(393, 300), QPointF(393, 700))
+            self.avanzar()
+            self.assertEqual((b.brote, b.r_brote.x, b.muesca), ("", 0.0, None))
+
+    def test_sin_animaciones_aparece_de_una(self):
+        with mock.patch.object(animacion, "_reducir", True):
+            b = self.isla("muesca", trabajando=False)
+            self.avisar(b)
+            self.assertEqual((b.brote, b.r_brote.x, b.r_alto.x), ("", 0.0, 32 + barra.ALTO_AVISO))
+            self.callar(b)
+            self.assertEqual((b.brote, b.r_brote.x, b.r_alto.x), ("", 0.0, 32))
+
+    def test_no_se_corta_al_esconderse_si_ya_no_hay_chats(self):
+        b = self.isla("muesca", trabajando=False)
+        self.avanzar()
+        self.avisar(b)
+        self.avanzar()
+        with mock.patch.object(b, "sin_chats", lambda: True), mock.patch.object(b, "hay_pantalla_completa", lambda: False):
+            self.assertFalse(b.debe_esconderse())
+            self.callar(b)
+            self.assertFalse(b.debe_esconderse())  # todavía se está yendo
+            self.avanzar()
+            self.assertTrue(b.debe_esconderse())
 
 
 if __name__ == "__main__":

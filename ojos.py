@@ -42,7 +42,11 @@ class Mirada:
         self.parpadeo_desde = -1.0
         self.animo = "tranquila"
         self.seguir: tuple[float, float] | None = None  # algo a lo que mirar (el mouse), en -1..1
+        self.asombro = 0.0               # 1: los ojos bien abiertos (la están estirando)
         self.reloj = time.monotonic()
+
+    def parpadear(self) -> None:
+        self.parpadeo_desde = time.monotonic()
 
     def avanzar(self, ahora: float | None = None) -> bool:
         """Avanza hasta ahora. True si algo se movió (hay que repintar)."""
@@ -77,7 +81,7 @@ class Mirada:
 
     @property
     def cerrados(self) -> bool:
-        return self.animo == "dormida" or self.parpadeo_desde >= 0
+        return self.animo == "dormida" or (self.parpadeo_desde >= 0 and self.asombro < 0.3)
 
 
 def colores(aspecto: dict) -> dict:
@@ -158,7 +162,7 @@ def pintar(p: QPainter, centro: QPointF, px: float, aspecto: dict, mirada: Mirad
             cuadro(x - 1.0, y - 1.5, 2, 3, tinta)
             cuadro(x - 1.0, y - 1.0, 1, 1, c["blanco"])
             continue
-        alto = 2.0 if estilo == "ninja" else 3.0
+        alto = (2.0 if estilo == "ninja" else 3.0) + mirada.asombro
         cuadro(x - 1, y - alto / 2, 2, alto, tinta)
         cuadro(x - 1, y - alto / 2, 1, 1, c["blanco"])                        # el brillo del ojo
         if estilo == "ninja":   # la ceja decidida: baja hacia el centro de la cara
