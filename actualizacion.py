@@ -178,7 +178,10 @@ def se_instala_sola(info: dict) -> bool:
 
 
 def descargar(info: dict, progreso=None) -> Path:
-    """Baja el instalador a una carpeta temporal y lo comprueba con SHA256SUMS.txt."""
+    """Baja el instalador a una carpeta temporal y lo comprueba con SHA256SUMS.txt. Sin una suma para ese archivo no
+    se instala: lo que se baja se corre sin preguntas."""
+    if not info.get("sumas"):
+        raise ErrorActualizacion("el release no trae SHA256SUMS.txt")
     destino = Path(tempfile.mkdtemp(prefix="wavemascot-")) / info["instalador"]
     pedido = urllib.request.Request(info["url"], headers={"User-Agent": f"WaveMascot/{m.__version__}"})
     suma = hashlib.sha256()
@@ -192,13 +195,13 @@ def descargar(info: dict, progreso=None) -> Path:
                 hecho += len(trozo)
                 if progreso and total:
                     progreso(hecho / total)
-        if info.get("sumas"):
-            sumas = bajar(info["sumas"]).decode("utf-8", "replace")
-            esperada = next((linea.split()[0] for linea in sumas.splitlines()
-                             if linea.strip().endswith(info["instalador"])), "")
-            if esperada and esperada.lower() != suma.hexdigest():
-                destino.unlink(missing_ok=True)
-                raise ErrorActualizacion("el archivo bajado no coincide con SHA256SUMS.txt")
+        sumas = bajar(info["sumas"]).decode("utf-8", "replace")
+        esperada = next((partes[0] for partes in map(str.split, sumas.splitlines())
+                         if len(partes) == 2 and partes[1].lstrip("*") == info["instalador"]), "")
+        if esperada.lower() != suma.hexdigest():
+            destino.unlink(missing_ok=True)
+            raise ErrorActualizacion("el archivo bajado no coincide con SHA256SUMS.txt" if esperada
+                                     else "SHA256SUMS.txt no tiene la suma del archivo bajado")
     except (OSError, urllib.error.URLError) as e:
         raise ErrorActualizacion(f"no se pudo bajar ({getattr(e, 'reason', e)})") from e
     return destino
