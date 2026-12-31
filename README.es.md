@@ -284,6 +284,10 @@ Notificaciones**), así te avisa solo Wave.
 Sí: los hooks son los mismos en la CLI, las extensiones de los editores y la app de escritorio. En la app de escritorio
 también sigue apareciendo su propio diálogo de permiso; vale la primera respuesta.
 
+La excepción es cuando Claude Code corre en un sistema distinto al de WaveMascot: Remote-SSH, Dev Containers, Codespaces
+o WSL. Ahí los hooks y las sesiones quedan de ese lado, y Wave no se entera. Estamos trabajando en eso
+([#47](../../issues/47)); mientras tanto, podés [mandarle los avisos vos](docs/install.es.md#avisos-desde-otro-programa).
+
 </details>
 
 <details>

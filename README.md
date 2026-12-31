@@ -282,6 +282,10 @@ Wave tells you.
 Yes: the hooks are the same for the CLI, the IDE extensions and the desktop app. In the desktop app its own
 permission dialog still appears too; whichever answer comes first wins.
 
+The exception is Claude Code running on a different system than WaveMascot: Remote-SSH, Dev Containers, Codespaces or
+WSL. There the hooks and the sessions stay on that side, so Wave doesn't hear about them. We're working on it
+([#47](../../issues/47)); meanwhile, you can [send it the notices yourself](docs/install.md#notices-from-another-program).
+
 </details>
 
 <details>

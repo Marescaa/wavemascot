@@ -163,6 +163,25 @@ aplicaciones, el engranaje de la isla o `/wavemascot`.
 
 No pide permisos de administrador, y si la desinstalás, todo vuelve a quedar como estaba.
 
+## Avisos desde otro programa
+
+Cualquier programa de tu compu puede hacer que Wave muestre un aviso: corré WaveMascot con `--estado` y pasale un JSON por
+stdin, en UTF-8. En Windows:
+
+```powershell
+'{"hook_event_name":"Stop","last_assistant_message":"Build finished","cwd":"/home/me/shop"}' |
+  & "$env:LOCALAPPDATA\Programs\WaveMascot\WaveMascot.exe" --estado listo
+```
+
+| `--estado` | `hook_event_name` | El texto va en |
+|---|---|---|
+| `listo` | `Stop` | `last_assistant_message` |
+| `permiso` (te necesita) | `Notification` | `message` |
+| `error` | `StopFailure` | `last_assistant_message`, y el tipo de error en `error` |
+
+Hay dos datos opcionales que sirven con los tres: `session_title` (el nombre del chat) y `cwd` (la carpeta del proyecto;
+se muestra solo su nombre). Tus ajustes se respetan, como No molestar. Lo que no figura acá puede cambiar sin aviso.
+
 ## Desinstalación
 
 - **En cualquier sistema**: Ajustes → General → **Desinstalar**, abajo de todo. Ahí también podés borrar tus ajustes.
