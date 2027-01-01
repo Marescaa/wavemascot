@@ -8,6 +8,9 @@ and Windows 10 or 11, macOS 13 (Ventura) or newer, or [Linux](#linux).
 **With Codex** there's one extra step after installing: open Codex, type `/hooks` and approve WaveMascot's. If you install
 Codex later, click **Connect** in **Settings → General**.
 
+**With the Antigravity CLI** (`agy`, not the Antigravity IDE) there's nothing else to do: the installer adds one entry to
+`~/.gemini/config/hooks.json`. If you install it later, click **Connect** in the same place.
+
 ## Windows
 
 ### Option A: installer (recommended, no Python needed)

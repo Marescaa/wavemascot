@@ -35,6 +35,7 @@ import limites
 import mascota as m
 import ojos
 import pedidos
+import otras_sesiones
 import seguimiento
 import ventanas
 from ventana_ajustada import VentanaAjustada
@@ -183,6 +184,7 @@ class Lector(threading.Thread):
         self.foto: tuple[float, list[dict]] = (time.time(), [])
         self.uso: dict | None = None     # tokens de las últimas 5 horas y 7 días (cada medio minuto)
         self.limites: list[dict] = []    # lo usado del plan: la sesión de 5 horas y la semana (limites.py)
+        self.avisos_agy = otras_sesiones.AvisosAgy(time.time())
         self.listo = threading.Event()
         self.parar = threading.Event()
         self.analisis = estadisticas.Analisis(monitor.carpeta, m.CONFIG_DIR / "cache" / "uso.json")
@@ -202,6 +204,10 @@ class Lector(threading.Thread):
                     s["ventana"], s["chat_abierto"] = ventana_de(s["id"]), chat_de(s["id"])
                 self.foto = (time.time(), sesiones)
                 self.listo.set()
+                for aviso in self.avisos_agy.nuevos(sesiones):
+                    m.lanzar_desacoplado([str(m.DIR / "mascota.py"), *aviso])
+                if any(s["agente"] == "agy" for s in sesiones):
+                    limites.pedir_agy()
             except Exception as e:
                 m.log(f"[barra] error leyendo sesiones: {e}")
             if vuelta % 20 == 0:  # cada medio minuto: el uso (solo se lee lo nuevo de cada transcript)
@@ -2007,14 +2013,14 @@ class Barra(VentanaAjustada, QWidget):
         uso = self.lector.uso
         cy = r.top() + 6 + (r.height() - 6) / 2
         x = r.left()
-        del_plan = limites.uno(self.lector.limites)  # un plan solo (en Uso están los dos)
-        de_codex = bool(del_plan) and del_plan[0]["agente"] == "codex"
+        del_plan = limites.uno(self.lector.limites)  # un plan solo (en Uso están todos)
+        de_otro = bool(del_plan) and del_plan[0]["agente"] != "claude"
         if del_plan:
             nombres = {"sesion": t("Sesión"), "semana": t("Semana")}
             datos = [(nombres[x["tipo"]], f"{round(x['usado'])} %", limites.falta(x["renueva"]) if x["renueva"] else "")
                      for x in del_plan]
-            if de_codex:
-                datos[0] = (f"Codex · {datos[0][0]}", *datos[0][1:])
+            if de_otro:
+                datos[0] = (f"{NOMBRES[del_plan[0]['agente']]} · {datos[0][0]}", *datos[0][1:])
         else:
             datos = [(etiqueta, seguimiento.formato_tokens(uso[clave]) if uso else "…", "")
                      for etiqueta, clave in ((t("5 h"), "5h"), (t("7 días"), "7d"))]
@@ -2036,7 +2042,7 @@ class Barra(VentanaAjustada, QWidget):
                 p.drawText(QRectF(x + 6, cy - 10, ancho + 2, 20), Qt.AlignmentFlag.AlignVCenter, resto)
                 x += ancho + 6
             x += 20
-        if uso and uso["curva"] and not de_codex:  # las últimas 5 horas de Claude, a la derecha
+        if uso and uso["curva"] and not de_otro:  # las últimas 5 horas de Claude, a la derecha
             self.pintar_curva(p, QRectF(r.right() - 150, cy - 11, 145, 22), uso["curva"], QColor(col["acento"]))
 
     @staticmethod

@@ -584,6 +584,11 @@ class Ventana(unittest.TestCase):
         tarjeta.poner([sesion, dict(sesion, agente="codex")])
         self.assertEqual([tarjeta.nombre(d).split(" · ")[0] for d in tarjeta.datos], ["Claude", "Codex"])
         tarjeta.grab()
+        alto = tarjeta.height()
+        tarjeta.poner([dict(x, agente=a) for a in ("claude", "codex", "agy") for x in (sesion, semana)])
+        self.assertTrue(tarjeta.nombre(tarjeta.datos[-1]).startswith("agy · "))
+        self.assertGreater(tarjeta.height(), alto)  # en dos renglones
+        tarjeta.grab()
         tarjeta.poner([])
         self.assertFalse(tarjeta.isVisible())
 

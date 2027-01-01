@@ -36,7 +36,7 @@ Every push to `main` runs the tests on Windows, macOS and Linux.
 | `barra.py`, `aviso_isla.py`, `pedidos.py` | The Dynamic Island, its alerts and its permission requests |
 | `seguimiento.py` | The sessions and how long is left, from Claude Code's transcripts |
 | `limites.py` | The plan's session and weekly limits, from what Claude Code and Codex leave on disk |
-| `agentes.py`, `otras_sesiones.py` | Codex and Cursor: what their hooks send and their sessions |
+| `agentes.py`, `otras_sesiones.py` | Codex, Cursor and Antigravity: what their hooks send and their sessions |
 | `actualizacion.py` | Checks GitHub for a new version, downloads it and installs it |
 | `idiomas.py` | The texts in English, Spanish, Portuguese, Turkish and French |
 | `ventanas.py` | Windows, macOS and Linux windows: host terminal, focus, full screen, monitors |

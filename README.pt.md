@@ -133,9 +133,11 @@ essa publicação, sem guardar o que lê. No Mac e no Linux ela fica copiada e v
 | **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | **Cursor** | ✓ | ✓ | no Cursor | – | – | só erros |
+| **Antigravity CLI** (`agy`) | ✓ | ✓ | avisa você; responda no terminal | ✓ | ✓ | só erros |
 
 O que falta é o que esses programas não contam a outros apps. O Codex pede para aprovar o WaveMascot uma vez, com
-`/hooks`; o Cursor roda sozinho os hooks do Claude Code, então não há nada para configurar. Em Uso, os tokens são só os
+`/hooks`; o Cursor roda sozinho os hooks do Claude Code, então não há nada para configurar. Do Antigravity
+funciona o CLI (`agy`), não o IDE. Em Uso, os tokens são só os
 do Claude Code.
 
 ## Instalação
@@ -234,10 +236,11 @@ contas feitas com esses arquivos. Os limites do seu plano são os oficiais, como
 (`~/.claude/skills/wavemascot-limits`), sem pedidos e sem gastar tokens. Precisa de um Claude Code recente; o Cursor não
 deixa os limites dele no seu computador.
 
-Ele usa a internet só para duas coisas:
+Ele usa a internet só para estas coisas:
 
 - **Perguntar ao GitHub qual é a última versão**, mais ou menos uma vez por dia. Dá para desligar em **Configurações → Geral**.
 - **Um `git fetch` dos seus próprios repositórios**, com o seu git, só enquanto a seção **Projetos** está aberta. Desliga ali mesmo.
+- **Seus limites do Antigravity**, só enquanto você usa o CLI: o WaveMascot roda `agy usage`, e o `agy` pergunta ao Google.
 
 O código está todo aqui, se quiser conferir.
 
@@ -252,7 +255,8 @@ Pelos [hooks](https://docs.claude.com/en/docs/claude-code/hooks) deles. O instal
 `~/.claude/settings.json` e, se você usa o Codex, ao `~/.codex/hooks.json` (com um backup antes, e sem mexer nas suas),
 e eles chamam o WaveMascot quando um chat termina, precisa de algo, um subagente termina ou chega a um limite. Ao
 desinstalar, só essas linhas e o complemento que anota os limites do seu plano são removidos. A Dynamic Island também lê os arquivos das sessões em `~/.claude/projects`
-e `~/.codex/sessions`.
+e `~/.codex/sessions`. Se você usa o CLI do Antigravity, o aviso é adicionado a `~/.gemini/config/hooks.json` e as sessões são
+lidas de `~/.gemini/antigravity-cli`.
 
 </details>
 

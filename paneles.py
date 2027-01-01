@@ -681,24 +681,28 @@ class Filas(TarjetaSuave):
 
 
 class Limites(TarjetaSuave):
-    """Lo usado del plan: la sesión de 5 horas y la semana, una columna cada una (y otras dos con Codex). Finita: entra
-    arriba de todo sin empujar el resto fuera de la ventana."""
+    """Lo usado del plan: la sesión de 5 horas y la semana, una columna cada una (y otras dos con Codex o
+    Antigravity; con los tres, en dos renglones). Finita: entra arriba de todo sin empujar el resto fuera de la ventana."""
 
+    POR_RENGLON, RENGLON = 4, 66
+    NOMBRES = {"claude": "Claude", "codex": "Codex", "agy": "agy"}  # cortos: tienen que entrar en la columna
     VIEJO = 1800  # pasados estos segundos sin una respuesta, dice de cuándo es
 
     def __init__(self, alto: int = 100):
         super().__init__(alto)
+        self.alto = alto
         self.datos: list[dict] = []
         self.hide()  # hasta que se sepan (con una clave de API no hay límites)
 
     def poner(self, datos: list[dict]) -> None:
         self.datos = datos
+        self.setFixedHeight(self.alto + self.RENGLON * (max(0, len(datos) - 1) // self.POR_RENGLON))
         self.setVisible(bool(datos))
         self.llegaron_datos()
 
     def nombre(self, d: dict) -> str:
-        if any(x["agente"] == "codex" for x in self.datos):  # más columnas: nombres cortos
-            return f"{d['agente'].capitalize()} · {t('Sesión') if d['tipo'] == 'sesion' else t('Semana')}"
+        if any(x["agente"] != "claude" for x in self.datos):  # más columnas: nombres cortos
+            return f"{self.NOMBRES[d['agente']]} · {t('Sesión') if d['tipo'] == 'sesion' else t('Semana')}"
         return t("Sesión actual") if d["tipo"] == "sesion" else t("Límite semanal")
 
     def renueva(self, d: dict, fm: QFontMetricsF, ancho: float) -> str:
@@ -714,9 +718,10 @@ class Limites(TarjetaSuave):
     def pintar(self, p: QPainter, r: QRectF) -> None:
         izquierda, aire = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), 28
         derecha = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        ancho = (r.width() - aire * (len(self.datos) - 1)) / max(1, len(self.datos))
+        columnas = max(1, min(self.POR_RENGLON, len(self.datos)))
+        ancho = (r.width() - aire * (columnas - 1)) / columnas
         for i, d in enumerate(self.datos):
-            c = QRectF(r.left() + i * (ancho + aire), r.top(), ancho, r.height())
+            c = QRectF(r.left() + i % columnas * (ancho + aire), r.top() + i // columnas * self.RENGLON, ancho, r.height())
             self.pintar_titulo(p, c.adjusted(0, 0, -52, 0), self.nombre(d))
             p.setFont(letra(15, QFont.Weight.DemiBold))
             p.setPen(QColor(C["texto"]))

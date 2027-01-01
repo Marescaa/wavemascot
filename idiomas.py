@@ -173,14 +173,14 @@ TEXTOS: dict[str, dict[str, str]] = {
         "tr": "Uygulamayı, kısayollarını ve yalnızca kendi hook'larını siler. Seninkiler olduğu gibi kalır.",
         "fr": "Supprime l'app, ses raccourcis et uniquement ses hooks. Les tiens restent comme ils étaient."},
     "¿Desinstalar WaveMascot?": {"en": "Uninstall WaveMascot?", "pt": "Desinstalar o WaveMascot?", "tr": "WaveMascot kaldırılsın mı?", "fr": "Désinstaller WaveMascot ?"},
-    "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code y Codex. Antes de tocar esos "
+    "Se borran la app, sus accesos, /wavemascot y solo sus hooks de Claude Code, Codex y Antigravity. Antes de tocar esos "
     "archivos se guarda una copia al lado (.bak).": {
-        "en": "This deletes the app, its shortcuts, /wavemascot and only its own hooks from Claude Code and Codex. "
+        "en": "This deletes the app, its shortcuts, /wavemascot and only its own hooks from Claude Code, Codex and Antigravity. "
               "Before changing those files, a copy is saved next to them (.bak).",
-        "pt": "Isso apaga o app, os atalhos, /wavemascot e só os hooks dele no Claude Code e no Codex. Antes de "
+        "pt": "Isso apaga o app, os atalhos, /wavemascot e só os hooks dele no Claude Code, no Codex e no Antigravity. Antes de "
               "mexer nesses arquivos, uma cópia é salva ao lado (.bak).",
-        "tr": "Uygulama, kısayolları, /wavemascot komutu ve yalnızca Claude Code ile Codex'teki kendi hook'ları silinir. Bu dosyalara dokunmadan önce yanlarına bir kopya (.bak) kaydedilir.",
-        "fr": "L'app, ses raccourcis, /wavemascot et uniquement ses hooks de Claude Code et Codex sont supprimés. Avant de modifier ces fichiers, une copie est enregistrée à côté (.bak)."},
+        "tr": "Uygulama, kısayolları, /wavemascot komutu ve yalnızca Claude Code, Codex ve Antigravity'deki kendi hook'ları silinir. Bu dosyalara dokunmadan önce yanlarına bir kopya (.bak) kaydedilir.",
+        "fr": "L'app, ses raccourcis, /wavemascot et uniquement ses hooks de Claude Code, Codex et Antigravity sont supprimés. Avant de modifier ces fichiers, une copie est enregistrée à côté (.bak)."},
     "Borrar también mis ajustes y estadísticas (~/.wavemascot)": {
         "en": "Also delete my settings and stats (~/.wavemascot)",
         "pt": "Apagar também minhas configurações e estatísticas (~/.wavemascot)",
@@ -1203,6 +1203,22 @@ TEXTOS: dict[str, dict[str, str]] = {
         "fr": "Marche tout seul : utilise les hooks de Claude Code"},
     "Claude Code": {"en": "Claude Code", "pt": "Claude Code", "tr": "Claude Code", "fr": "Claude Code"},
     "Codex": {"en": "Codex", "pt": "Codex", "tr": "Codex", "fr": "Codex"},
+    "Antigravity CLI": {"en": "Antigravity CLI", "pt": "Antigravity CLI", "tr": "Antigravity CLI", "fr": "Antigravity CLI"},
+    "Antigravity conectado ({ruta})": {"en": "Antigravity connected ({ruta})", "pt": "Antigravity conectado ({ruta})",
+        "tr": "Antigravity bağlandı ({ruta})",
+        "fr": "Antigravity connecté ({ruta})"},
+    "Antigravity ya estaba conectado": {"en": "Antigravity was already connected", "pt": "O Antigravity já estava conectado",
+        "tr": "Antigravity zaten bağlıydı",
+        "fr": "Antigravity était déjà connecté"},
+    "no se pudo conectar con Antigravity: {error}": {"en": "couldn't connect to Antigravity: {error}", "pt": "não foi possível conectar com o Antigravity: {error}",
+        "tr": "Antigravity'ye bağlanılamadı: {error}",
+        "fr": "impossible de se connecter à Antigravity : {error}"},
+    "no se pudieron quitar los hooks de Antigravity: {error}": {"en": "couldn't remove Antigravity's hooks: {error}", "pt": "não foi possível remover os hooks do Antigravity: {error}",
+        "tr": "Antigravity hook'ları kaldırılamadı: {error}",
+        "fr": "impossible de retirer les hooks d'Antigravity : {error}"},
+    "Conectado. Los permisos se contestan en la terminal.": {"en": "Connected. Permissions are answered in the terminal.", "pt": "Conectado. As permissões são respondidas no terminal.",
+        "tr": "Bağlı. İzinler terminalde yanıtlanır.",
+        "fr": "Connecté. Les autorisations se donnent dans le terminal."},
     "Cursor": {"en": "Cursor", "pt": "Cursor", "tr": "Cursor", "fr": "Cursor"},
     "Codex conectado ({ruta}): la próxima vez que lo abras escribí /hooks y aprobá los de WaveMascot": {"en": "Codex connected ({ruta}): next time you open it, type /hooks and approve WaveMascot's", "pt": "Codex conectado ({ruta}): na próxima vez que abrir, digite /hooks e aprove os do WaveMascot",
         "tr": "Codex bağlandı ({ruta}): bir sonraki açışında /hooks yaz ve WaveMascot'unkileri onayla",
@@ -1220,9 +1236,9 @@ TEXTOS: dict[str, dict[str, str]] = {
     "El de Claude Code, al pie: con un clic se abre la sección Uso.": {"en": "Claude Code's, at the bottom: click it to open the Usage section.", "pt": "O do Claude Code, no rodapé: com um clique abre a seção Uso.",
         "tr": "Claude Code'unki, altta: tıklayınca Kullanım bölümü açılır.",
         "fr": "Celle de Claude Code, en bas : un clic ouvre la section Utilisation."},
-    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí).": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there).", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá).",
-        "tr": "WaveMascot hiçbir verini hiçbir yere göndermez. İnterneti yalnızca iki şey için kullanır: GitHub'a son sürümü sormak (buradan kapatılır) ve sen Projeler'e bakarken depolarında git fetch çalıştırmak (oradan kapatılır).",
-        "fr": "WaveMascot n'envoie rien de personnel nulle part. Elle utilise Internet pour deux choses seulement : demander à GitHub quelle est la dernière version (se désactive ici) et, tant que tu regardes Projets, lancer un git fetch sur tes dépôts (se désactive là-bas)."},
+    "WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un git fetch de tus repos (se apaga ahí). Si usás Antigravity, cada tanto le pide sus límites a agy, que se los pregunta a Google.": {"en": "WaveMascot never sends your data anywhere. It uses the internet for just two things: asking GitHub which version is the latest (turn it off here) and, while you're looking at Projects, running git fetch on your repos (turn it off there). If you use Antigravity, now and then it asks agy for your limits, and agy asks Google.", "pt": "O WaveMascot não envia nada seu para lugar nenhum. Usa a internet só para duas coisas: perguntar ao GitHub qual é a última versão (desligue aqui) e, enquanto você olha Projetos, fazer um git fetch dos seus repositórios (desligue lá). Se você usa o Antigravity, de vez em quando pede os limites ao agy, que pergunta ao Google.",
+        "tr": "WaveMascot hiçbir verini hiçbir yere göndermez. İnterneti yalnızca iki şey için kullanır: GitHub'a son sürümü sormak (buradan kapatılır) ve sen Projeler'e bakarken depolarında git fetch çalıştırmak (oradan kapatılır). Antigravity kullanıyorsan arada bir limitlerini agy'ye sorar, agy de Google'a sorar.",
+        "fr": "WaveMascot n'envoie rien de personnel nulle part. Elle utilise Internet pour deux choses seulement : demander à GitHub quelle est la dernière version (se désactive ici) et, tant que tu regardes Projets, lancer un git fetch sur tes dépôts (se désactive là-bas). Si tu utilises Antigravity, elle demande de temps en temps tes limites à agy, qui les demande à Google."},
     "Falta un paso: abrí Codex, escribí /hooks y aprobá los de WaveMascot": {"en": "One step left: open Codex, type /hooks and approve WaveMascot's", "pt": "Falta um passo: abra o Codex, digite /hooks e aprove os do WaveMascot",
         "tr": "Bir adım kaldı: Codex'i aç, /hooks yaz ve WaveMascot'unkileri onayla",
         "fr": "Il reste une étape : ouvre Codex, tape /hooks et approuve ceux de WaveMascot"},
