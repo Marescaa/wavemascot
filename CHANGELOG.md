@@ -5,6 +5,10 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **WaveMascot in French**: pick it in Settings, under General.
+
 ### Changed
 
 - **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it

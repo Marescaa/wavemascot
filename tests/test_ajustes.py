@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
     from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
-    from PyQt6.QtGui import QFontMetricsF, QWheelEvent
+    from PyQt6.QtGui import QFontMetrics, QFontMetricsF, QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -175,6 +175,13 @@ class Ventana(unittest.TestCase):
         alto = ventana.franja.height()
         ventana.mostrar_franja(info)  # terminó otra búsqueda con el cartel a la vista
         self.assertEqual(ventana.franja.height(), alto)
+
+    def test_no_molestar_se_achica_si_no_entra(self):
+        boton, texto = self.ajustes.BotonNoMolestar(), "Ne pas déranger"
+        ancho = QFontMetrics(boton.letra_para(texto, 1000)).horizontalAdvance(texto)
+        self.assertEqual(boton.letra_para(texto, ancho).pixelSize(), 14)
+        self.assertLess(boton.letra_para(texto, ancho - 1).pixelSize(), 14)
+        self.assertEqual(boton.letra_para(texto, 1).pixelSize(), 11)  # más chica no: se corta
 
     def test_solo_la_isla_apaga_la_mascota(self):
         ventana = self.abrir(mascota=True, avisos_en="ambas")

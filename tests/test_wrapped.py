@@ -104,6 +104,21 @@ class Datos(Base):
         self.assertEqual((w.corto(18_147_532), w.fechas(LUNES), w.fechas(date(2026, 9, 28), corta=True)),
                          ("18.1 M", "December 21 to 27", "Sep 28 – Oct 4"))
 
+    def test_textos_en_frances(self):
+        w = self.w
+        self.idiomas.usar("fr")
+        self.assertEqual((w.fechas(date(2026, 6, 1)), w.fechas(date(2026, 5, 26))),
+                         ("Du 1er au 7 juin", "Du 26 mai au 1er juin"))
+        self.assertEqual(w.fechas(date(2026, 6, 29), corta=True), "29 juin – 5 juil.")  # no "29 – 5 jui"
+        self.assertEqual(w.comillas("Hola"), "«\u00a0Hola\u00a0»")
+        for tokens, unidad in ((1_000_000, "million"), (1_800_000, "million"), (2_000_000, "millions"), (18_000_000, "millions")):
+            with mock.patch.object(w, "numero", return_value=300) as numero:
+                foto = QImage(540, 960, QImage.Format.Format_RGB32)
+                p = QPainter(foto)
+                w.Historias(self.semana(tokens=tokens), {}).tokens(p, w.FIN, 1.0)
+                p.end()
+            self.assertEqual(numero.call_args.args[3], unidad, tokens)
+
 
 class Dibujo(Base):
     # Con la mascota prendida, con la isla y con la isla sin ojos.
@@ -127,7 +142,7 @@ class Dibujo(Base):
                  self.semana(tokens=950_400_000, anterior=1, pico=0,
                              proyectos=[("un-nombre-de-proyecto-larguisimo-que-no-entra", 9000.0)],
                              largo={"segundos": 10_799, "titulo": "palabra " * 60}))
-        for idioma in ("es", "en", "pt", "tr"):
+        for idioma in ("es", "en", "pt", "tr", "fr"):
             self.idiomas.usar(idioma)
             for d, config in [(d, config) for d in raras for config in self.VERSIONES]:
                 h = self.w.Historias(d, config)
@@ -150,7 +165,7 @@ class Dibujo(Base):
                 cortados.append((self.idiomas.actual(), texto))
             return real(fm, texto, modo, ancho)
         with mock.patch.object(self.w.QFontMetricsF, "elidedText", elidir):
-            for idioma in ("es", "en", "pt", "tr"):
+            for idioma in ("es", "en", "pt", "tr", "fr"):
                 self.idiomas.usar(idioma)
                 foto = QImage(540, 960, QImage.Format.Format_RGB32)
                 for config in self.VERSIONES:
@@ -247,7 +262,7 @@ class LaVentana(Base):
 
     def test_compartir_en_las_redes(self):
         for idioma, frase in (("es", "Mi semana con Claude"), ("en", "My week with Claude"), ("pt", "Minha semana com o Claude"),
-                              ("tr", "Claude ile haftam")):
+                              ("tr", "Claude ile haftam"), ("fr", "Ma semaine avec Claude")):
             self.idiomas.usar(idioma)
             v = self.abrir(self.semana())
             v.ir_a(len(v.h.lista) - 1)

@@ -298,7 +298,7 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
     for viejo in getattr(app, "traductores", []):
         app.removeTranslator(viejo)
     app.traductores = []
-    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR", "tr": "qtbase_tr"}.get(idioma)
+    archivo = {"es": "qtbase_es", "pt": "qtbase_pt_BR", "tr": "qtbase_tr", "fr": "qtbase_fr"}.get(idioma)
     traductor = QTranslator(app)
     if archivo and traductor.load(archivo, QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(traductor)
@@ -306,7 +306,8 @@ def traducir_qt(app: QApplication, idioma: str) -> None:
 
 
 def bandera(idioma: str, dpr: float) -> QPixmap:
-    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es), Brasil (pt) y Turquía (tr)."""
+    """Banderita de 22x15 dibujada a mano: Estados Unidos (en), Argentina (es), Brasil (pt), Turquía (tr)
+    y Francia (fr)."""
     ancho, alto = 22, 15
     lienzo = QPixmap(round(ancho * dpr), round(alto * dpr))
     lienzo.fill(Qt.GlobalColor.transparent)
@@ -343,6 +344,10 @@ def bandera(idioma: str, dpr: float) -> QPixmap:
         p.setBrush(QColor("#FFFFFF"))
         p.drawPolygon([QPointF(14.2 - (2.2 if k % 2 == 0 else 0.85) * math.cos(k * math.pi / 5),
                                alto / 2 - (2.2 if k % 2 == 0 else 0.85) * math.sin(k * math.pi / 5)) for k in range(10)])
+    elif idioma == "fr":
+        for franja, color in enumerate(("#0055A4", "#FFFFFF", "#EF4135")):
+            p.setBrush(QColor(color))
+            p.drawRect(QRectF(franja * ancho / 3, 0, ancho / 3 + 0.5, alto))
     else:
         p.setBrush(QColor("#009C3B"))
         p.drawRect(QRectF(0, 0, ancho, alto))
@@ -481,10 +486,17 @@ class BotonNoMolestar(QAbstractButton):
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(self.ALTO)
-        self.letra = fuente(13.5, QFont.Weight.DemiBold)
         self.prendido = Resorte(self, 0.0, 0.3, 0.86, al_paso=lambda _: self.update())
         self.brillo = Resorte(self, 0.0, 0.16, 1.0, al_paso=lambda _: self.update())
         self.toggled.connect(lambda v: self.prendido.ir_a(1.0 if v else 0.0))
+
+    def letra_para(self, texto: str, lugar: int) -> QFont:
+        """La de siempre o, si el texto no entra (en francés), una apenas más chica."""
+        for px in (13.5, 13, 12, 11):
+            letra = fuente(px, QFont.Weight.DemiBold)
+            if QFontMetrics(letra).horizontalAdvance(texto) <= lugar:
+                break
+        return letra
 
     def marcar(self, prendido: bool) -> None:
         """Refleja lo guardado (lo pudo cambiar el ícono o la compañera), sin avisar que cambió."""
@@ -517,10 +529,11 @@ class BotonNoMolestar(QAbstractButton):
         luna.addEllipse(centro, radio, radio)
         hueco.addEllipse(centro + QPointF(radio * 0.55, -radio * 0.45), radio * 0.85, radio * 0.85)
         p.fillPath(luna.subtracted(hueco), mezcla(C["suave"], "#FFF9F4", k))
-        p.setFont(self.letra)
+        texto, lugar = t("No molestar"), int(caja.width() - 84)
+        p.setFont(self.letra_para(texto, lugar))
         p.setPen(tinta)
         p.drawText(caja.adjusted(40, 0, -44, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                   p.fontMetrics().elidedText(t("No molestar"), Qt.TextElideMode.ElideRight, int(caja.width() - 84)))
+                   p.fontMetrics().elidedText(texto, Qt.TextElideMode.ElideRight, lugar))
         # un interruptor chiquito a la derecha: se ve de un vistazo si está puesto
         pista = QRectF(caja.right() - 38, caja.center().y() - 8, 28, 16)
         p.setPen(Qt.PenStyle.NoPen)
