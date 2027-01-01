@@ -17,6 +17,8 @@ and the project uses [semantic versioning](https://semver.org/).
   without a line for the installer, used to be installed unchecked.
 - On Windows, the island no longer disappears when something is full screen on another monitor, like a remote desktop
   ([#53](https://github.com/Marescaa/wavemascot/issues/53)).
+- **The log no longer keeps the text of your messages, the answers, commands or chat titles**: it says which tool asked
+  for permission and how long each summary was.
 
 ## [1.5.1] - 2026-12-30
 

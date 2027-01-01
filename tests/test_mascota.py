@@ -102,6 +102,28 @@ class RenovacionDelLimite(unittest.TestCase):
         m.RENOVACION.unlink()
 
 
+class Log(unittest.TestCase):
+    def test_no_guarda_lo_que_escribiste_ni_el_comando(self):
+        """El log se pega en los reportes de errores: dice qué pasó, no de qué hablabas."""
+        eventos = [{"hook_event_name": "PermissionRequest", "tool_name": "Bash",
+                    "tool_input": {"command": "deploy --clave SECRETO"}},
+                   {"hook_event_name": "UserPromptSubmit", "prompt": "SECRETO"},
+                   {"hook_event_name": "Stop", "last_assistant_message": "SECRETO"}]
+        for evento in eventos:
+            with self.subTest(evento=evento["hook_event_name"]), \
+                    mock.patch.object(m, "leer_evento", return_value={**evento, "session_title": "SECRETO"}), \
+                    mock.patch.object(m, "cargar_config", return_value=m.CONFIG_DEFECTO), \
+                    mock.patch.object(m, "lanzar_ventana"), mock.patch.object(m, "responder_permiso"), \
+                    mock.patch.object(m.ventanas, "ventana_anfitriona", return_value=0), \
+                    mock.patch("pedidos.isla_viva", return_value=False), \
+                    mock.patch.object(m, "log") as log, \
+                    mock.patch.object(m.sys, "argv", ["mascota.py", "--forzar"]):
+                m.main()
+            texto = "\n".join(str(llamada.args[0]) for llamada in log.call_args_list)
+            self.assertIn(f"evento={evento['hook_event_name']} agente=claude estado=", texto)
+            self.assertNotIn("SECRETO", texto)
+
+
 class SinTelegram(unittest.TestCase):
     def test_la_llave_de_antes_no_se_arrastra(self):
         """Los avisos a Telegram se sacaron en la 1.5.0: al leer una config vieja, su llave se olvida."""

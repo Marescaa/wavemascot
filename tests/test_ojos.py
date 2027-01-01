@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
@@ -150,6 +151,26 @@ class OpcionesDeLaIsla(unittest.TestCase):
         isla["esconder_sin_chats"] = False
         b.ultima_chat = 0.0
         self.assertFalse(b.sin_chats())  # con la opción apagada está siempre
+
+    def test_el_log_no_guarda_el_titulo_del_chat(self):
+        with mock.patch.object(barra.m, "log") as log:
+            self.barra.mostrar_aviso({"estado": "listo", "titulo": "SECRETO", "detalle": "SECRETO", "segundos": 5.0})
+        texto = "\n".join(str(llamada.args[0]) for llamada in log.call_args_list)
+        self.assertIn("aviso a la vista: listo", texto)
+        self.assertNotIn("SECRETO", texto)
+
+    def test_el_log_no_guarda_la_etiqueta_del_permiso(self):
+        import pedidos
+        etiqueta = pedidos.etiqueta("PowerShell", {"command": "$clave='SECRETO'; deploy"})
+        self.assertIn("SECRETO", etiqueta)  # si no, la prueba no mira nada
+        pedido = {"clave": "k", "herramienta": "PowerShell", "etiqueta": etiqueta, "detalle": "SECRETO"}
+        with mock.patch.object(barra.m, "log") as log, mock.patch.object(pedidos, "contestar"):
+            self.barra.mostrar_pedido(pedido)
+            self.barra.decidir("deny")
+        texto = "\n".join(str(llamada.args[0]) for llamada in log.call_args_list)
+        self.assertIn("pedido de permiso a la vista: PowerShell", texto)
+        self.assertIn("permiso deny: PowerShell", texto)
+        self.assertNotIn("SECRETO", texto)
 
     def test_pastilla(self):
         b, isla = self.barra, self.barra.config["barra"]
