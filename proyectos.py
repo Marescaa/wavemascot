@@ -812,7 +812,7 @@ class Proyectos(QWidget):
         arriba.addWidget(self.sincro)
         caja.addLayout(arriba)
         self.sin_subir = paneles.Cifra("Commits sin subir")
-        self.cambios = paneles.Cifra("Archivos sin commitear")
+        self.cambios = paneles.Cifra("Archivos sin commit")
         self.limpiar = paneles.Cifra("Ramas para limpiar")
         self.limpiar.setToolTip(t("Ramas que ya están enteras en la principal y no tienen carpeta: se pueden borrar"))
         caja.addLayout(paneles.columnas(self.sin_subir, self.cambios, self.limpiar))

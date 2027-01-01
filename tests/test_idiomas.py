@@ -139,6 +139,12 @@ class Traducciones(unittest.TestCase):
         finally:
             idiomas.usar(idiomas.POR_DEFECTO)
 
+    def test_rotulo(self):
+        self.addCleanup(idiomas.usar, idiomas.POR_DEFECTO)
+        for idioma, esperado in (("es", "Color: Azul"), ("fr", "Color\u00a0: Azul")):
+            idiomas.usar(idioma)
+            self.assertEqual(idiomas.rotulo("Color", "Azul"), esperado)
+
     def test_unidades(self):
         self.addCleanup(idiomas.usar, idiomas.POR_DEFECTO)
         for idioma, esperado in (("en", ["45 s", "5 min", "2 h 05", "3 d 4 h"]),

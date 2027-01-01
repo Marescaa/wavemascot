@@ -28,6 +28,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import idiomas
+
 ACTIVA = 30 * 60          # una sesión sin cambios en su transcript por más de esto ya no se muestra
 COLGADA = 15 * 60         # "trabajando" pero sin escribir nada en este tiempo: se cortó (se cerró la terminal)
 HERRAMIENTA_LARGA = 2 * 3600  # una herramienta sin terminar puede tardar esto sin que el turno se dé por cortado
@@ -718,8 +720,8 @@ def formato_tokens(n: int) -> str:
     if n < 1000:
         return str(n)
     if n < 999_950:  # 999 950 ya se redondea a 1000 k: mejor "1.00 M"
-        return f"{n / 1000:.1f} k".replace(".0 k", " k")
-    return f"{n / 1_000_000:.2f} M"
+        return idiomas.decimales(f"{n / 1000:.1f} k".replace(".0 k", " k"))
+    return idiomas.decimales(f"{n / 1_000_000:.2f} M")
 
 
 def ultima_actividad(sesiones: list[dict], antes: float, ahora: float) -> float:

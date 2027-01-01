@@ -35,6 +35,16 @@ def unidades(tiempo: str) -> str:
     propias = UNIDADES.get(_actual)
     return re.sub(r"(?<=\d )(d|h|min|s)\b", lambda u: propias[u[0]], tiempo) if propias else tiempo
 
+
+def decimales(numero: str) -> str:
+    """"18.1" con el separador del idioma elegido: punto en inglés, coma en los demás."""
+    return numero if _actual == "en" else numero.replace(".", ",")
+
+
+def rotulo(nombre: str, valor: str) -> str:
+    """"Color: Terracota" (en francés, con un espacio duro antes de los dos puntos)."""
+    return f"{nombre}\u00a0: {valor}" if _actual == "fr" else f"{nombre}: {valor}"
+
 TEXTOS: dict[str, dict[str, str]] = {
     # --- ajustes por módulo (núcleo, Herramienta, Mascota) ---------------------------------
     "Avanzado": {"en": "Advanced", "pt": "Avançado", "tr": "Gelişmiş", "fr": "Avancé"},
@@ -944,16 +954,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pt": 'Em dia',
         "tr": "Güncel",
         "fr": "À jour"},
-    'Archivos sin commitear': {
+    'Archivos sin commit': {
         "en": 'Uncommitted files',
         "pt": 'Arquivos sem commit',
-        "tr": "Commit edilmemiş dosyalar",
-        "fr": "Fichiers non commités"},
+        "tr": "Commit'siz dosyalar",
+        "fr": "Fichiers à commiter"},
     'Commits sin subir': {
         "en": 'Unpushed commits',
         "pt": 'Commits sem enviar',
-        "tr": "Gönderilmemiş commit'ler",
-        "fr": "Commits non envoyés"},
+        "tr": "Bekleyen commit'ler",
+        "fr": "Commits à envoyer"},
     'Ramas para limpiar': {
         "en": 'Branches to clean up',
         "pt": 'Branches para limpar',

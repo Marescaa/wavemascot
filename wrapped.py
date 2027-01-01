@@ -197,8 +197,7 @@ def comillas(texto: str) -> str:
 
 
 def decimal(x: float, cuantos: int = 1) -> str:
-    texto = f"{x:.{cuantos}f}"
-    return texto if idiomas.actual() == "en" else texto.replace(".", ",")
+    return idiomas.decimales(f"{x:.{cuantos}f}")
 
 
 def corto(tokens: float) -> str:
@@ -975,13 +974,13 @@ class Historias:
         """La historia en una frase, para los lectores de pantalla."""
         d, nombre = self.d, self.lista[i]
         return {"portada": lambda: f"{t('Tu semana con Claude')}. {fechas(d['lunes'])}",
-                "horas": lambda: f"{t('Claude trabajó para vos')}: {lapso(d['trabajo'])}",
+                "horas": lambda: idiomas.rotulo(t("Claude trabajó para vos"), lapso(d["trabajo"])),
                 "tokens": lambda: f"{t('Gastaste')} {corto(d['tokens'])} {comparar(d)}",
-                "pico": lambda: f"{t('Tu hora pico')}: {d['pico']}:00",
-                "modelo": lambda: f"{t('Tu compañero de la semana')}: {d['modelos'][0][0]}",
-                "proyecto": lambda: f"{t('Tu proyecto de la semana')}: {d['proyectos'][0][0]}",
-                "largo": lambda: f"{t('Tu pedido más largo')}: {lapso(d['largo']['segundos'])}",
-                "resumen": lambda: f"{t('Mi semana con Claude')}. {t('Guardar imagen')}: Enter"}[nombre]()
+                "pico": lambda: idiomas.rotulo(t("Tu hora pico"), f"{d['pico']}:00"),
+                "modelo": lambda: idiomas.rotulo(t("Tu compañero de la semana"), d["modelos"][0][0]),
+                "proyecto": lambda: idiomas.rotulo(t("Tu proyecto de la semana"), d["proyectos"][0][0]),
+                "largo": lambda: idiomas.rotulo(t("Tu pedido más largo"), lapso(d["largo"]["segundos"])),
+                "resumen": lambda: f"{t('Mi semana con Claude')}. " + idiomas.rotulo(t("Guardar imagen"), "Enter")}[nombre]()
 
 
 # --- la ventana ------------------------------------------------------------------------

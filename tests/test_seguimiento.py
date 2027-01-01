@@ -382,6 +382,10 @@ class Robustez(unittest.TestCase):
         self.assertEqual(s.formato_tokens(999), "999")
         self.assertEqual(s.formato_tokens(1500), "1.5 k")
         self.assertEqual(s.formato_tokens(999_950), "1.00 M")
+        self.addCleanup(s.idiomas.usar, s.idiomas.actual())
+        for idioma in s.idiomas.IDIOMAS:  # igual que en "Tu semana": coma, menos en inglés
+            s.idiomas.usar(idioma)
+            self.assertEqual(s.formato_tokens(1500), "1.5 k" if idioma == "en" else "1,5 k")
 
 
 class SinChats(unittest.TestCase):

@@ -256,7 +256,7 @@ class Ventana(unittest.TestCase):
             return ventana.pastilla.preparar().texto_chica()
 
         for muestra, texto in (("falta", "~1:20"), ("lleva", "Pensando 2:40"), ("tareas", "2/5 tareas"),
-                               ("herramienta", "Edit"), ("tokens", "48.2 k tokens")):
+                               ("herramienta", "Edit"), ("tokens", "48,2 k tokens")):
             ventana.isla["muestra"].elegido.emit(muestra)
             principal, resto = textos()
             if muestra == "tokens":  # con una letra más ancha (sin las de Windows) la isla lo recorta
