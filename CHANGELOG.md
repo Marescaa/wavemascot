@@ -15,6 +15,8 @@ and the project uses [semantic versioning](https://semver.org/).
 - "Update now" no longer gets cut off on that card.
 - **Updates on Windows are only installed if their checksum is there and matches**: a release without `SHA256SUMS.txt`, or
   without a line for the installer, used to be installed unchecked.
+- On Windows, the island no longer disappears when something is full screen on another monitor, like a remote desktop
+  ([#53](https://github.com/Marescaa/wavemascot/issues/53)).
 
 ## [1.5.1] - 2026-12-30
 
