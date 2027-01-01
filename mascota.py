@@ -2469,8 +2469,11 @@ def main() -> int:
         }
         if estado == "limite":  # la compañera duerme hasta que se renueve el límite
             aviso["despertar"] = reinicio
-        log(f"evento={nombre} estado={estado} mensaje={aviso['mensaje']!r} resumen={aviso['resumen'][:60]!r} "
-            f"meta={aviso['meta']!r} aspecto={'-'.join(v for v in aviso['aspecto'].values() if isinstance(v, str))} "
+        # Ni el resumen ni el título del chat: son texto tuyo (o un comando, quizás con una clave) y el log se pega en
+        # los reportes de errores.
+        log(f"evento={nombre} agente={agente} estado={estado} mensaje={aviso['mensaje']!r} "
+            f"resumen={len(aviso['resumen'])} caracteres duración={datos[0] or 'no'} "
+            f"aspecto={'-'.join(v for v in aviso['aspecto'].values() if isinstance(v, str))} "
             f"modo={aviso['modo']} tema={aviso['tema']} sonido={sonido or 'no'}"
             + (f" (silencioso: {motivo})" if silencioso else ""))
         if nombre == "PermissionRequest":  # (con --forzar la mascota apagada tampoco sale)
