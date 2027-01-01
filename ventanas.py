@@ -42,6 +42,7 @@ if ES_WINDOWS:
     u32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
     u32.MonitorFromWindow.restype = wintypes.HMONITOR
     u32.IsZoomed.argtypes = (wintypes.HWND,)
+    u32.GetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int)
     u32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
                                  ctypes.c_int, wintypes.UINT)
     k32.GetConsoleWindow.restype = wintypes.HWND
@@ -167,12 +168,15 @@ def tiene_el_foco(hwnd: int) -> bool:
     return raiz == hwnd or activa == hwnd or pid_de_ventana(raiz) == pid_de_ventana(hwnd)
 
 
-def pantalla_completa(maximizada_no_cuenta: bool = False) -> bool:
+def pantalla_completa(maximizada_no_cuenta: bool = False, donde_esta: int = 0) -> bool:
     """Hay un juego, video o presentación en pantalla completa (o Windows pide silencio).
 
     maximizada_no_cuenta: con la barra de tareas escondida, una ventana maximizada también tapa el monitor
     entero. Para la barra de sesiones eso no es pantalla completa: se la distingue porque la maximizada se
-    pasa unos píxeles del monitor (su marco invisible) y la de pantalla completa calza justo."""
+    pasa unos píxeles del monitor (su marco invisible) y la de pantalla completa calza justo.
+
+    donde_esta: (Windows) una ventana nuestra: solo cuenta lo que tapa el monitor donde está ella. Así la isla
+    no se esconde por un escritorio remoto o un video a pantalla completa en otro monitor."""
     if ES_MAC:
         return _seguro(_pantalla_completa_mac, False)
     if ES_LINUX:
@@ -180,25 +184,48 @@ def pantalla_completa(maximizada_no_cuenta: bool = False) -> bool:
     if not ES_WINDOWS:
         return False
     estado = ctypes.c_int(0)
+    if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(estado)) != 0:
+        estado.value = 0
     # QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE, QUNS_APP
-    if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(estado)) == 0 and estado.value in (2, 3, 4, 7):
+    silencio = estado.value in (2, 3, 4, 7)
+    if silencio and (not donde_esta or estado.value == 4):  # el modo presentación lo prende uno: vale para todo
         return True
     activa = ventana_activa()
-    if not activa:
-        return False
+    candidatas = [activa] if activa else []
+    if silencio:
+        # Windows no dice en qué monitor, y la de pantalla completa puede no ser la activa: se las mira a todas.
+        candidatas += [hwnd for hwnd, _ in ventanas_principales() if hwnd != activa and not _es_capa(hwnd)]
+    completas = [hwnd for hwnd in candidatas if _tapa_monitor(hwnd, hwnd, maximizada_no_cuenta)]
+    if not completas:
+        return silencio  # no se encontró cuál es: se le cree a Windows
+    return not donde_esta or any(_tapa_monitor(hwnd, donde_esta, maximizada_no_cuenta) for hwnd in completas)
+
+
+def _tapa_monitor(hwnd: int, donde_esta: int, maximizada_no_cuenta: bool) -> bool:
+    """¿La ventana tapa entero el monitor donde está la otra (o ella misma)?"""
     clase = ctypes.create_unicode_buffer(64)
-    u32.GetClassNameW(activa, clase, 64)
+    u32.GetClassNameW(hwnd, clase, 64)
     if clase.value in ("Progman", "WorkerW", "Shell_TrayWnd"):  # el escritorio no cuenta
         return False
     ventana, info = wintypes.RECT(), MONITORINFO()
     info.cbSize = ctypes.sizeof(info)
-    u32.GetWindowRect(activa, ctypes.byref(ventana))
-    u32.GetMonitorInfoW(u32.MonitorFromWindow(activa, 2), ctypes.byref(info))
+    u32.GetWindowRect(hwnd, ctypes.byref(ventana))
+    u32.GetMonitorInfoW(u32.MonitorFromWindow(donde_esta, 2), ctypes.byref(info))
     m = info.rcMonitor
-    if maximizada_no_cuenta and u32.IsZoomed(activa) and (ventana.left < m.left or ventana.top < m.top):
+    if maximizada_no_cuenta and u32.IsZoomed(hwnd) and (ventana.left < m.left or ventana.top < m.top):
         return False
     return (ventana.left <= m.left and ventana.top <= m.top and ventana.right >= m.right
             and ventana.bottom >= m.bottom)
+
+
+def _es_capa(hwnd: int) -> bool:
+    """Una ventana "visible" que no se ve o no es una app: las capas de las placas de video, que ocupan todo el
+    monitor y dejan pasar el mouse, y las que Windows tiene ocultas (apps suspendidas, otros escritorios)."""
+    if u32.GetWindowLongW(hwnd, -20) & (0x20 | 0x80):  # GWL_EXSTYLE: WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW
+        return True
+    oculta = wintypes.DWORD(0)
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(hwnd), 14, ctypes.byref(oculta), 4)  # DWMWA_CLOAKED
+    return bool(oculta.value)
 
 
 class _ACENTO(ctypes.Structure):
