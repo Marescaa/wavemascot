@@ -5,8 +5,13 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **WaveMascot in French**: pick it in Settings, under General.
+
 ### Changed
 
+- **The language picker takes one row**: it shows your language, and the rest open right below it.
 - **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
   downloads.
 
@@ -17,6 +22,8 @@ and the project uses [semantic versioning](https://semver.org/).
   without a line for the installer, used to be installed unchecked.
 - On Windows, the island no longer disappears when something is full screen on another monitor, like a remote desktop
   ([#53](https://github.com/Marescaa/wavemascot/issues/53)).
+- Token counts use a decimal comma in every language but English, as in your weekly recap.
+- Titles in Projects no longer get cut off in a narrow window in Spanish, Turkish and French.
 - **The log no longer keeps the text of your messages, the answers, commands or chat titles**: it says which tool asked
   for permission and how long each summary was.
 
