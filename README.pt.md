@@ -137,7 +137,7 @@ essa publicação, sem guardar o que lê. No Mac e no Linux ela fica copiada e v
 
 O que falta é o que esses programas não contam a outros apps. O Codex pede para aprovar o WaveMascot uma vez, com
 `/hooks`; o Cursor roda sozinho os hooks do Claude Code, então não há nada para configurar. Do Antigravity
-funciona o CLI (`agy`), não o IDE. Em Uso, os tokens são só os
+funciona o CLI (`agy`), não o IDE, e os avisos de permissão dele precisam da Dynamic Island ligada. Em Uso, os tokens são só os
 do Claude Code.
 
 ## Instalação
@@ -211,7 +211,7 @@ da ilha, ou digite **`/wavemascot`** no Claude Code. Tudo é salvo sozinho.
 | **Não perturbe** | Silencia todos os avisos até você desligar |
 | Avisos | Quem avisa (mascote, ilha ou os dois), volume e, por evento: tela e som. Em Avançado, quanto espera uma permissão |
 | Dynamic Island | Mostrar e, em três abas, a aparência (vidro ou lisa, com cinco cores por tema), o que mostra e como se comporta |
-| Uso | Os limites de sessão e de semana dos seus planos do Claude e do Codex. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
+| Uso | Os limites de sessão e de semana dos seus planos do Claude, do Codex e do Antigravity. Tokens de 5 horas a 6 meses: curva, modelos, projetos, tempo trabalhado e cache |
 | Projetos | Seus repositórios: branches, worktrees e o que falta enviar. Dá para desligar |
 | Mascote | Mostrar ou não, o estilo, a cor e o canto |
 | Geral | Idioma, tema, abrir ao iniciar, a que está conectado, atualizações, desinstalar |

@@ -10,6 +10,7 @@ Codex later, click **Connect** in **Settings → General**.
 
 **With the Antigravity CLI** (`agy`, not the Antigravity IDE) there's nothing else to do: the installer adds one entry to
 `~/.gemini/config/hooks.json`. If you install it later, click **Connect** in the same place.
+Keep the Dynamic Island on: it's what notices when `agy` is waiting for your permission.
 
 ## Windows
 

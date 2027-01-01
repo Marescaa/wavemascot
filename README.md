@@ -136,7 +136,7 @@ that post, without saving what it reads. On Mac and Linux it's copied, and you p
 
 The gaps are things those programs don't tell other apps. Codex asks you to approve WaveMascot once, with `/hooks`; 
 Cursor runs Claude Code's hooks on its own, so there's nothing to set up. For Antigravity it's the CLI
-(`agy`), not the Antigravity IDE. In Usage, the tokens are Claude Code's only.
+(`agy`), not the Antigravity IDE, and its permission alerts need the Dynamic Island on. In Usage, the tokens are Claude Code's only.
 
 ## Install
 
