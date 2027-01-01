@@ -165,6 +165,8 @@ def abrir() -> None:
 
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
          "diciembre")
+# Con tres letras, en francés junio y julio serían iguales ("jui").
+MESES_CORTOS = {"fr": ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")}
 FRANJAS = ((5, "Trasnochás: a esta hora solo quedan vos y Claude."),
            (9, "Arrancás temprano: antes del primer café ya hay algo andando."),
            (13, "Sos del turno mañana: lo importante sale antes de almorzar."),
@@ -176,19 +178,26 @@ FRANJAS = ((5, "Trasnochás: a esta hora solo quedan vos y Claude."),
 def fechas(lunes: date, corta: bool = False) -> str:
     domingo = lunes + timedelta(days=6)
     mes, mes2 = t(MESES[lunes.month - 1]), t(MESES[domingo.month - 1])
+    a, b = ("1er" if x.day == 1 and idiomas.actual() == "fr" else x.day for x in (lunes, domingo))
     if corta:
-        mes, mes2 = mes[:3], mes2[:3]
+        cortos = MESES_CORTOS.get(idiomas.actual())
+        mes, mes2 = (cortos[lunes.month - 1], cortos[domingo.month - 1]) if cortos else (mes[:3], mes2[:3])
         if mes == mes2:
-            return t("{a} – {b} {mes}", a=lunes.day, b=domingo.day, mes=mes)
-        return t("{a} {mes} – {b} {mes2}", a=lunes.day, b=domingo.day, mes=mes, mes2=mes2)
+            return t("{a} – {b} {mes}", a=a, b=b, mes=mes)
+        return t("{a} {mes} – {b} {mes2}", a=a, b=b, mes=mes, mes2=mes2)
     if mes == mes2:
-        return t("Del {a} al {b} de {mes}", a=lunes.day, b=domingo.day, mes=mes)
-    return t("Del {a} de {mes} al {b} de {mes2}", a=lunes.day, b=domingo.day, mes=mes, mes2=mes2)
+        return t("Del {a} al {b} de {mes}", a=a, b=b, mes=mes)
+    return t("Del {a} de {mes} al {b} de {mes2}", a=a, b=b, mes=mes, mes2=mes2)
+
+
+def comillas(texto: str) -> str:
+    """Con las comillas de cada idioma (en francés, con un espacio duro adentro)."""
+    abre, cierra = {"es": ("«", "»"), "fr": ("«\u00a0", "\u00a0»")}.get(idiomas.actual(), ("“", "”"))
+    return f"{abre}{texto}{cierra}"
 
 
 def decimal(x: float, cuantos: int = 1) -> str:
-    texto = f"{x:.{cuantos}f}"
-    return texto if idiomas.actual() == "en" else texto.replace(".", ",")
+    return idiomas.decimales(f"{x:.{cuantos}f}")
 
 
 def corto(tokens: float) -> str:
@@ -693,7 +702,8 @@ class Historias:
             k = paso(e, .15, 1.0)
             if d["tokens"] >= 999_500:
                 final, vivo = decimal(d["tokens"] / 1e6), decimal(d["tokens"] / 1e6 * k)
-                unidad = t("millón") if final in ("1,0", "1.0") else t("millones")
+                uno = final in ("1,0", "1.0") or idiomas.actual() == "fr" and final.startswith("1,")  # "1,8 million"
+                unidad = t("millón") if uno else t("millones")
             else:
                 final, vivo, unidad = str(round(d["tokens"] / 1000)), str(round(d["tokens"] / 1000 * k)), t("mil")
             self.debajo(p, e, numero(p, 168, vivo, unidad, 150, final) + 28, comparar(d))
@@ -833,7 +843,7 @@ class Historias:
             if largo["titulo"] and self.wave:
                 y = self.debajo(p, e, y + 28, t("en un solo pedido, en el chat"))
                 self.aparecer(p, e, .6)
-                escribir(p, MARGEN, y + 4, ANCHO - 2 * MARGEN, f"«{largo['titulo']}»" if idiomas.actual() == "es" else f"“{largo['titulo']}”", 30, SEMI, renglones=2)
+                escribir(p, MARGEN, y + 4, ANCHO - 2 * MARGEN, comillas(largo["titulo"]), 30, SEMI, renglones=2)
                 p.restore()
             else:
                 self.debajo(p, e, y + 28, t("en un solo pedido."))
@@ -964,13 +974,13 @@ class Historias:
         """La historia en una frase, para los lectores de pantalla."""
         d, nombre = self.d, self.lista[i]
         return {"portada": lambda: f"{t('Tu semana con Claude')}. {fechas(d['lunes'])}",
-                "horas": lambda: f"{t('Claude trabajó para vos')}: {lapso(d['trabajo'])}",
+                "horas": lambda: idiomas.rotulo(t("Claude trabajó para vos"), lapso(d["trabajo"])),
                 "tokens": lambda: f"{t('Gastaste')} {corto(d['tokens'])} {comparar(d)}",
-                "pico": lambda: f"{t('Tu hora pico')}: {d['pico']}:00",
-                "modelo": lambda: f"{t('Tu compañero de la semana')}: {d['modelos'][0][0]}",
-                "proyecto": lambda: f"{t('Tu proyecto de la semana')}: {d['proyectos'][0][0]}",
-                "largo": lambda: f"{t('Tu pedido más largo')}: {lapso(d['largo']['segundos'])}",
-                "resumen": lambda: f"{t('Mi semana con Claude')}. {t('Guardar imagen')}: Enter"}[nombre]()
+                "pico": lambda: idiomas.rotulo(t("Tu hora pico"), f"{d['pico']}:00"),
+                "modelo": lambda: idiomas.rotulo(t("Tu compañero de la semana"), d["modelos"][0][0]),
+                "proyecto": lambda: idiomas.rotulo(t("Tu proyecto de la semana"), d["proyectos"][0][0]),
+                "largo": lambda: idiomas.rotulo(t("Tu pedido más largo"), lapso(d["largo"]["segundos"])),
+                "resumen": lambda: f"{t('Mi semana con Claude')}. " + idiomas.rotulo(t("Guardar imagen"), "Enter")}[nombre]()
 
 
 # --- la ventana ------------------------------------------------------------------------

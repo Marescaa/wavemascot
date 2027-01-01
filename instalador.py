@@ -1125,7 +1125,7 @@ def dialogo_linux(texto: str, titulo: str, pregunta: bool) -> bool:
         if not pregunta:
             return True
         try:
-            return input(t("[S/n] ")).strip().lower()[:1] in ("", "s", "y", "e")
+            return input(t("[S/n] ")).strip().lower()[:1] in ("", "s", "y", "e", "o")
         except EOFError:
             return False
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):

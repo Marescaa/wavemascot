@@ -5,8 +5,13 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **WaveMascot in French**: pick it in Settings, under General.
+
 ### Changed
 
+- **The language picker takes one row**: it shows your language, and the rest open right below it.
 - **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
   downloads.
 
@@ -15,6 +20,8 @@ and the project uses [semantic versioning](https://semver.org/).
 - "Update now" no longer gets cut off on that card.
 - **Updates on Windows are only installed if their checksum is there and matches**: a release without `SHA256SUMS.txt`, or
   without a line for the installer, used to be installed unchecked.
+- Token counts use a decimal comma in every language but English, as in your weekly recap.
+- Titles in Projects no longer get cut off in a narrow window in Spanish, Turkish and French.
 - **The log no longer keeps the text of your messages, the answers, commands or chat titles**: it says which tool asked
   for permission and how long each summary was.
 
