@@ -8,10 +8,11 @@ and the project uses [semantic versioning](https://semver.org/).
 ### Added
 
 - **WaveMascot in French**: pick it in Settings, under General.
-- **Antigravity CLI (`agy`, not the Antigravity IDE)**: its sessions on the island, with tokens, time left and sub-agents, your plan's limits, and an
+- **Antigravity CLI (`agy`, not the Antigravity IDE)**: its sessions on the island, with tokens, time left and sub-agents, and an
   alert when it finishes, fails or waits for your permission. The installer connects it if you have it; if you install it later, **Settings → General → Connect**.
   Permissions are still answered in the terminal, and their alerts need the Dynamic Island on.
-  Your limits come from `agy`, which asks Google: you can turn that off in **Settings → General**.
+- **Your Antigravity limits, if you want them**: off by default, because `agy` asks Google for them. Turn them on in
+  **Settings → General**, with the Dynamic Island on.
 
 ### Changed
 

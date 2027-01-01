@@ -240,8 +240,8 @@ Ele usa a internet só para estas coisas:
 
 - **Perguntar ao GitHub qual é a última versão**, mais ou menos uma vez por dia. Dá para desligar em **Configurações → Geral**.
 - **Um `git fetch` dos seus próprios repositórios**, com o seu git, só enquanto a seção **Projetos** está aberta. Desliga ali mesmo.
-- **Seus limites do Antigravity**, só enquanto você usa o CLI: o WaveMascot roda `agy usage`, e o `agy` pergunta ao Google. Dá
-  para desligar em **Configurações → Geral**.
+- **Seus limites do Antigravity**, só se você ligar em **Configurações → Geral** e enquanto usa o CLI: o WaveMascot roda
+  `agy usage`, e o `agy` pergunta ao Google.
 
 O código está todo aqui, se quiser conferir.
 
@@ -313,8 +313,8 @@ foco, evento desligado…). Ícone do Wave → **Testar aviso** força um. Mais 
 <br>
 
 Eles aparecem depois da primeira resposta do Claude em um chat **novo**: os que já estavam abertos ao instalar ou atualizar não
-contam. Também é preciso um Claude Code recente. Os do Codex vêm dos seus chats da última semana. O Cursor não os guarda no seu
-computador.
+contam. Também é preciso um Claude Code recente. Os do Codex vêm dos seus chats da última semana. Os do Antigravity vêm
+desligados: ligue em **Configurações → Geral**, com a ilha ligada. O Cursor não os guarda no seu computador.
 
 </details>
 

@@ -182,8 +182,9 @@ CONFIG_DEFECTO = {
     "uso": {"lapso": "hoy", "avisar_semana": True},
     # La sección Proyectos: apagada no lee tus repos ni les hace git fetch.
     "proyectos": {"activo": True},
-    # Preguntarle los límites a agy, que se los pregunta a Google (limites.py). Apagado, tampoco se muestran.
-    "antigravity": {"limites": True},
+    # Preguntarle los límites a agy, que se los pregunta a Google (limites.py): por eso viene apagado, y así tampoco
+    # se muestran.
+    "antigravity": {"limites": False},
 }
 CANAL = "wavemascot-" + re.sub(r"\W", "", os.environ.get("USERNAME") or os.environ.get("USER") or "yo")
 

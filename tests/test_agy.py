@@ -254,13 +254,13 @@ class LosLimites(ConCarpeta):
 
     def test_se_guardan_los_del_grupo_mas_usado(self):
         salida = json.dumps({"response": "x@y.z", "command": {"data": {"groups": self.GRUPOS}}}).encode()
-        with mock.patch.object(limites.subprocess, "run", return_value=mock.Mock(stdout=salida)):
+        with mock.patch.object(limites, "correr_agy", return_value=salida):
             self.assertTrue(limites.preguntar_agy())
         self.assertEqual([(x["agente"], x["tipo"], x["usado"]) for x in limites.de_agy()],
                          [("agy", "sesion", 75.0), ("agy", "semana", 10.39)])
         self.assertNotIn("x@y.z", limites.archivo_agy().read_text(encoding="utf-8"))
         for rota in (b"", b"[]", b'{"command": null}', b'{"command": {"data": {"groups": []}}}'):
-            with mock.patch.object(limites.subprocess, "run", return_value=mock.Mock(stdout=rota)):
+            with mock.patch.object(limites, "correr_agy", return_value=rota):
                 self.assertFalse(limites.preguntar_agy())
         self.assertEqual(len(limites.de_agy()), 2)  # valen los de antes
 
@@ -273,6 +273,7 @@ class LosLimites(ConCarpeta):
         preguntar.assert_called_once()
 
     def test_apagado_no_pregunta_ni_muestra_los_de_antes(self):
+        self.assertFalse(m.CONFIG_DEFECTO["antigravity"]["limites"])  # usa internet: viene apagado
         limites.archivo_agy().parent.mkdir(parents=True)
         limites.archivo_agy().write_text(json.dumps({"hora": self.ahora, "grupos": self.GRUPOS}), encoding="utf-8")
         self.assertEqual(len(limites.de_agy()), 2)
@@ -286,6 +287,23 @@ class LosLimites(ConCarpeta):
             self.assertTrue(limites.pedir_agy())  # al prenderlo pregunta enseguida
             with limites._agy_ocupado:
                 pass
+
+    def test_si_se_cuelga_se_corta_con_sus_hijos(self):
+        hijo = self.casa / "hijo.py"
+        hijo.write_text("import time; time.sleep(60)", encoding="utf-8")
+        # Como en Windows, donde agy puede ser un .cmd: el que se cuelga es el de adentro, con la misma tubería.
+        if os.name == "nt":
+            programa = self.casa / "agy.cmd"
+            programa.write_text(f'@"{sys.executable}" "{hijo}"\n', encoding="utf-8")
+        else:
+            programa = self.casa / "agy"
+            programa.write_text(f'#!/bin/sh\n"{sys.executable}" "{hijo}"\nexit 0\n', encoding="utf-8")
+            programa.chmod(0o755)
+        antes = time.monotonic()
+        with mock.patch.object(limites, "programa_agy", return_value=str(programa)), \
+                mock.patch.object(limites, "TIEMPO_AGY", 1):
+            self.assertFalse(limites.preguntar_agy())
+        self.assertLess(time.monotonic() - antes, 20)
 
 
 class Instalar(ConCarpeta):

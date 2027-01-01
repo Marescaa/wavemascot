@@ -239,8 +239,8 @@ Usa internet solo para estas cosas:
 
 - **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
 - **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
-- **Tus límites de Antigravity**, solo mientras usás el CLI: WaveMascot corre `agy usage`, y `agy` se los pregunta a Google. Se
-  apaga en **Ajustes → General**.
+- **Tus límites de Antigravity**, solo si los prendés en **Ajustes → General** y mientras usás el CLI: WaveMascot corre
+  `agy usage`, y `agy` se los pregunta a Google.
 
 El código está todo acá por si lo querés revisar.
 
@@ -312,8 +312,8 @@ enfocada, evento apagado…). Con el ícono de Wave → **Probar aviso** se fuer
 <br>
 
 Aparecen después de la primera respuesta de Claude en un chat **nuevo**: los que ya tenías abiertos al instalar o actualizar no
-cuentan. También hace falta un Claude Code reciente. Los de Codex salen de tus chats de la última semana. Cursor no los deja en
-tu compu.
+cuentan. También hace falta un Claude Code reciente. Los de Codex salen de tus chats de la última semana. Los de Antigravity
+vienen apagados: se prenden en **Ajustes → General**, con la isla prendida. Cursor no los deja en tu compu.
 
 </details>
 

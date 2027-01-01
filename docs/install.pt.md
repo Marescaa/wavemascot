@@ -10,7 +10,8 @@ instalar o Codex depois, clique em **Conectar** em **Configurações → Geral**
 
 **Com o CLI do Antigravity** (`agy`, não o IDE) não é preciso fazer mais nada: o instalador adiciona uma entrada a
 `~/.gemini/config/hooks.json`. Se você o instalar depois, clique em **Conectar** no mesmo lugar. Deixe a Dynamic Island
-ligada: é ela que percebe quando o `agy` espera a sua permissão.
+ligada: é ela que percebe quando o `agy` espera a sua permissão. Os limites do seu plano vêm desligados, porque o
+`agy` pergunta ao Google: ligue logo abaixo.
 
 ## Windows
 

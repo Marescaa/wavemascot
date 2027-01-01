@@ -3626,7 +3626,7 @@ class Ajustes(QWidget):
         self.limites_agy, self.fila_limites_agy = opcion(
             "Límites de Antigravity", lambda v: self.cambiar_grupo("antigravity", "limites", v),
             info=t("Mientras usás agy, cada cinco minutos corre agy usage, que le pregunta a Google cuánto va usado de tu "
-                   "plan. Apagado no pregunta nada y esos límites no se muestran."))
+                   "plan. Apagado no pregunta nada y esos límites no se muestran. Necesita la Dynamic Island prendida."))
         grupo.agregar(self.fila_limites_agy)
         self.reflejar_agentes()
 
@@ -3643,8 +3643,8 @@ class Ajustes(QWidget):
         self.estado_version.show()
         caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para tres cosas: preguntarle "
                              "a GitHub cuál es la última versión (se apaga acá); mientras mirás Proyectos, hacer un git "
-                             "fetch de tus repos (se apaga ahí); y, mientras usás Antigravity, pedirle tus límites a agy, "
-                             "que se los pregunta a Google (se apaga acá)."))
+                             "fetch de tus repos (se apaga ahí); y, si prendés los límites de Antigravity, pedírselos a "
+                             "agy, que se los pregunta a Google."))
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)

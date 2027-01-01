@@ -481,11 +481,13 @@ class Ventana(unittest.TestCase):
             ventana = self.abrir()
             self.ir_a(ventana, "general")
             self.assertTrue(ventana.fila_limites_agy.isVisible())
-            self.assertTrue(ventana.limites_agy.isChecked())
-            ventana.limites_agy.setChecked(False)
+            self.assertFalse(ventana.limites_agy.isChecked())  # usa internet: viene apagado
+            ventana.limites_agy.setChecked(True)
             ventana.guardar()
-            self.assertFalse(self.m.cargar_config()["antigravity"]["limites"])
-            self.assertFalse(self.abrir(antigravity={"limites": False}).limites_agy.isChecked())
+            self.assertTrue(self.m.cargar_config()["antigravity"]["limites"])
+            prendida = self.abrir(antigravity={"limites": True})
+            self.assertTrue(prendida.limites_agy.isChecked())
+            self.assertFalse(prendida.timer_guardar.isActive())  # abrir los ajustes no cuenta como un cambio
         with mock.patch.object(agentes, "carpeta_agy", return_value=self.ruta.parent / "no-existe"):
             ventana = self.abrir()
             self.ir_a(ventana, "general")
@@ -602,9 +604,12 @@ class Ventana(unittest.TestCase):
         tarjeta.grab()
         alto = tarjeta.height()
         tarjeta.poner([dict(x, agente=a) for a in ("claude", "codex", "agy") for x in (sesion, semana)])
-        self.assertTrue(tarjeta.nombre(tarjeta.datos[-1]).startswith("agy · "))
-        self.assertGreater(tarjeta.height(), alto)  # en dos renglones
+        self.assertEqual(len({tarjeta.nombre(d) for d in tarjeta.datos}), 2)  # el programa va una vez, arriba
+        self.assertEqual(tarjeta.lugares, [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)])  # una columna por programa
+        self.assertGreater(tarjeta.height(), alto)
         tarjeta.grab()
+        tarjeta.poner([dict(x, agente="agy") for x in (sesion, semana)])  # solo Antigravity: uno al lado del otro
+        self.assertEqual((tarjeta.lugares, tarjeta.height()), ([(0, 0), (1, 0)], alto))
         tarjeta.poner([])
         self.assertFalse(tarjeta.isVisible())
 

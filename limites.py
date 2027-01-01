@@ -4,8 +4,9 @@ Se leen archivos de esta compu, como con los tokens: ni internet ni credenciales
 - Claude Code los recibe con cada respuesta. El complemento que pone el instalador (crear_complemento) los anota en
   cache/limites-claude.json al terminar cada una.
 - Codex los escribe en los rollouts de sus chats, junto con los tokens.
-- Antigravity no los deja en el disco: mientras lo usás, cada tanto se corre "agy usage --json", que se los pregunta
-  a Google con su propia cuenta y no gasta tokens. Quedan en cache/limites-agy.json.
+- Antigravity no los deja en el disco. Si lo prendés en los ajustes (viene apagado), mientras lo usás se corre cada
+  tanto "agy usage --json", que se los pregunta a Google con su propia cuenta y no gasta tokens. Quedan en
+  cache/limites-agy.json.
 - Cursor no los deja en el disco.
 """
 
@@ -23,6 +24,7 @@ from pathlib import Path
 import agentes
 import idiomas
 import mascota as m
+import repos
 import seguimiento
 
 SESION = 5 * 3600
@@ -33,6 +35,7 @@ CLAUDE = {"five_hour": "sesion", "seven_day": "semana"}
 
 AGY = {"5h": "sesion", "weekly": "semana"}
 CADA_AGY = 300  # segundos entre un pedido y otro
+TIEMPO_AGY = 40  # segundos que se lo espera
 
 _agy_pedido = [float("-inf")]  # cuándo fue el último
 _agy_ocupado = threading.Lock()
@@ -198,16 +201,26 @@ def agy_prendido() -> bool:
     return m.cargar_config()["antigravity"]["limites"]
 
 
+def correr_agy(programa: str) -> bytes:
+    """Lo que imprime "agy usage --json". Si se cuelga se corta el árbol entero: en Windows agy puede ser un .cmd, y
+    cortar solo ese deja al de adentro con la tubería abierta y la espera no termina nunca."""
+    proceso = subprocess.Popen([programa, "usage", "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, cwd=str(Path.home()), creationflags=repos.SIN_VENTANA,
+                               start_new_session=os.name != "nt")
+    try:
+        return proceso.communicate(timeout=TIEMPO_AGY)[0]
+    except subprocess.TimeoutExpired:
+        repos.matar_arbol(proceso)
+        raise
+
+
 def preguntar_agy() -> bool:
     """Corre "agy usage --json" y guarda solo los porcentajes y cuándo se renuevan."""
     programa = programa_agy()
     if not programa:
         return False
     try:
-        r = subprocess.run([programa, "usage", "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, timeout=40, cwd=str(Path.home()),
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        grupos = json.loads(r.stdout)["command"]["data"]["groups"]
+        grupos = json.loads(correr_agy(programa))["command"]["data"]["groups"]
         datos = {"hora": time.time(), "grupos": [{"buckets": [
             {c: b.get(c) for c in ("window", "remaining_fraction", "reset_time")} for b in g.get("buckets") or ()]}
             for g in grupos]}
@@ -224,7 +237,7 @@ def preguntar_agy() -> bool:
 
 
 def pedir_agy() -> bool:
-    """Lo pregunta en un hilo aparte, si ya pasó un rato y no hay otro pedido andando."""
+    """Lo pregunta en un hilo aparte, si está prendido, ya pasó un rato y no hay otro pedido andando."""
     if time.monotonic() - _agy_pedido[0] < CADA_AGY or not agy_prendido() or not _agy_ocupado.acquire(blocking=False):
         return False
     _agy_pedido[0] = time.monotonic()
