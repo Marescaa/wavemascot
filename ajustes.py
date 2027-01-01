@@ -876,10 +876,9 @@ class Segmentos(QWidget):
     ALTO = 34
     RELLENO = 30  # aire a cada lado del texto
 
-    def __init__(self, opciones: dict[str, str], iconos: dict[str, QPixmap] | None = None, suave: bool = False):
+    def __init__(self, opciones: dict[str, str], suave: bool = False):
         super().__init__()
         self.claves, self.textos = list(opciones), list(opciones.values())
-        self.iconos = iconos or {}
         self.suave = suave  # suave: la elegida con el color del texto (pestañas); si no, con el de acento
         self.actual, self.encima, self.pintado = self.claves[0], -1, False
         self.letra = fuente(13, QFont.Weight.Medium)  # (la hoja de estilo le ganaría a setFont)
@@ -911,13 +910,7 @@ class Segmentos(QWidget):
     def anchos(self) -> list[float]:
         """Cada opción tan ancha como su texto: así entran también las largas ("Dynamic Island")."""
         fm = QFontMetrics(self.letra)
-        return [fm.horizontalAdvance(texto) + self.RELLENO + (28 if clave in self.iconos else 0)
-                for clave, texto in zip(self.claves, self.textos)]
-
-    def con_iconos(self) -> bool:
-        """Estirado y sin lugar para el dibujito y el texto (con 10 px de aire), queda solo el texto."""
-        falta = (self.sizeHint().width() - self.width()) / len(self.claves)
-        return not self.a_lo_ancho or self.RELLENO - falta >= 10
+        return [fm.horizontalAdvance(texto) + self.RELLENO for texto in self.textos]
 
     def sizeHint(self) -> QSize:
         return QSize(round(sum(self.anchos())) + 6, self.ALTO)
@@ -927,9 +920,7 @@ class Segmentos(QWidget):
         anchos = self.anchos()
         if self.a_lo_ancho and self.width() > sum(anchos) + 6:
             anchos = [(self.width() - 6) / len(anchos)] * len(anchos)
-        elif self.a_lo_ancho:  # no entran cómodas (los idiomas, en la ventana más justa): menos aire, parejo
-            if not self.con_iconos():
-                anchos = [ancho - (28 if clave in self.iconos else 0) for clave, ancho in zip(self.claves, anchos)]
+        elif self.a_lo_ancho:  # no entran cómodas: menos aire, parejo
             falta = (sum(anchos) + 6 - self.width()) / len(anchos)
             anchos = [max(1.0, ancho - falta) for ancho in anchos]
         for ancho in anchos:
@@ -1075,19 +1066,12 @@ class Segmentos(QWidget):
         elegida = QColor(C["texto"] if self.suave else C["acento"])
         p.setFont(self.letra)
         metricas = QFontMetrics(self.letra)
-        con_iconos = self.con_iconos()
         for clave, texto, rect in zip(self.claves, self.textos, rects):
             tapado = max(0.0, min(marca.right(), rect.right()) - max(marca.left(), rect.left())) / rect.width()
             k = tapado * tapado * (3 - 2 * tapado)  # suavizado en los extremos
             base = QColor(C["apagado"] if clave in self.desactivadas else C["suave"])
             p.setPen(mezcla(base, elegida, k))
-            icono = self.iconos.get(clave) if con_iconos else None
-            ancho_texto = metricas.horizontalAdvance(texto)
-            x = rect.center().x() - (ancho_texto + (28 if icono else 0)) / 2
-            if icono:
-                lado = icono.size() / icono.devicePixelRatio()
-                p.drawPixmap(QPointF(x, rect.center().y() - lado.height() / 2), icono)
-                x += 28
+            x = rect.center().x() - metricas.horizontalAdvance(texto) / 2
             base_y = rect.center().y() + (metricas.ascent() - metricas.descent()) / 2
             p.drawText(QPointF(x, base_y), texto)
             if k > 0:
@@ -1736,13 +1720,14 @@ class Plegable(QWidget):
         ancho = max(self.width(), 200)
         return caja.totalHeightForWidth(ancho) if caja.hasHeightForWidth() else self.filas.sizeHint().height()
 
-    def ubicar(self, _=None) -> None:
+    def ubicar(self, _=None, ya: bool = True) -> None:
+        """ya: acomodar también la página, sin esperar a la vuelta siguiente."""
         self.n = self.natural()
         k = min(1.0, max(0.0, self.apertura.x))  # si el resorte se pasa un poquito, no queda un hueco
         alto = round(self.n * k)
         if alto != self.height():
             self.setFixedHeight(alto)
-            if self.isVisible():
+            if ya and self.isVisible():
                 # La página tiene que crecer en este mismo cuadro: si espera a la vuelta siguiente, Qt aprieta
                 # las tarjetas de arriba para hacerle lugar y las suelta después, y la pantalla tiembla.
                 for _ in range(8):
@@ -1787,18 +1772,23 @@ class Plegable(QWidget):
 
     def resizeEvent(self, evento) -> None:
         if not self.apertura.moviendose:
-            self.ubicar()
+            # La página se está acomodando ahora mismo: volver a acomodarla acá adentro dejaba corridas las filas de
+            # abajo. Qt la repasa enseguida, ya con el alto nuevo.
+            self.ubicar(ya=False)
 
 
 class CabeceraDesplegable(QAbstractButton):
     """El título de una sección que se despliega: la flechita gira mientras se abre."""
 
+    SIGUE = False  # si abajo siempre hay otra fila de la misma tarjeta
+
     def __init__(self, texto: str):
         super().__init__()
         self.texto, self.resumen, self.giro = texto, "", 0.0
+        self.dibujo: QPixmap | None = None  # va a la izquierda del resumen
         self.setMinimumHeight(48)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.letra = fuente(13, QFont.Weight.DemiBold)
+        self.letra, self.letra_resumen = fuente(13, QFont.Weight.DemiBold), fuente(12)
 
     def girar(self, k: float) -> None:
         self.giro = k
@@ -1815,8 +1805,9 @@ class CabeceraDesplegable(QAbstractButton):
     def forma_resaltada(self) -> QPainterPath:
         """El botón entero, con las esquinas de su tarjeta. Abierta, lo de abajo sigue con las filas: esas dos
         se enderezan a medida que se despliega."""
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5 * (1 - self.giro))
-        arriba, abajo = Grupo.RADIO, Grupo.RADIO * (1 - min(1.0, max(0.0, self.giro)))
+        sigue = 1.0 if self.SIGUE else min(1.0, max(0.0, self.giro))
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5 * (1 - sigue))
+        arriba, abajo = Grupo.RADIO, Grupo.RADIO * (1 - sigue)
         forma = QPainterPath(QPointF(r.left() + arriba, r.top()))
         forma.lineTo(r.right() - arriba, r.top())
         forma.arcTo(QRectF(r.right() - 2 * arriba, r.top(), 2 * arriba, 2 * arriba), 90, -90)
@@ -1840,9 +1831,13 @@ class CabeceraDesplegable(QAbstractButton):
         centrado = Qt.AlignmentFlag.AlignVCenter
         p.drawText(r.adjusted(16, 0, -40, 0), int(Qt.AlignmentFlag.AlignLeft | centrado), self.texto)
         if self.resumen:
-            p.setFont(fuente(12))
+            p.setFont(self.letra_resumen)
             p.setPen(QColor(C["suave"]))
             p.drawText(r.adjusted(16, 0, -40, 0), int(Qt.AlignmentFlag.AlignRight | centrado), self.resumen)
+            if self.dibujo:
+                lado = self.dibujo.deviceIndependentSize()
+                x = r.right() - 40 - p.fontMetrics().horizontalAdvance(self.resumen) - 8 - lado.width()
+                p.drawPixmap(QPointF(x, r.center().y() - lado.height() / 2), self.dibujo)
         p.translate(r.right() - 22, r.center().y())
         p.rotate(90 * self.giro)
         p.setPen(lapiz(C["suave"], 1.7))
@@ -1853,6 +1848,151 @@ class CabeceraDesplegable(QAbstractButton):
 
     def leaveEvent(self, evento) -> None:
         self.update()
+
+
+class RenglonIdioma(CabeceraDesplegable):
+    """La fila Idioma: dice el elegido, con su banderita, y al tocarla se abren todos ahí mismo."""
+
+    SIGUE = True  # abajo va el Tema
+
+    def __init__(self):
+        super().__init__(t("Idioma"))
+        self.letra = self.letra_resumen = fuente(13)
+
+    def mostrar(self, idioma: str) -> None:
+        self.dibujo = bandera(idioma, self.devicePixelRatioF())
+        self.setAccessibleName(idiomas.rotulo(self.texto, idiomas.IDIOMAS[idioma]))
+        self.poner_resumen(idiomas.IDIOMAS[idioma])
+
+
+class RejillaIdiomas(QWidget):
+    """Todos los idiomas, cada uno con su banderita y su nombre, en columnas parejas: al sumar uno crece para
+    abajo y nunca a lo ancho. La pastilla y el naranja se funden del elegido de antes al nuevo."""
+
+    elegido = pyqtSignal(str)
+    ALTO, ENTRE = 34, 6  # una pastilla, y lo que la separa de las de al lado
+    MARGENES = (16, 8, 14, 12)
+    TEXTO = 42           # dónde empieza el nombre: después de la banderita
+
+    def __init__(self, actual: str):
+        super().__init__()
+        self.claves, self.textos = list(idiomas.IDIOMAS), list(idiomas.IDIOMAS.values())
+        self.actual = self.antes = actual
+        self.encima, self.foco, self.foco_teclado = -1, self.claves.index(actual), False
+        self.letra = fuente(13, QFont.Weight.Medium)
+        self.banderas = [bandera(clave, self.devicePixelRatioF()) for clave in self.claves]
+        self.cambio = Resorte(self, 1.0, 0.24, 1.0, al_paso=lambda _: self.update())
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(t("Idioma"))
+        medidas = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        medidas.setHeightForWidth(True)
+        self.setSizePolicy(medidas)
+
+    def minimo(self) -> int:
+        """Lo más angosta que puede ser una columna sin cortar ningún nombre."""
+        fm = QFontMetrics(self.letra)
+        return max(130, self.TEXTO + max(fm.horizontalAdvance(texto) for texto in self.textos) + 14)
+
+    def columnas(self, ancho: int) -> int:
+        util = ancho - self.MARGENES[0] - self.MARGENES[2]
+        return max(1, min(len(self.claves), (util + self.ENTRE) // (self.minimo() + self.ENTRE)))
+
+    def heightForWidth(self, ancho: int) -> int:
+        renglones = math.ceil(len(self.claves) / self.columnas(ancho))
+        return self.MARGENES[1] + renglones * (self.ALTO + self.ENTRE) - self.ENTRE + self.MARGENES[3]
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.MARGENES[0] + self.minimo() + self.MARGENES[2], self.ALTO)
+
+    def sizeHint(self) -> QSize:
+        ancho = self.MARGENES[0] + 3 * (self.minimo() + self.ENTRE) - self.ENTRE + self.MARGENES[2]
+        return QSize(ancho, self.heightForWidth(ancho))
+
+    def rects(self) -> list[QRectF]:
+        n = self.columnas(self.width())
+        izq, arriba, der, _ = self.MARGENES
+        ancho = (self.width() - izq - der - self.ENTRE * (n - 1)) / n
+        return [QRectF(izq + (i % n) * (ancho + self.ENTRE), arriba + (i // n) * (self.ALTO + self.ENTRE), ancho, self.ALTO)
+                for i in range(len(self.claves))]
+
+    def indice_en(self, pos) -> int:
+        return next((i for i, r in enumerate(self.rects()) if r.contains(QPointF(pos))), -1)
+
+    def tocar(self, i: int) -> None:
+        """Elige uno. Tocar el que ya está también avisa: es la manera de cerrar sin cambiar nada."""
+        if not 0 <= i < len(self.claves):
+            return
+        self.foco = i
+        if self.claves[i] != self.actual:
+            self.antes, self.actual = self.actual, self.claves[i]
+            self.cambio.ir_a(1.0, desde=0.0)
+        self.update()
+        self.elegido.emit(self.actual)
+
+    def mousePressEvent(self, evento) -> None:
+        self.foco_teclado = False
+        if evento.button() == Qt.MouseButton.LeftButton:
+            self.tocar(self.indice_en(evento.position()))
+
+    def mouseMoveEvent(self, evento) -> None:
+        encima = self.indice_en(evento.position())
+        if encima != self.encima:
+            self.encima = encima
+            self.setCursor(Qt.CursorShape.PointingHandCursor if encima >= 0 else Qt.CursorShape.ArrowCursor)
+            self.update()
+
+    def leaveEvent(self, evento) -> None:
+        self.encima = -1
+        self.update()
+
+    def keyPressEvent(self, evento) -> None:
+        """Las flechas solo mueven el contorno: se elige con Enter o Espacio (elegir rearma la ventana)."""
+        if evento.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            return self.tocar(self.foco)
+        n = self.columnas(self.width())
+        paso = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1, Qt.Key.Key_Up: -n, Qt.Key.Key_Down: n}.get(evento.key())
+        if paso is None:
+            return super().keyPressEvent(evento)
+        self.foco_teclado = True
+        if 0 <= self.foco + paso < len(self.claves):
+            self.foco += paso
+        self.update()
+
+    def focusInEvent(self, evento) -> None:
+        self.foco_teclado = evento.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
+        super().focusInEvent(evento)
+        self.update()
+
+    def focusOutEvent(self, evento) -> None:
+        self.foco_teclado = False
+        super().focusOutEvent(evento)
+        self.update()
+
+    def paintEvent(self, evento) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.setFont(self.letra)
+        claro = QColor(C["fondo"]).lightness() > 140
+        llega = min(1.0, max(0.0, self.cambio.x))
+        for i, (clave, texto, foto, r) in enumerate(zip(self.claves, self.textos, self.banderas, self.rects())):
+            k = llega if clave == self.actual else 1.0 - llega if clave == self.antes else 0.0
+            radio = r.height() / 2
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(con_alfa(C["texto"], 0.09 if i == self.encima else 0.04))
+            p.drawRoundedRect(r, radio, radio)
+            if k > 0:
+                # (en el claro, teñida: blanca no se despega de la tarjeta)
+                p.setBrush(con_alfa(C["acento"], 0.16 * k) if claro else con_alfa(mezcla(C["campo"], C["texto"], 0.17), k))
+                p.drawRoundedRect(r, radio, radio)
+            p.drawPixmap(QPointF(r.left() + 12, r.center().y() - foto.deviceIndependentSize().height() / 2), foto)
+            p.setPen(mezcla(C["suave"], C["acento"], k))
+            p.drawText(r.adjusted(self.TEXTO, 0, 0, 0), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), texto)
+            if self.hasFocus() and self.foco_teclado and i == self.foco:
+                p.setPen(QPen(con_alfa(C["acento"], 0.6), 1))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), radio, radio)
 
 
 class Desplegable(Grupo):
@@ -3430,17 +3570,22 @@ class Ajustes(QWidget):
         caja.addWidget(seccion("Apariencia"))
         grupo = Grupo()
         caja.addWidget(grupo)
-        dpr = self.devicePixelRatioF()
-        self.seg_idioma = Segmentos(dict(idiomas.IDIOMAS), {c: bandera(c, dpr) for c in idiomas.IDIOMAS},
-                                    suave=True).estirar()
-        self.seg_idioma.elegir(idiomas.actual(), animar=False)
-        # un momento para que se vea la marca llegar: después la ventana se rearma con los textos nuevos
-        # (un solo temporizador: si se tocan dos idiomas seguidos, vale el último)
-        self.timer_idioma = QTimer(self, singleShot=True, interval=280,
-                                   timeout=lambda: self.cambiar_idioma(self.seg_idioma.actual))
-        self.seg_idioma.elegido.connect(lambda _: self.timer_idioma.start())
-        # En su propio renglón: con cuatro idiomas, al lado del texto ensanchaba la página y se cortaba a la derecha.
-        grupo.agregar(Fila("Idioma", self.seg_idioma, debajo=True))
+        # Un solo renglón con el idioma elegido: los demás se abren debajo, así se pueden sumar sin cargar la página.
+        self.renglon_idioma = RenglonIdioma()
+        self.renglon_idioma.mostrar(idiomas.actual())
+        self.plegable_idioma = Plegable(False, al_mover=self.renglon_idioma.girar)
+        self.renglon_idioma.clicked.connect(lambda: self.plegable_idioma.abrir(not self.plegable_idioma.abierto))
+        self.rejilla_idioma = RejillaIdiomas(idiomas.actual())
+        self.plegable_idioma.agregar(self.rejilla_idioma)
+        grupo.agregar(self.renglon_idioma)
+        grupo.agregar(self.plegable_idioma)
+        # Se ve la marca llegar, se cierra, y recién ahí la ventana se rearma con los textos nuevos: si se rearmara
+        # abierta, la página saltaría. (Si se tocan dos idiomas seguidos, vale el último.)
+        self.timer_cerrar_idioma = QTimer(self, singleShot=True, interval=200,
+                                          timeout=lambda: self.plegable_idioma.abrir(False))
+        self.timer_idioma = QTimer(self, singleShot=True, interval=540,
+                                   timeout=lambda: self.cambiar_idioma(self.rejilla_idioma.actual))
+        self.rejilla_idioma.elegido.connect(self.al_elegir_idioma)
         self.seg_tema = segmentado({"oscuro": "Oscuro", "claro": "Claro", "acento": "Acento"}, self.cambiar_tema)
         grupo.agregar(Fila("Tema", self.seg_tema, info=t(
             "El cartel del aviso y esta ventana. Acento pinta el cartel con el color de cada estado.")))
@@ -4006,6 +4151,11 @@ class Ajustes(QWidget):
 
     def abrir_enlace(self, url: str) -> None:
         QDesktopServices.openUrl(QUrl(url))
+
+    def al_elegir_idioma(self, idioma: str) -> None:
+        self.renglon_idioma.mostrar(idioma)
+        self.timer_cerrar_idioma.start()
+        self.timer_idioma.start()
 
     def cambiar_idioma(self, idioma: str) -> None:
         """Guarda el idioma y pide rearmar la ventana con los textos nuevos."""

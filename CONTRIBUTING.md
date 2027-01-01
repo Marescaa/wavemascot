@@ -48,4 +48,4 @@ Every push to `main` runs the tests on Windows, macOS and Linux.
 | `tools/capturas.py` | Makes the images in `docs/` (offscreen, without touching your settings) |
 
 **Adding a language**: add it to `IDIOMAS` in `idiomas.py` and one translation per text; `tests/test_idiomas.py` tells
-you if any is missing.
+you if any is missing. Draw its flag in `bandera()` in `ajustes.py`.

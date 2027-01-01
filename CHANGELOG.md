@@ -11,6 +11,7 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Changed
 
+- **The language picker takes one row**: it shows your language, and the rest open right below it.
 - **A new look for the "new version" card**: what's new in short lines, a full-width button and a progress bar while it
   downloads.
 

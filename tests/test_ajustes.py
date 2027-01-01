@@ -13,8 +13,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
-    from PyQt6.QtGui import QFontMetrics, QFontMetricsF, QWheelEvent
+    from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+    from PyQt6.QtGui import QFontMetrics, QFontMetricsF, QKeyEvent, QWheelEvent
     from PyQt6.QtWidgets import QApplication
 except ImportError:  # sin PyQt6 no hay nada que probar
     QApplication = None
@@ -97,17 +97,73 @@ class Ventana(unittest.TestCase):
                 self.ir_a(ventana, "general")
                 area = ventana.paginas.lista[list(self.ajustes.PAGINAS).index("general")]
                 self.assertLessEqual(area.widget().minimumSizeHint().width(), area.viewport().width())
-                idiomas_, vistos = ventana.seg_idioma, set()
-                comodo = idiomas_.sizeHint().width()
-                sin_aire = comodo - len(idiomas_.claves) * (idiomas_.RELLENO + 28)  # solo los nombres
-                for ancho in range(sin_aire + 1, comodo + 80, 10):  # de lo más angosto a lo cómodo: nada se pisa
-                    idiomas_.resize(ancho, idiomas_.ALTO)
-                    con = idiomas_.con_iconos()
-                    vistos.add(con)
-                    for rect, pide in zip(idiomas_.rects(), idiomas_.anchos()):
-                        self.assertGreaterEqual(rect.width(), pide - idiomas_.RELLENO - (0 if con else 28), ancho)
-                    self.assertLessEqual(idiomas_.rects()[-1].right(), ancho)
-                self.assertEqual(vistos, {True, False})  # sin lugar, se van las banderitas y queda el nombre
+                rejilla = ventana.rejilla_idioma
+                fm, angosto = QFontMetrics(rejilla.letra), rejilla.minimumSizeHint().width()
+                for ancho in range(angosto, 1400, 40):  # con cualquier ancho, ningún nombre se corta ni se pisa
+                    rejilla.resize(ancho, rejilla.heightForWidth(ancho))
+                    rects = rejilla.rects()
+                    for i, (r, texto) in enumerate(zip(rects, rejilla.textos)):
+                        self.assertGreaterEqual(r.width(), rejilla.TEXTO + fm.horizontalAdvance(texto), ancho)
+                        self.assertTrue(QRectF(rejilla.rect()).contains(r), ancho)
+                        self.assertFalse(any(r.intersects(otro) for otro in rects[i + 1:]), ancho)
+
+    def test_cada_idioma_tiene_su_bandera(self):
+        """Uno nuevo sin dibujar saldría con la de Brasil."""
+        import idiomas
+        fotos = [self.ajustes.bandera(idioma, 1.0).toImage() for idioma in idiomas.IDIOMAS]
+        for i, foto in enumerate(fotos):
+            self.assertNotIn(foto, fotos[i + 1:], list(idiomas.IDIOMAS)[i])
+
+    def test_elegir_idioma_cierra_la_lista_y_despues_cambia(self):
+        ventana = self.abrir(idioma="es")
+        self.ir_a(ventana, "general")
+        avisos = []
+        ventana.idioma_cambiado.connect(avisos.append)
+        rejilla, plegable = ventana.rejilla_idioma, ventana.plegable_idioma
+        self.assertFalse(plegable.abierto)
+        ventana.renglon_idioma.click()
+        self.assertTrue(plegable.abierto)
+        rejilla.tocar(rejilla.claves.index("tr"))
+        rejilla.tocar(rejilla.claves.index("fr"))  # cambió de opinión enseguida: vale el último
+        self.assertEqual((ventana.renglon_idioma.resumen, avisos), ("Français", []))
+        self.assertLess(ventana.timer_cerrar_idioma.interval(), ventana.timer_idioma.interval())
+        for timer in (ventana.timer_cerrar_idioma, ventana.timer_idioma):
+            self.assertTrue(timer.isActive())
+            timer.stop()
+            timer.timeout.emit()
+        self.assertEqual((plegable.abierto, avisos), (False, ["fr"]))
+        self.assertEqual(json.loads(self.ruta.read_text(encoding="utf-8"))["idioma"], "fr")
+
+    def test_cambiar_el_ancho_con_los_idiomas_abiertos(self):
+        """Cambian las columnas y el alto: el Tema sigue pegado abajo, adentro de la tarjeta."""
+        ventana = self.abrir(idioma="es")
+        self.ir_a(ventana, "general")
+        plegable, tema = ventana.plegable_idioma, ventana.seg_tema.parentWidget()
+        plegable.abrir(True, animar=False)
+        vistas = set()
+        for ancho in (1080, 800, 1080, 1700, 800):
+            ventana.resize(ancho, 760)
+            for _ in range(5):
+                self.app.processEvents()
+            vistas.add(ventana.rejilla_idioma.columnas(ventana.rejilla_idioma.width()))
+            self.assertEqual(plegable.height(), ventana.rejilla_idioma.heightForWidth(plegable.width()), ancho)
+            self.assertEqual(tema.y(), plegable.geometry().bottom() + 1, ancho)
+            self.assertLessEqual(tema.geometry().bottom(), tema.parentWidget().height(), ancho)
+        self.assertGreater(len(vistas), 1)  # si no, la prueba no mira nada
+
+    def test_los_idiomas_con_el_teclado(self):
+        ventana = self.abrir(idioma="en")
+        rejilla, elegidos = ventana.rejilla_idioma, []
+        rejilla.elegido.disconnect()
+        rejilla.elegido.connect(elegidos.append)
+
+        def tecla(cual):
+            QApplication.sendEvent(rejilla, QKeyEvent(QEvent.Type.KeyPress, cual, Qt.KeyboardModifier.NoModifier))
+        tecla(Qt.Key.Key_Left)  # ya es el primero: se queda
+        tecla(Qt.Key.Key_Right)
+        self.assertEqual((rejilla.actual, elegidos), ("en", []))  # moverse no elige
+        tecla(Qt.Key.Key_Return)
+        self.assertEqual((rejilla.actual, elegidos), ("es", ["es"]))
 
     def test_el_texto_de_la_barra_lateral_se_acomoda_al_ancho(self):
         texto = self.ajustes.TextoSuave(11.5, renglones=2)
