@@ -185,10 +185,17 @@ def interpretar_agy(datos: dict) -> list[dict]:
 
 
 def de_agy() -> list[dict]:
+    if not archivo_agy().is_file() or not agy_prendido():  # apagado: los que quedaron guardados ya no se renuevan
+        return []
     try:
         return interpretar_agy(json.loads(archivo_agy().read_text(encoding="utf-8")))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return []
+
+
+def agy_prendido() -> bool:
+    """¿Se le pueden pedir los límites a agy? (Ajustes → General)"""
+    return m.cargar_config()["antigravity"]["limites"]
 
 
 def preguntar_agy() -> bool:
@@ -218,7 +225,7 @@ def preguntar_agy() -> bool:
 
 def pedir_agy() -> bool:
     """Lo pregunta en un hilo aparte, si ya pasó un rato y no hay otro pedido andando."""
-    if time.monotonic() - _agy_pedido[0] < CADA_AGY or not _agy_ocupado.acquire(blocking=False):
+    if time.monotonic() - _agy_pedido[0] < CADA_AGY or not agy_prendido() or not _agy_ocupado.acquire(blocking=False):
         return False
     _agy_pedido[0] = time.monotonic()
 

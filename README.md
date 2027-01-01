@@ -239,7 +239,8 @@ It uses the internet for just these things:
 
 - **Asking GitHub for the latest version**, about once a day. Turn it off in **Settings → General**.
 - **`git fetch` on your own repositories**, with your git, only while you have the **Projects** section open. Turned off right there.
-- **Your Antigravity limits**, only while you use the Antigravity CLI: WaveMascot runs `agy usage`, and `agy` asks Google.
+- **Your Antigravity limits**, only while you use the Antigravity CLI: WaveMascot runs `agy usage`, and `agy` asks Google. Turn it
+  off in **Settings → General**.
 
 The code is all here if you want to check.
 

@@ -240,7 +240,8 @@ Ele usa a internet só para estas coisas:
 
 - **Perguntar ao GitHub qual é a última versão**, mais ou menos uma vez por dia. Dá para desligar em **Configurações → Geral**.
 - **Um `git fetch` dos seus próprios repositórios**, com o seu git, só enquanto a seção **Projetos** está aberta. Desliga ali mesmo.
-- **Seus limites do Antigravity**, só enquanto você usa o CLI: o WaveMascot roda `agy usage`, e o `agy` pergunta ao Google.
+- **Seus limites do Antigravity**, só enquanto você usa o CLI: o WaveMascot roda `agy usage`, e o `agy` pergunta ao Google. Dá
+  para desligar em **Configurações → Geral**.
 
 O código está todo aqui, se quiser conferir.
 

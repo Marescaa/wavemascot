@@ -475,6 +475,22 @@ class Ventana(unittest.TestCase):
         self.assertTrue(ventana.fila_permisos.isEnabled())
         self.assertTrue(ventana.permisos.isChecked())  # vuelve a lo que habías elegido
 
+    def test_el_interruptor_de_los_limites_de_antigravity(self):
+        import agentes
+        with mock.patch.object(agentes, "carpeta_agy", return_value=self.ruta.parent):  # como si agy estuviera
+            ventana = self.abrir()
+            self.ir_a(ventana, "general")
+            self.assertTrue(ventana.fila_limites_agy.isVisible())
+            self.assertTrue(ventana.limites_agy.isChecked())
+            ventana.limites_agy.setChecked(False)
+            ventana.guardar()
+            self.assertFalse(self.m.cargar_config()["antigravity"]["limites"])
+            self.assertFalse(self.abrir(antigravity={"limites": False}).limites_agy.isChecked())
+        with mock.patch.object(agentes, "carpeta_agy", return_value=self.ruta.parent / "no-existe"):
+            ventana = self.abrir()
+            self.ir_a(ventana, "general")
+            self.assertFalse(ventana.fila_limites_agy.isVisible())
+
     def test_proyectos_apagado_no_lee_ni_va_a_la_red(self):
         ventana = self.abrir(proyectos={"activo": False})
         self.ir_a(ventana, "proyectos")

@@ -182,6 +182,8 @@ CONFIG_DEFECTO = {
     "uso": {"lapso": "hoy", "avisar_semana": True},
     # La sección Proyectos: apagada no lee tus repos ni les hace git fetch.
     "proyectos": {"activo": True},
+    # Preguntarle los límites a agy, que se los pregunta a Google (limites.py). Apagado, tampoco se muestran.
+    "antigravity": {"limites": True},
 }
 CANAL = "wavemascot-" + re.sub(r"\W", "", os.environ.get("USERNAME") or os.environ.get("USER") or "yo")
 
@@ -230,7 +232,7 @@ def cargar_config(ruta: Path = CONFIG) -> dict:
         pass
     # Grupos de opciones: se copia cada valor que tenga el mismo tipo que el de por defecto.
     for grupo in ("contenido", "eventos", "no_molestar", "sonidos", "actualizaciones", "barra", "uso",
-                  "proyectos"):
+                  "proyectos", "antigravity"):
         if isinstance(datos.get(grupo), dict):
             for clave, defecto in config[grupo].items():
                 if type(datos[grupo].get(clave)) is type(defecto):

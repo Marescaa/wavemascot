@@ -11,6 +11,7 @@ and the project uses [semantic versioning](https://semver.org/).
 - **Antigravity CLI (`agy`, not the Antigravity IDE)**: its sessions on the island, with tokens, time left and sub-agents, your plan's limits, and an
   alert when it finishes, fails or waits for your permission. The installer connects it if you have it; if you install it later, **Settings → General → Connect**.
   Permissions are still answered in the terminal, and their alerts need the Dynamic Island on.
+  Your limits come from `agy`, which asks Google: you can turn that off in **Settings → General**.
 
 ### Changed
 

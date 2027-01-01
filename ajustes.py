@@ -3623,6 +3623,11 @@ class Ajustes(QWidget):
                               "codex": grupo.agregar(Fila("Codex", self.boton_codex, detalle=" ")),
                               "cursor": grupo.agregar(Fila("Cursor", detalle=" ")),
                               "agy": grupo.agregar(Fila("Antigravity CLI", self.boton_agy, detalle=" "))}
+        self.limites_agy, self.fila_limites_agy = opcion(
+            "Límites de Antigravity", lambda v: self.cambiar_grupo("antigravity", "limites", v),
+            info=t("Mientras usás agy, cada cinco minutos corre agy usage, que le pregunta a Google cuánto va usado de tu "
+                   "plan. Apagado no pregunta nada y esos límites no se muestran."))
+        grupo.agregar(self.fila_limites_agy)
         self.reflejar_agentes()
 
         caja.addSpacing(16)
@@ -3636,10 +3641,10 @@ class Ajustes(QWidget):
         fila_buscar = grupo.agregar(Fila("", self.boton_buscar, detalle=" "))
         self.estado_version = fila_buscar.detalle
         self.estado_version.show()
-        caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para dos cosas: preguntarle "
-                             "a GitHub cuál es la última versión (se apaga acá) y, mientras mirás Proyectos, hacer un "
-                             "git fetch de tus repos (se apaga ahí). Si usás Antigravity, cada tanto le pide sus límites a agy, "
-                             "que se los pregunta a Google."))
+        caja.addWidget(ayuda("WaveMascot no manda nada tuyo a ningún lado. Usa internet solo para tres cosas: preguntarle "
+                             "a GitHub cuál es la última versión (se apaga acá); mientras mirás Proyectos, hacer un git "
+                             "fetch de tus repos (se apaga ahí); y, mientras usás Antigravity, pedirle tus límites a agy, "
+                             "que se los pregunta a Google (se apaga acá)."))
 
         caja.addSpacing(22)
         caja.addWidget(QPushButton(t("Restablecer valores"), clicked=self.restablecer), 0, Qt.AlignmentFlag.AlignLeft)
@@ -3681,6 +3686,7 @@ class Ajustes(QWidget):
             self.filas_agentes[agente].detalle.setText(texto)
         self.boton_codex.setVisible(hay_codex and not codex)
         self.boton_agy.setVisible(hay_agy and not agy)
+        self.fila_limites_agy.setVisible(hay_agy)
 
     def conectar_codex(self) -> None:
         import instalador
@@ -3724,6 +3730,7 @@ class Ajustes(QWidget):
         controles = [self.duracion, self.volumen, self.tamano, self.inicio, self.no_molestar, self.mascota,
                      self.desde, self.hasta, self.pantalla_completa, self.enfocada, self.umbral, self.permisos,
                      self.espera, self.resumen, self.seguir_proyectos, self.op_semana, *self.sonidos_evento.values(), self.buscar_versiones,
+                     self.limites_agy,
                      *self.pantalla_estado.values()]
         for control in controles:
             control.blockSignals(True)
@@ -3755,6 +3762,7 @@ class Ajustes(QWidget):
         self.seg_tema.elegir(c["tema"], animar=False)
         self.tabla.elegir(self.estado_vista, animar=False)
         self.buscar_versiones.setChecked(c["actualizaciones"]["buscar"])
+        self.limites_agy.setChecked(c["antigravity"]["limites"])
         for control in controles:
             control.blockSignals(False)
         self.cargar_aspecto()

@@ -239,6 +239,7 @@ class ElHook(ConCarpeta):
 
 
 class LosLimites(ConCarpeta):
+    config = {"antigravity": {"limites": True}}
     GRUPOS = [{"buckets": [{"window": "weekly", "remaining_fraction": 1}, {"window": "5h", "remaining_fraction": 1}]},
               {"name": "Gemini", "buckets": [{"window": "weekly", "remaining_fraction": 0.89608413, "reset_time": "x"},
                                              {"window": "5h", "remaining_fraction": 0.25}, {"window": "raro"}]}]
@@ -246,7 +247,8 @@ class LosLimites(ConCarpeta):
     def setUp(self):
         super().setUp()
         for parche in (mock.patch.object(limites.m, "CONFIG_DIR", self.casa), mock.patch.object(limites.m, "log"),
-                       mock.patch.object(limites, "programa_agy", return_value="agy")):
+                       mock.patch.object(limites, "programa_agy", return_value="agy"),
+                       mock.patch.object(limites.m, "cargar_config", side_effect=lambda: self.config)):
             parche.start()
             self.addCleanup(parche.stop)
 
@@ -269,6 +271,21 @@ class LosLimites(ConCarpeta):
             with limites._agy_ocupado:
                 pass  # terminó
         preguntar.assert_called_once()
+
+    def test_apagado_no_pregunta_ni_muestra_los_de_antes(self):
+        limites.archivo_agy().parent.mkdir(parents=True)
+        limites.archivo_agy().write_text(json.dumps({"hora": self.ahora, "grupos": self.GRUPOS}), encoding="utf-8")
+        self.assertEqual(len(limites.de_agy()), 2)
+        with mock.patch.object(limites, "_agy_pedido", [float("-inf")]), \
+                mock.patch.object(limites, "preguntar_agy") as preguntar:
+            self.config = {"antigravity": {"limites": False}}
+            self.assertFalse(limites.pedir_agy())
+            preguntar.assert_not_called()
+            self.assertEqual(limites.de_agy(), [])
+            self.config = {"antigravity": {"limites": True}}
+            self.assertTrue(limites.pedir_agy())  # al prenderlo pregunta enseguida
+            with limites._agy_ocupado:
+                pass
 
 
 class Instalar(ConCarpeta):

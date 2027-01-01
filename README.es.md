@@ -239,7 +239,8 @@ Usa internet solo para estas cosas:
 
 - **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
 - **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
-- **Tus límites de Antigravity**, solo mientras usás el CLI: WaveMascot corre `agy usage`, y `agy` se los pregunta a Google.
+- **Tus límites de Antigravity**, solo mientras usás el CLI: WaveMascot corre `agy usage`, y `agy` se los pregunta a Google. Se
+  apaga en **Ajustes → General**.
 
 El código está todo acá por si lo querés revisar.
 
