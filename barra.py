@@ -633,7 +633,9 @@ class Barra(VentanaAjustada, QWidget):
 
     def hay_pantalla_completa(self) -> bool:
         # Una ventana maximizada no cuenta (aunque tape todo porque la barra de tareas se esconde sola).
-        return self.isla["pantalla_completa"] and ventanas.pantalla_completa(maximizada_no_cuenta=True)
+        # Y solo cuenta su monitor: con algo a pantalla completa en otro, la isla sigue a la vista.
+        return self.isla["pantalla_completa"] and ventanas.pantalla_completa(
+            maximizada_no_cuenta=True, donde_esta=int(self.winId()))
 
     def sin_chats(self) -> bool:
         """Ningún chat se movió en los minutos elegidos (o Claude está cerrado): se va hasta que vuelva uno."""
