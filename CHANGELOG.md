@@ -15,6 +15,8 @@ and the project uses [semantic versioning](https://semver.org/).
 - "Update now" no longer gets cut off on that card.
 - **Updates on Windows are only installed if their checksum is there and matches**: a release without `SHA256SUMS.txt`, or
   without a line for the installer, used to be installed unchecked.
+- **The log no longer keeps the text of your messages, the answers, commands or chat titles**: it says which tool asked
+  for permission and how long each summary was.
 
 ## [1.5.1] - 2026-12-30
 

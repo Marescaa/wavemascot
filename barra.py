@@ -729,7 +729,8 @@ class Barra(VentanaAjustada, QWidget):
         self.abrir(False)  # si estaba estirada mostrando las sesiones, vuelve a pastilla
         if self.oculta:
             self.revisar_pantalla()  # escondida por falta de chats: vuelve
-        m.log(f"[barra] pedido de permiso a la vista: {pedido['etiqueta']}")
+        # La herramienta y no la etiqueta: en PowerShell, "$clave='...'; deploy" deja la clave en la etiqueta.
+        m.log(f"[barra] pedido de permiso a la vista: {pedido.get('herramienta') or '?'}")
 
     def soltar_pedidos(self) -> None:
         """La isla no los puede mostrar más (se apagó, se sacó la opción o hay pantalla completa): les avisa a
@@ -761,7 +762,7 @@ class Barra(VentanaAjustada, QWidget):
         except OSError as e:  # (ya se reintentó): los botones quedan, se puede volver a tocar
             m.log(f"[barra] no se pudo contestar el permiso: {e}")
             return
-        m.log(f"[barra] permiso {decision}: {pedido['etiqueta']}")
+        m.log(f"[barra] permiso {decision}: {pedido.get('herramienta') or '?'}")
         self.respondidos.add(pedido["clave"])
         self.tomados.pop(pedido["clave"], None)
         self.pedido = None
@@ -846,7 +847,7 @@ class Barra(VentanaAjustada, QWidget):
         if self.oculta:
             self.revisar_pantalla()  # escondida por falta de chats: vuelve
         self.revisar_raya()  # si era una rayita, se despliega ya
-        m.log(f"[barra] aviso a la vista: {d.get('estado')} · {d.get('titulo')}")
+        m.log(f"[barra] aviso a la vista: {d.get('estado')}")
 
     def soltar_avisos(self) -> None:
         """La isla no puede mostrar avisos (se apagó o hay pantalla completa): deja de decir "acá estoy" y los
