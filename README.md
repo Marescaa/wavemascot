@@ -132,9 +132,11 @@ that post, without saving what it reads. On Mac and Linux it's copied, and you p
 | **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | **Cursor** | ✓ | ✓ | in Cursor | – | – | errors only |
+| **Antigravity CLI** (`agy`) | ✓ | ✓ | alerts you; answer in the terminal | ✓ | ✓ | errors only |
 
 The gaps are things those programs don't tell other apps. Codex asks you to approve WaveMascot once, with `/hooks`; 
-Cursor runs Claude Code's hooks on its own, so there's nothing to set up. In Usage, the tokens are Claude Code's only.
+Cursor runs Claude Code's hooks on its own, so there's nothing to set up. For Antigravity it's the CLI
+(`agy`), not the Antigravity IDE, and its permission alerts need the Dynamic Island on. In Usage, the tokens are Claude Code's only.
 
 ## Install
 
@@ -207,7 +209,7 @@ type **`/wavemascot`** in Claude Code. Everything saves on its own.
 | **Do not disturb** | Mutes every notice until you turn it off |
 | Alerts | Who alerts you (mascot, island or both), volume, and per event: screen and sound. In Advanced, how long a permission waits |
 | Dynamic Island | Show it and, in three tabs: how it looks (glass or flat, with five colors per theme), what it shows, and how it behaves |
-| Usage | Your Claude and Codex plans' session and weekly limits. Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
+| Usage | Your Claude, Codex and Antigravity plans' session and weekly limits. Tokens from 5 hours to 6 months: curve, models, projects, time worked and cache |
 | Projects | Your repositories: branches, worktrees and what's still to be pushed. Can be turned off |
 | Mascot | Show it or not, its style, color and corner |
 | General | Language, theme, open at startup, what it's connected to, updates, uninstall |
@@ -229,12 +231,16 @@ off: **Settings → Mascot**. [See it →](docs/README.md#the-mascot)
 and Usage are read on your computer from the files Claude Code, Codex and Cursor already keep on your disk. The token
 counts are estimates from those files. Your plan's limits are the official ones, as Claude Code and Codex last received
 them: a small plugin the installer adds (`~/.claude/skills/wavemascot-limits`) saves Claude Code's, with no requests and no
-tokens. It needs a recent Claude Code; Cursor doesn't keep its limits on your computer.
+tokens. It needs a recent Claude Code; Antigravity's are off by default: if you turn
+them on, WaveMascot runs `agy usage` every 5 minutes while you use it, and it spends no tokens. Cursor doesn't keep its limits
+on your computer.
 
-It uses the internet for just two things:
+It uses the internet for just these things:
 
 - **Asking GitHub for the latest version**, about once a day. Turn it off in **Settings → General**.
 - **`git fetch` on your own repositories**, with your git, only while you have the **Projects** section open. Turned off right there.
+- **Your Antigravity limits**, only if you turn them on in **Settings → General** and while you use the Antigravity CLI:
+  WaveMascot runs `agy usage`, and `agy` asks Google.
 
 The code is all here if you want to check.
 
@@ -246,10 +252,10 @@ The code is all here if you want to check.
 <br>
 
 Through its [hooks](https://docs.claude.com/en/docs/claude-code/hooks). The installer adds a few entries to
-`~/.claude/settings.json` and, if you use Codex, to `~/.codex/hooks.json` (with a backup first, and without touching
+`~/.claude/settings.json` and, if you use Codex, to `~/.codex/hooks.json`, or, if you use the Antigravity CLI, to `~/.gemini/config/hooks.json` (with a backup first, and without touching
 yours), and they call WaveMascot when a chat finishes, needs something, a sub-agent ends or it hits a limit. Uninstalling
 removes only those entries and the small plugin that saves your plan's limits. The Dynamic Island also reads the session files in `~/.claude/projects` and
-`~/.codex/sessions`.
+`~/.codex/sessions`, and Antigravity's in `~/.gemini/antigravity-cli`.
 
 </details>
 
@@ -305,8 +311,8 @@ focused terminal, event turned off…). Wave's icon → **Test notice** forces o
 <br>
 
 They show up after Claude's first response in a **new** chat: the ones you had open when you installed or updated don't count.
-You also need a recent Claude Code. For Codex, they come from your chats of the last week. Cursor doesn't keep them on your
-computer.
+You also need a recent Claude Code. For Codex, they come from your chats of the last week. Antigravity's are off by
+default: turn them on in **Settings → General**, with the island on. Cursor doesn't keep them on your computer.
 
 </details>
 

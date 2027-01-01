@@ -475,6 +475,24 @@ class Ventana(unittest.TestCase):
         self.assertTrue(ventana.fila_permisos.isEnabled())
         self.assertTrue(ventana.permisos.isChecked())  # vuelve a lo que habías elegido
 
+    def test_el_interruptor_de_los_limites_de_antigravity(self):
+        import agentes
+        with mock.patch.object(agentes, "carpeta_agy", return_value=self.ruta.parent):  # como si agy estuviera
+            ventana = self.abrir()
+            self.ir_a(ventana, "general")
+            self.assertTrue(ventana.fila_limites_agy.isVisible())
+            self.assertFalse(ventana.limites_agy.isChecked())  # usa internet: viene apagado
+            ventana.limites_agy.setChecked(True)
+            ventana.guardar()
+            self.assertTrue(self.m.cargar_config()["antigravity"]["limites"])
+            prendida = self.abrir(antigravity={"limites": True})
+            self.assertTrue(prendida.limites_agy.isChecked())
+            self.assertFalse(prendida.timer_guardar.isActive())  # abrir los ajustes no cuenta como un cambio
+        with mock.patch.object(agentes, "carpeta_agy", return_value=self.ruta.parent / "no-existe"):
+            ventana = self.abrir()
+            self.ir_a(ventana, "general")
+            self.assertFalse(ventana.fila_limites_agy.isVisible())
+
     def test_proyectos_apagado_no_lee_ni_va_a_la_red(self):
         ventana = self.abrir(proyectos={"activo": False})
         self.ir_a(ventana, "proyectos")
@@ -584,6 +602,14 @@ class Ventana(unittest.TestCase):
         tarjeta.poner([sesion, dict(sesion, agente="codex")])
         self.assertEqual([tarjeta.nombre(d).split(" · ")[0] for d in tarjeta.datos], ["Claude", "Codex"])
         tarjeta.grab()
+        alto = tarjeta.height()
+        tarjeta.poner([dict(x, agente=a) for a in ("claude", "codex", "agy") for x in (sesion, semana)])
+        self.assertEqual(len({tarjeta.nombre(d) for d in tarjeta.datos}), 2)  # el programa va una vez, arriba
+        self.assertEqual(tarjeta.lugares, [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)])  # una columna por programa
+        self.assertGreater(tarjeta.height(), alto)
+        tarjeta.grab()
+        tarjeta.poner([dict(x, agente="agy") for x in (sesion, semana)])  # solo Antigravity: uno al lado del otro
+        self.assertEqual((tarjeta.lugares, tarjeta.height()), ([(0, 0), (1, 0)], alto))
         tarjeta.poner([])
         self.assertFalse(tarjeta.isVisible())
 

@@ -682,23 +682,43 @@ class Filas(TarjetaSuave):
 
 class Limites(TarjetaSuave):
     """Lo usado del plan: la sesión de 5 horas y la semana, una columna cada una (y otras dos con Codex). Finita: entra
-    arriba de todo sin empujar el resto fuera de la ventana."""
+    arriba de todo sin empujar el resto fuera de la ventana. Con Antigravity y otro más, una columna por programa, con
+    su nombre arriba."""
 
+    RENGLON, CABEZA = 62, 26
+    NOMBRES = {"claude": "Claude", "codex": "Codex", "agy": "Antigravity"}  # cortos: tienen que entrar en la columna
     VIEJO = 1800  # pasados estos segundos sin una respuesta, dice de cuándo es
 
     def __init__(self, alto: int = 100):
         super().__init__(alto)
+        self.alto = alto
         self.datos: list[dict] = []
+        self.lugares: list[tuple[int, int]] = []  # la columna y el renglón de cada dato
+        self.por_programa = False
         self.hide()  # hasta que se sepan (con una clave de API no hay límites)
 
     def poner(self, datos: list[dict]) -> None:
         self.datos = datos
+        agentes = list(dict.fromkeys(d["agente"] for d in datos))
+        self.por_programa = "agy" in agentes and len(agentes) > 1  # en un cuarto de tarjeta su nombre no entra
+        if self.por_programa:
+            vistos = dict.fromkeys(agentes, -1)
+            self.lugares = []
+            for d in datos:
+                vistos[d["agente"]] += 1
+                self.lugares.append((agentes.index(d["agente"]), vistos[d["agente"]]))
+        else:
+            self.lugares = [(i, 0) for i in range(len(datos))]
+        self.setFixedHeight(self.alto + self.RENGLON * max((renglon for _, renglon in self.lugares), default=0)
+                            + (self.CABEZA if self.por_programa else 0))
         self.setVisible(bool(datos))
         self.llegaron_datos()
 
     def nombre(self, d: dict) -> str:
-        if any(x["agente"] == "codex" for x in self.datos):  # más columnas: nombres cortos
-            return f"{d['agente'].capitalize()} · {t('Sesión') if d['tipo'] == 'sesion' else t('Semana')}"
+        if self.por_programa:  # de quién es lo dice la columna
+            return t("Sesión") if d["tipo"] == "sesion" else t("Semana")
+        if any(x["agente"] != "claude" for x in self.datos):  # más columnas: nombres cortos
+            return f"{self.NOMBRES[d['agente']]} · {t('Sesión') if d['tipo'] == 'sesion' else t('Semana')}"
         return t("Sesión actual") if d["tipo"] == "sesion" else t("Límite semanal")
 
     def renueva(self, d: dict, fm: QFontMetricsF, ancho: float) -> str:
@@ -714,9 +734,16 @@ class Limites(TarjetaSuave):
     def pintar(self, p: QPainter, r: QRectF) -> None:
         izquierda, aire = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), 28
         derecha = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        ancho = (r.width() - aire * (len(self.datos) - 1)) / max(1, len(self.datos))
-        for i, d in enumerate(self.datos):
-            c = QRectF(r.left() + i * (ancho + aire), r.top(), ancho, r.height())
+        columnas = 1 + max((columna for columna, _ in self.lugares), default=0)
+        ancho = (r.width() - aire * (columnas - 1)) / columnas
+        for d, (columna, renglon) in zip(self.datos, self.lugares):
+            c = QRectF(r.left() + columna * (ancho + aire), r.top() + renglon * self.RENGLON, ancho, r.height())
+            if self.por_programa:
+                if renglon == 0:
+                    p.setFont(letra(13, QFont.Weight.DemiBold))
+                    p.setPen(QColor(C["texto"]))
+                    p.drawText(QRectF(c.left(), c.top() - 1, ancho, 20), izquierda, self.NOMBRES[d["agente"]])
+                c.translate(0, self.CABEZA)
             self.pintar_titulo(p, c.adjusted(0, 0, -52, 0), self.nombre(d))
             p.setFont(letra(15, QFont.Weight.DemiBold))
             p.setPen(QColor(C["texto"]))

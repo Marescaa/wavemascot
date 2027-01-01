@@ -132,9 +132,11 @@ publicación, sin guardar lo que lee. En Mac y Linux queda copiada y la pegás v
 | **Claude Code** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Codex** | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | **Cursor** | ✓ | ✓ | en Cursor | – | – | solo errores |
+| **Antigravity CLI** (`agy`) | ✓ | ✓ | te avisa; se contesta en la terminal | ✓ | ✓ | solo errores |
 
 Lo que falta es lo que esos programas no le cuentan a otras apps. Codex te pide aprobar a WaveMascot una vez, con
-`/hooks`; Cursor corre solo los hooks de Claude Code, así que no hay que configurar nada. En Uso, los tokens son solo
+`/hooks`; Cursor corre solo los hooks de Claude Code, así que no hay que configurar nada. De Antigravity anda el CLI
+(`agy`), no el IDE, y sus avisos de permiso necesitan la Dynamic Island prendida. En Uso, los tokens son solo
 los de Claude Code.
 
 ## Instalación
@@ -208,7 +210,7 @@ engranaje de la isla, o escribí **`/wavemascot`** en Claude Code. Todo se guard
 | **No molestar** | Silencia todos los avisos hasta que lo apagues |
 | Avisos | Quién avisa (mascota, isla o las dos), volumen, y por evento: pantalla y sonido. En Avanzado, cuánto espera un permiso |
 | Dynamic Island | Mostrarla y, en tres pestañas, cómo se ve (vidrio o lisa, con cinco colores por tema), qué muestra y cómo se comporta |
-| Uso | Los límites de sesión y de semana de tus planes de Claude y Codex. Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
+| Uso | Los límites de sesión y de semana de tus planes de Claude, Codex y Antigravity. Tokens de 5 horas a 6 meses: curva, modelos, proyectos, tiempo trabajado y caché |
 | Proyectos | Tus repositorios: ramas, worktrees y lo que falta subir. Se puede apagar |
 | Mascota | Mostrarla o no, su estilo, color y esquina |
 | General | Idioma, tema, abrir al iniciar, con qué está conectada, actualizaciones, desinstalar |
@@ -233,10 +235,12 @@ Code y Codex: los de Claude Code los anota un complemento chiquito que pone el i
 (`~/.claude/skills/wavemascot-limits`), sin pedidos y sin gastar tokens. Hace falta un Claude Code reciente; Cursor no deja
 sus límites en tu compu.
 
-Usa internet solo para dos cosas:
+Usa internet solo para estas cosas:
 
 - **Preguntarle a GitHub cuál es la última versión**, más o menos una vez por día. Se apaga en **Ajustes → General**.
 - **Un `git fetch` de tus propios repos**, con tu git, solo mientras tenés abierta la sección **Proyectos**. Se apaga ahí mismo.
+- **Tus límites de Antigravity**, solo si los prendés en **Ajustes → General** y mientras usás el CLI: WaveMascot corre
+  `agy usage`, y `agy` se los pregunta a Google.
 
 El código está todo acá por si lo querés revisar.
 
@@ -251,7 +255,8 @@ Con sus [hooks](https://docs.claude.com/en/docs/claude-code/hooks). El instalado
 `~/.claude/settings.json` y, si usás Codex, a `~/.codex/hooks.json` (con una copia de respaldo antes, y sin tocar las
 tuyas), y ellos llaman a WaveMascot cuando un chat termina, necesita algo, termina un subagente o llega a un límite. Al
 desinstalar se borran solo esas líneas y el complemento que anota los límites de tu plan. La Dynamic Island además lee los archivos de las sesiones en
-`~/.claude/projects` y `~/.codex/sessions`.
+`~/.claude/projects` y `~/.codex/sessions`. Si usás el CLI de Antigravity, el aviso se agrega a `~/.gemini/config/hooks.json` y
+las sesiones se leen de `~/.gemini/antigravity-cli`.
 
 </details>
 
@@ -307,8 +312,8 @@ enfocada, evento apagado…). Con el ícono de Wave → **Probar aviso** se fuer
 <br>
 
 Aparecen después de la primera respuesta de Claude en un chat **nuevo**: los que ya tenías abiertos al instalar o actualizar no
-cuentan. También hace falta un Claude Code reciente. Los de Codex salen de tus chats de la última semana. Cursor no los deja en
-tu compu.
+cuentan. También hace falta un Claude Code reciente. Los de Codex salen de tus chats de la última semana. Los de Antigravity
+vienen apagados: se prenden en **Ajustes → General**, con la isla prendida. Cursor no los deja en tu compu.
 
 </details>
 

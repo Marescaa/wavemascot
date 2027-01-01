@@ -8,6 +8,11 @@ Cursor, y Windows 10 u 11, macOS 13 (Ventura) o superior, o [Linux](#linux).
 **Con Codex** hay un paso más después de instalar: abrí Codex, escribí `/hooks` y aprobá los de WaveMascot. Si instalás
 Codex más adelante, tocá **Conectar** en **Ajustes → General**.
 
+**Con el CLI de Antigravity** (`agy`, no el IDE) no hay que hacer nada más: el instalador agrega una entrada a
+`~/.gemini/config/hooks.json`. Si lo instalás más adelante, tocá **Conectar** en el mismo lugar. Dejá la Dynamic Island
+prendida: es la que se da cuenta de que `agy` espera tu permiso. Los límites de tu plan vienen apagados, porque `agy` se los
+pregunta a Google: se prenden justo abajo.
+
 ## Windows
 
 ### Opción A: instalador (recomendada, no necesita Python)
