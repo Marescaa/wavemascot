@@ -5,12 +5,16 @@ parte vacía (en macOS, la isla lo pide con ventanas.dejar_pasar_mouse). Sway y 
 de XWayland: ese lugar vacío se comería los clics de lo que hay atrás. Ahí la ventana de verdad se achica a lo que se ve
 (recortar), y para el resto del código sigue siendo la grande: mismo tamaño, mismas coordenadas.
 
+En Windows cuida además que la ventana no cambie de tamaño sola al pasar a un monitor con otra escala (resizeEvent).
+
 Al dibujar hay que correr el QPainter por -desfase(), y sumarle desfase() a la posición de los eventos.
 """
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF
+from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, QSize
+
+import ventanas
 
 
 class VentanaAjustada:
@@ -18,6 +22,7 @@ class VentanaAjustada:
 
     _recorte: QRect | None = None  # la parte de la ventana grande que existe de verdad
     _entera = QRect()              # la grande, en coordenadas de la pantalla
+    _medida: QSize | None = None   # el último tamaño que se le pidió
 
     def activar_recorte(self) -> None:
         self._entera = QRect(super().pos(), super().size())
@@ -72,7 +77,20 @@ class VentanaAjustada:
         self._entera.moveTopLeft(QPoint(*donde))
         super().move(self._entera.topLeft() + self._recorte.topLeft())
 
+    def resize(self, *medida) -> None:
+        self._medida = QSize(*medida)
+        super().resize(self._medida)
+
+    def resizeEvent(self, evento) -> None:
+        """Windows: al arrastrarla a un monitor con otra escala, Qt le cambia el tamaño (del 125 % al 100 %, un 20 %
+        menos) y no se lo devuelve: con cada cruce quedaba más chica y cortaba lo dibujado. Solo mide lo que se pidió."""
+        super().resizeEvent(evento)
+        if ventanas.ES_WINDOWS and self._recorte is None and self._medida and super().size() != self._medida:
+            super().resize(self._medida)
+            super().update()
+
     def setGeometry(self, *donde) -> None:
+        self._medida = QRect(*donde).size()
         if self._recorte is None:
             super().setGeometry(*donde)
             return
