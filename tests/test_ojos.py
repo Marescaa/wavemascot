@@ -262,6 +262,22 @@ class OpcionesDeLaIsla(unittest.TestCase):
             centro = QPointF(b.pos()) + b.rect_cuerpo().center()
             self.assertAlmostEqual(centro.y(), 60, delta=2)
 
+    def test_no_cambia_de_tamano_al_cruzar_a_un_monitor_con_otra_escala(self):
+        """Windows: Qt achica la ventana un 20 % al pasar del 125 % al 100 % y no la vuelve a agrandar."""
+        from unittest import mock
+        import ventanas
+        from PyQt6.QtWidgets import QWidget
+        b = self.barra
+        medida = b.size()
+        b.show()
+        self.addCleanup(b.hide)
+        with mock.patch.object(ventanas, "ES_WINDOWS", True):
+            for _ in range(3):
+                QWidget.resize(b, medida * 0.8)  # lo que hace Qt: no pasa por Barra.resize
+                self.assertEqual(b.size(), medida)
+        b.resize(300, 200)  # un cambio pedido sí vale
+        self.assertEqual((b.width(), b.height()), (300, 200))
+
     def test_lo_transparente_deja_pasar_el_mouse(self):
         """En macOS la ventana entera recibe los clics: solo los tiene que recibir con el mouse sobre el cuerpo o
         mientras se la aprieta."""

@@ -22,6 +22,8 @@ and the project uses [semantic versioning](https://semver.org/).
   without a line for the installer, used to be installed unchecked.
 - On Windows, the island no longer disappears when something is full screen on another monitor, like a remote desktop
   ([#53](https://github.com/Marescaa/wavemascot/issues/53)).
+- On Windows, the island no longer gets smaller and cut off each time you drag it between monitors with different scaling
+  (like 100% and 125%). Neither does the mascot.
 - Token counts use a decimal comma in every language but English, as in your weekly recap.
 - Titles in Projects no longer get cut off in a narrow window in Spanish, Turkish and French.
 - **The log no longer keeps the text of your messages, the answers, commands or chat titles**: it says which tool asked
